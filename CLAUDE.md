@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **React Router 8**, framework mode (SSR enabled in `react-router.config.ts`), built on Vite 8
 - **Tailwind CSS 4**, via the `@tailwindcss/vite` plugin
+- **Radix UI** primitives via the unified `radix-ui` package (unstyled; styled with Tailwind)
 - **ESLint** (flat config in `eslint.config.js`: `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`)
 - **pnpm** as the package manager — always use `pnpm`, never `npm` or `yarn`, and keep `pnpm-lock.yaml` as the only lockfile
 
@@ -28,6 +29,7 @@ pnpm lint             # eslint .
 - Route modules use React Router's generated types: import from `./+types/<route-name>` (e.g. `Route.LoaderArgs`, `Route.ComponentProps`). These are generated into `.react-router/` (gitignored) by `react-router typegen`, which `pnpm typecheck` runs, so run it after adding or renaming routes.
 - Load data with route `loader`/`clientLoader` and mutate with `action`, rather than fetching in components with `useEffect`.
 - Tailwind is imported in `app/app.css` with `@import "tailwindcss";`. Theme customization goes in that file's `@theme` block; there is no `tailwind.config.js`.
+- Radix: import primitives as namespaces from the single `radix-ui` package (`import { Dialog, Tooltip } from "radix-ui"`), not from individual `@radix-ui/react-*` packages. Style them with Tailwind classes, using `data-[state=open]:` etc. variants for Radix state attributes. Radix Themes is not installed.
 - Path alias `~/*` maps to `app/*` (see `tsconfig.json`).
 - ESLint ignores unused args/vars prefixed with `_`. Don't use empty destructuring like `meta({}: Route.MetaArgs)`; `no-empty-pattern` rejects it.
 - `app/welcome/` and the home route are the React Router template's starter content, meant to be replaced.
