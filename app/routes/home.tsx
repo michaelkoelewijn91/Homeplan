@@ -106,7 +106,7 @@ export default function Home() {
 
       <StepNav steps={steps} current={step} maxReached={maxReached} onSelect={goTo} />
 
-      <main className="mx-auto grid w-full max-w-[1360px] flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:grid-rows-[auto_1fr] px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
+      <main className="grid w-full flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)] lg:grid-rows-[auto_1fr] px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
         <div className="lg:col-start-2 lg:row-start-1">
           <HouseViewer
             step={allSteps.findIndex((s) => s.id === current.id)}
@@ -127,7 +127,7 @@ export default function Home() {
           >
             <StepComponent plan={plan} />
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line-soft pt-8">
+            <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-4 rounded-b-[28px] border-t border-line-soft bg-white px-6 py-6 sm:-mx-[clamp(24px,4vw,56px)] sm:-mb-[clamp(24px,4vw,56px)] sm:px-[clamp(24px,4vw,56px)] sm:py-[clamp(20px,2.5vw,32px)]">
               <div>
                 {step > 0 && (
                   <button
