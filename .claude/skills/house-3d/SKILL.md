@@ -38,7 +38,8 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 - **Side walls**: gable pentagon extruded by `T`, rotated `π/2`. Their rectangular part spans only `±(D/2 - T)` so they don't overlap the front/back walls (overlap causes z-fighting); the gable triangle spans the full depth.
 - **Roof**: two `BoxGeometry` slabs placed with `roofSlab(side)` (`side = 1` front, `-1` back), which returns the slab transform, eave point, down-slope and normal vectors. Material array `[trim, trim, tiles, trim, trim, trim]` puts tiles on the top face only. `roofPoint(side, x, along)` gives a point on the roof surface `along` metres below the ridge — use it to place anything on the roof.
 - **Texture scale**: textures represent 1 m × 1 m and use `RepeatWrapping`. Extrude caps have UVs in metres, so brick needs no repeat; on boxes/planes set `map.repeat` to the face size in metres.
-- **Neighbours**: ghost extrusions left/right with fading opacity, driven by the house type (terraced/apartment both, corner/semi right only, detached none).
+- **Neighbours**: ghost extrusions left/right with fading opacity (`this.ghosts`), driven by the house type (terraced/apartment both, corner/semi right only, detached none). Apartment mode uses flat block ghosts instead of gabled ones.
+- **Apartment** (`buildApartment()`): when `type === "apartment"` the house (`houseRoot`, incl. panels, battery, heat pump, charger) pops out and a 4-storey portiekflat (`apartmentRoot`, `AW = 7.2`, `FH = 2.9`, flat roof with parapet, balconies) pops in. The user's flat (`MY_FLOOR`) balcony pulses on step 0. Camera overrides live in `apartmentPresets`. Shared helpers: `this.facade(openings, w, h, parent)` and `this.sideWalls(w, d, h, ridge, parent)`.
 
 ## Adding a new part (pattern)
 

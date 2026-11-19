@@ -20,6 +20,14 @@ const ALPHA = Math.atan2(R, D / 2);
 const ROOF_LEN = Math.hypot(D / 2, R) + EAVE;
 const ROOF_W = W + 2 * GABLE;
 
+// Apartment block (portiekflat): same depth as the house, four storeys and a flat roof.
+const AW = 7.2; // width
+const FH = 2.9; // storey height
+const FLOORS = 4;
+const AH = FH * FLOORS; // wall height including the parapet
+const PARAPET = 0.45;
+const MY_FLOOR = 2; // the user's flat, highlighted on the first step
+
 const PANEL_W = 1.72;
 const PANEL_H = 1.13;
 const PANEL_COLS = 3;
@@ -40,6 +48,13 @@ const presets: Preset[] = [
   { pos: [-8.8, 3.8, 12.8], target: [-1.8, 1, 6] }, // Laadpaal
   { pos: [14, 10, 15], target: [0, 3, 1.5], orbit: true }, // Overzicht
 ];
+
+/** Overrides for the taller apartment block. */
+const apartmentPresets: Partial<Record<number, Preset>> = {
+  0: { pos: [-19, 12.5, 24], target: [0, 5.4, 1.5] },
+  1: { pos: [-3, 8.2, 17], target: [0, 6.8, 3] },
+  6: { pos: [20, 14, 21], target: [0, 5.4, 1.5], orbit: true },
+};
 
 type Opening = {
   x0: number;
@@ -79,9 +94,17 @@ export class HouseWorld {
   private cablePop!: Pop;
   private hybridPop!: Pop;
   private fullPop!: Pop;
-  private neighbourLeft!: THREE.MeshStandardMaterial;
-  private neighbourRight!: THREE.MeshStandardMaterial;
-  private neighbourTarget = { left: 0, right: 0 };
+  /** Ghost neighbours that fade in and out; `target` is 0 or 1. */
+  private ghosts: { material: THREE.MeshStandardMaterial; target: number; side: "left" | "right"; apartment: boolean }[] = [];
+  private houseRoot = new THREE.Group();
+  private apartmentRoot = new THREE.Group();
+  private housePop!: Pop;
+  private apartmentPop!: Pop;
+  private apartment = false;
+  private brick!: THREE.MeshStandardMaterial;
+  private frameMat!: THREE.MeshStandardMaterial;
+  private sill!: THREE.MeshStandardMaterial;
+  private wood!: THREE.MeshStandardMaterial;
   private glass!: THREE.MeshPhysicalMaterial;
   private fans: THREE.Object3D[] = [];
   /** Materials that pulse lime while their step is active. */
@@ -117,14 +140,21 @@ export class HouseWorld {
       this.tween = null;
     });
 
+    this.scene.add(this.houseRoot, this.apartmentRoot);
     this.buildLights();
     this.buildGround();
+    this.buildMaterials();
     this.buildHouse();
+    this.buildApartment();
     this.buildNeighbours();
     this.buildSolar();
     this.buildBattery();
     this.buildEv();
     this.buildHeatPumps();
+    this.housePop = this.pop(this.houseRoot);
+    this.apartmentPop = this.pop(this.apartmentRoot);
+    this.housePop.target = this.housePop.value = 1;
+    this.houseRoot.visible = true;
 
     this.applyPreset(0, true);
 
@@ -151,14 +181,25 @@ export class HouseWorld {
     this.panelPops.forEach((pop, i) => (pop.target = i < panels ? 1 : 0));
     const modules = state.battery / 5;
     this.batteryPops.forEach((pop, i) => (pop.target = i < modules ? 1 : 0));
-    this.carPop.target = state.ev ? 1 : 0;
+    this.carPop.target = state.ev && state.type !== "apartment" ? 1 : 0;
     this.chargerPop.target = state.ev && state.home > 0 ? 1 : 0;
     this.cablePop.target = state.ev && state.home > 0 ? 1 : 0;
     this.hybridPop.target = state.hp === "hybrid" ? 1 : 0;
     this.fullPop.target = state.hp === "full" ? 1 : 0;
-    const both = state.type === "terraced" || state.type === "apartment";
+    const apartment = state.type === "apartment";
+    const both = state.type === "terraced" || apartment;
     const one = state.type === "corner" || state.type === "semi";
-    this.neighbourTarget = { left: both ? 1 : 0, right: both || one ? 1 : 0 };
+    for (const ghost of this.ghosts) {
+      const present = ghost.side === "left" ? both : both || one;
+      ghost.target = present && ghost.apartment === apartment ? 1 : 0;
+    }
+    this.housePop.target = apartment ? 0 : 1;
+    this.apartmentPop.target = apartment ? 1 : 0;
+    if (apartment !== this.apartment) {
+      this.apartment = apartment;
+      // The block is taller, so re-frame the current step.
+      if (apartmentPresets[this.step]) this.applyPreset(this.step, this.reducedMotion);
+    }
   }
 
   dispose() {
@@ -196,8 +237,12 @@ export class HouseWorld {
   }
 
   /** Narrow viewports pull the camera back so the subject still fits. */
+  private preset(step: number) {
+    return (this.apartment && apartmentPresets[step]) || presets[step];
+  }
+
   private presetPosition(step: number) {
-    const preset = presets[step];
+    const preset = this.preset(step);
     const target = new THREE.Vector3(...preset.target);
     const offset = new THREE.Vector3(...preset.pos).sub(target);
     offset.multiplyScalar(Math.max(1, 1.7 / this.aspect));
@@ -205,7 +250,7 @@ export class HouseWorld {
   }
 
   private applyPreset(step: number, instant: boolean) {
-    this.controls.autoRotate = !!presets[step].orbit && !this.reducedMotion;
+    this.controls.autoRotate = !!this.preset(step).orbit && !this.reducedMotion;
     if (instant) {
       const { pos, target } = this.presetPosition(step);
       this.camera.position.copy(pos);
@@ -247,10 +292,10 @@ export class HouseWorld {
       pop.obj.scale.copy(pop.full).multiplyScalar(Math.max(pop.value, 0.0001));
     }
 
-    this.neighbourLeft.opacity += (this.neighbourTarget.left * 0.5 - this.neighbourLeft.opacity) * ease;
-    this.neighbourRight.opacity += (this.neighbourTarget.right * 0.5 - this.neighbourRight.opacity) * ease;
-    this.neighbourLeft.visible = this.neighbourLeft.opacity > 0.01;
-    this.neighbourRight.visible = this.neighbourRight.opacity > 0.01;
+    for (const { material, target } of this.ghosts) {
+      material.opacity += (target * 0.5 - material.opacity) * ease;
+      material.visible = material.opacity > 0.01;
+    }
 
     // Lights go on inside while the usage step is active.
     const glow = this.step === 1 ? 1.1 : 0;
@@ -348,12 +393,11 @@ export class HouseWorld {
     paving(-W / 2, W / 2, -D / 2 - 2.2, -D / 2); // back terrace
   }
 
-  private buildHouse() {
-    const brickMap = brickTexture();
-    const brick = new THREE.MeshStandardMaterial({ map: brickMap, roughness: 0.95 });
-    const frame = new THREE.MeshStandardMaterial({ color: "#f4f3ee", roughness: 0.5 });
-    const sill = new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.7 });
-    const wood = new THREE.MeshStandardMaterial({ color: "#9a5a32", roughness: 0.6 });
+  private buildMaterials() {
+    this.brick = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 });
+    this.frameMat = new THREE.MeshStandardMaterial({ color: "#f4f3ee", roughness: 0.5 });
+    this.sill = new THREE.MeshStandardMaterial({ color: "#c9c6bf", roughness: 0.7 });
+    this.wood = new THREE.MeshStandardMaterial({ color: "#9a5a32", roughness: 0.6 });
     this.glass = new THREE.MeshPhysicalMaterial({
       color: "#aab9c2",
       roughness: 0.06,
@@ -362,50 +406,67 @@ export class HouseWorld {
       emissive: new THREE.Color("#ffcf8a"),
       emissiveIntensity: 0,
     });
-    const house = new THREE.Group();
-    this.scene.add(house);
+  }
 
-    // Front and back facades: brick wall with openings, frames and glass. Built facing +z, outer face at z = 0.
-    const facade = (openings: Opening[]) => {
-      const group = new THREE.Group();
-      const shape = new THREE.Shape()
-        .moveTo(-W / 2, 0)
-        .lineTo(W / 2, 0)
-        .lineTo(W / 2, H)
-        .lineTo(-W / 2, H)
-        .lineTo(-W / 2, 0);
-      for (const o of openings) {
-        shape.holes.push(new THREE.Path().moveTo(o.x0, o.y0).lineTo(o.x0, o.y1).lineTo(o.x1, o.y1).lineTo(o.x1, o.y0).lineTo(o.x0, o.y0));
-      }
-      const wall = this.mesh(new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false }), brick, group);
-      wall.position.z = -T;
+  /** Brick wall with openings, frames and glass. Built facing +z, outer face at local z = 0. */
+  private facade(openings: Opening[], width: number, height: number, parent: THREE.Object3D) {
+    const group = new THREE.Group();
+    const shape = new THREE.Shape()
+      .moveTo(-width / 2, 0)
+      .lineTo(width / 2, 0)
+      .lineTo(width / 2, height)
+      .lineTo(-width / 2, height)
+      .lineTo(-width / 2, 0);
+    for (const o of openings) {
+      shape.holes.push(new THREE.Path().moveTo(o.x0, o.y0).lineTo(o.x0, o.y1).lineTo(o.x1, o.y1).lineTo(o.x1, o.y0).lineTo(o.x0, o.y0));
+    }
+    const wall = this.mesh(new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false }), this.brick, group);
+    wall.position.z = -T;
 
-      for (const o of openings) {
-        const w = o.x1 - o.x0;
-        const h = o.y1 - o.y0;
-        const cx = (o.x0 + o.x1) / 2;
-        const cy = (o.y0 + o.y1) / 2;
-        const f = 0.08;
-        const bar = (bw: number, bh: number, x: number, y: number) => this.box(bw, bh, 0.12, frame, group, [x, y, -0.09]);
-        bar(w, f, cx, o.y1 - f / 2);
-        bar(f, h, o.x0 + f / 2, cy);
-        bar(f, h, o.x1 - f / 2, cy);
-        if (o.door) {
-          this.box(w - 2 * f, h - f, 0.06, wood, group, [cx, cy - f / 2, -0.13]);
-          this.box(w - 2 * f - 0.3, h * 0.5, 0.07, this.glass, group, [cx, cy + h * 0.12, -0.125]);
-          this.box(0.04, 0.22, 0.06, sill, group, [o.x0 + f + 0.08, cy - 0.1, -0.08]);
-          continue;
-        }
-        bar(w, f, cx, o.y0 + f / 2);
-        for (const x of o.mullionX ?? []) bar(f * 0.8, h, x, cy);
-        for (const y of o.transomY ?? []) bar(w, f * 0.8, cx, y);
-        const pane = this.mesh(new THREE.PlaneGeometry(w, h), this.glass, group);
-        pane.position.set(cx, cy, -0.16);
-        this.box(w + 0.14, 0.06, 0.22, sill, group, [cx, o.y0 - 0.03, 0.02]);
+    for (const o of openings) {
+      const w = o.x1 - o.x0;
+      const h = o.y1 - o.y0;
+      const cx = (o.x0 + o.x1) / 2;
+      const cy = (o.y0 + o.y1) / 2;
+      const f = 0.08;
+      const bar = (bw: number, bh: number, x: number, y: number) => this.box(bw, bh, 0.12, this.frameMat, group, [x, y, -0.09]);
+      bar(w, f, cx, o.y1 - f / 2);
+      bar(f, h, o.x0 + f / 2, cy);
+      bar(f, h, o.x1 - f / 2, cy);
+      if (o.door) {
+        this.box(w - 2 * f, h - f, 0.06, this.wood, group, [cx, cy - f / 2, -0.13]);
+        this.box(w - 2 * f - 0.3, h * 0.5, 0.07, this.glass, group, [cx, cy + h * 0.12, -0.125]);
+        this.box(0.04, 0.22, 0.06, this.sill, group, [o.x0 + f + 0.08, cy - 0.1, -0.08]);
+        continue;
       }
-      house.add(group);
-      return group;
-    };
+      bar(w, f, cx, o.y0 + f / 2);
+      for (const x of o.mullionX ?? []) bar(f * 0.8, h, x, cy);
+      for (const y of o.transomY ?? []) bar(w, f * 0.8, cx, y);
+      const pane = this.mesh(new THREE.PlaneGeometry(w, h), this.glass, group);
+      pane.position.set(cx, cy, -0.16);
+      this.box(w + 0.14, 0.06, 0.22, this.sill, group, [cx, o.y0 - 0.03, 0.02]);
+    }
+    parent.add(group);
+    return group;
+  }
+
+  /** Side walls between front and back facades, with a gable on top when `ridge > 0`. */
+  private sideWalls(width: number, depth: number, height: number, ridge: number, parent: THREE.Object3D) {
+    const a = depth / 2 - T;
+    const shape = new THREE.Shape().moveTo(-a, 0).lineTo(a, 0).lineTo(a, height);
+    if (ridge > 0) shape.lineTo(depth / 2, height).lineTo(0, height + ridge).lineTo(-depth / 2, height);
+    shape.lineTo(-a, height).lineTo(-a, 0);
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false });
+    for (const x of [-width / 2, width / 2 - T]) {
+      const side = this.mesh(geometry, this.brick, parent);
+      side.rotation.y = Math.PI / 2;
+      side.position.x = x;
+    }
+  }
+
+  private buildHouse() {
+    const house = this.houseRoot;
+    const facade = (openings: Opening[]) => this.facade(openings, W, H, house);
 
     const front = facade([
       { x0: -2.45, x1: 0.45, y0: 0.7, y1: 2.45, mullionX: [-1.85], transomY: [1.05] },
@@ -425,22 +486,7 @@ export class HouseWorld {
     this.backFacade = back;
 
     // Side walls with the gable triangle; they sit between the front and back walls.
-    const a = D / 2 - T;
-    const gable = new THREE.Shape()
-      .moveTo(-a, 0)
-      .lineTo(a, 0)
-      .lineTo(a, H)
-      .lineTo(D / 2, H)
-      .lineTo(0, H + R)
-      .lineTo(-D / 2, H)
-      .lineTo(-a, H)
-      .lineTo(-a, 0);
-    const gableGeo = new THREE.ExtrudeGeometry(gable, { depth: T, bevelEnabled: false });
-    for (const x of [-W / 2, W / 2 - T]) {
-      const side = this.mesh(gableGeo, brick, house);
-      side.rotation.y = Math.PI / 2;
-      side.position.x = x;
-    }
+    this.sideWalls(W, D, H, R, house);
 
     // Roof: two tiled slabs, ridge cap, gutters and a vent pipe.
     const tilesMap = roofTexture();
@@ -493,19 +539,118 @@ export class HouseWorld {
       .lineTo(-D / 2, H)
       .lineTo(-D / 2, 0);
     const geometry = new THREE.ExtrudeGeometry(profile, { depth: W - 0.04, bevelEnabled: false });
-    const ghost = () =>
-      new THREE.MeshStandardMaterial({ color: "#e7e3da", transparent: true, opacity: 0, depthWrite: false, roughness: 1 });
-    this.neighbourLeft = ghost();
-    this.neighbourRight = ghost();
-    for (const [material, x] of [
-      [this.neighbourLeft, -W / 2 - W + 0.02],
-      [this.neighbourRight, W / 2 + 0.02],
-    ] as const) {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.rotation.y = Math.PI / 2;
-      mesh.position.x = x;
-      this.scene.add(mesh);
+    const block = new THREE.BoxGeometry(AW - 0.04, AH, D);
+    const ghost = (side: "left" | "right", apartment: boolean) => {
+      const material = new THREE.MeshStandardMaterial({ color: "#e7e3da", transparent: true, opacity: 0, depthWrite: false, roughness: 1 });
+      material.visible = false;
+      this.ghosts.push({ material, target: 0, side, apartment });
+      return material;
+    };
+    for (const side of ["left", "right"] as const) {
+      const sign = side === "left" ? -1 : 1;
+      const house = new THREE.Mesh(geometry, ghost(side, false));
+      house.rotation.y = Math.PI / 2;
+      house.position.x = side === "left" ? -W / 2 - W + 0.02 : W / 2 + 0.02;
+      const flat = new THREE.Mesh(block, ghost(side, true));
+      flat.position.set(sign * AW, AH / 2, 0);
+      this.scene.add(house, flat);
     }
+  }
+
+  private buildApartment() {
+    const root = this.apartmentRoot;
+    const concrete = new THREE.MeshStandardMaterial({ color: "#d6d3cc", roughness: 0.85 });
+    const bitumen = new THREE.MeshStandardMaterial({ color: "#3a3b3e", roughness: 0.95 });
+    const steel = new THREE.MeshStandardMaterial({ color: "#3b3e42", roughness: 0.4, metalness: 0.7 });
+    const railGlass = new THREE.MeshPhysicalMaterial({
+      color: "#c9d6dc",
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    // The user's own flat gets its own materials so only that balcony pulses on the first step.
+    const myConcrete = this.highlight(0, concrete.clone());
+    const mySteel = this.highlight(0, steel.clone());
+
+    // Front: entrance + window on the ground floor, window, balcony door and window on each floor above.
+    const front: Opening[] = [
+      { x0: -3.0, x1: -0.6, y0: 0.7, y1: 2.3, mullionX: [-1.8] },
+      { x0: 1.2, x1: 2.4, y0: 0, y1: 2.45, door: true },
+    ];
+    const back: Opening[] = [];
+    for (let f = 1; f < FLOORS; f++) {
+      const y = f * FH;
+      front.push(
+        { x0: -3.0, x1: -0.6, y0: y + 0.9, y1: y + 2.4, mullionX: [-1.8] },
+        { x0: 0.5, x1: 1.4, y0: y + 0.12, y1: y + 2.4 },
+        { x0: 1.6, x1: 3.0, y0: y + 0.9, y1: y + 2.4 },
+      );
+    }
+    for (let f = 0; f < FLOORS; f++) {
+      const y = f * FH;
+      back.push(
+        { x0: -2.8, x1: -0.8, y0: y + 0.9, y1: y + 2.3, mullionX: [-1.8] },
+        { x0: 0.6, x1: 2.8, y0: y + 0.9, y1: y + 2.3, mullionX: [1.7] },
+      );
+    }
+    this.facade(front, AW, AH, root).position.z = D / 2;
+    const backFacade = this.facade(back, AW, AH, root);
+    backFacade.position.z = -D / 2;
+    backFacade.rotation.y = Math.PI;
+    this.sideWalls(AW, D, AH, 0, root);
+
+    // Concrete floor bands on front and back, typical for a post-war portiekflat.
+    for (let f = 1; f < FLOORS; f++) {
+      for (const z of [D / 2 + 0.03, -D / 2 - 0.03]) this.box(AW, 0.16, 0.06, concrete, root, [0, f * FH, z]);
+    }
+
+    // Flat roof: bitumen deck inside a parapet with concrete coping, plus a stair/lift housing.
+    const deck = this.box(AW - 2 * T, 0.3, D - 2 * T, bitumen, root, [0, AH - PARAPET - 0.15, 0]);
+    deck.castShadow = false;
+    const cope = 0.42;
+    for (const z of [D / 2 - cope / 2 + 0.06, -D / 2 + cope / 2 - 0.06]) this.box(AW + 0.12, 0.08, cope, concrete, root, [0, AH + 0.04, z]);
+    for (const x of [AW / 2 - cope / 2 + 0.06, -AW / 2 + cope / 2 - 0.06]) this.box(cope, 0.08, D, concrete, root, [x, AH + 0.04, 0]);
+    const roofTop = AH - PARAPET;
+    this.box(2.2, 2.3, 2.6, concrete, root, [-1.9, roofTop + 1.15, -1.6]);
+    this.box(2.4, 0.12, 2.8, concrete, root, [-1.9, roofTop + 2.36, -1.6]);
+    this.box(0.8, 1.9, 0.06, this.wood, root, [-1.6, roofTop + 0.95, -0.27]);
+    for (const [x, z] of [
+      [1.6, -2],
+      [2.3, 1.2],
+    ]) {
+      const pipe = this.mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 12), steel, root);
+      pipe.position.set(x, roofTop + 0.45, z);
+    }
+
+    // Balconies with glass railings on every floor above the ground floor.
+    const depth = 1.3;
+    const x0 = 0.3;
+    const x1 = 3.2;
+    const bw = x1 - x0;
+    const cx = (x0 + x1) / 2;
+    for (let f = 1; f < FLOORS; f++) {
+      const mine = f === MY_FLOOR;
+      const y = f * FH;
+      const z0 = D / 2;
+      const slabMat = mine ? myConcrete : concrete;
+      const railMat = mine ? mySteel : steel;
+      this.box(bw, 0.18, depth, slabMat, root, [cx, y + 0.01, z0 + depth / 2]);
+      // Glass panels: front and two sides.
+      const panes = [this.box(bw - 0.1, 0.9, 0.02, railGlass, root, [cx, y + 0.6, z0 + depth - 0.05])];
+      for (const x of [x0 + 0.05, x1 - 0.05]) panes.push(this.box(0.02, 0.9, depth - 0.1, railGlass, root, [x, y + 0.6, z0 + depth / 2]));
+      for (const pane of panes) pane.castShadow = false;
+      // Steel top rail and posts.
+      this.box(bw, 0.05, 0.06, railMat, root, [cx, y + 1.07, z0 + depth - 0.05]);
+      for (const x of [x0 + 0.05, x1 - 0.05]) {
+        this.box(0.06, 0.05, depth, railMat, root, [x, y + 1.07, z0 + depth / 2]);
+        this.box(0.05, 0.98, 0.05, railMat, root, [x, y + 0.59, z0 + depth - 0.05]);
+      }
+    }
+
+    // Canopy over the entrance and a row of letterboxes beside it.
+    this.box(1.8, 0.12, 1.1, concrete, root, [1.8, 2.75, D / 2 + 0.55]);
+    this.box(0.5, 0.7, 0.1, steel, root, [2.95, 1.2, D / 2 + 0.05]);
   }
 
   private buildSolar() {
@@ -524,7 +669,7 @@ export class HouseWorld {
       const anchor = new THREE.Group();
       anchor.position.copy(slab.position);
       anchor.rotation.copy(slab.rotation);
-      this.scene.add(anchor);
+      this.houseRoot.add(anchor);
       // Slab-local z runs from ridge to eave for the front slab, the other way for the back.
       const ridgeEnd = -side * (ROOF_LEN / 2);
       for (let r = 0; r < PANEL_ROWS; r++) {
@@ -624,7 +769,7 @@ export class HouseWorld {
     const light = this.mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24), ring, charger);
     light.position.set(0, 0.06, 0.075);
     charger.position.set(-2.72, 1.25, D / 2 + 0.07);
-    this.scene.add(charger);
+    this.houseRoot.add(charger);
     this.chargerPop = this.pop(charger);
 
     const curve = new THREE.CatmullRomCurve3([
@@ -634,7 +779,7 @@ export class HouseWorld {
       new THREE.Vector3(-2.6, 0.45, 5.62),
       new THREE.Vector3(-2.55, 0.7, 5.75),
     ]);
-    const cable = this.mesh(new THREE.TubeGeometry(curve, 48, 0.025, 8), new THREE.MeshStandardMaterial({ color: "#1f2124", roughness: 0.6 }), this.scene);
+    const cable = this.mesh(new THREE.TubeGeometry(curve, 48, 0.025, 8), new THREE.MeshStandardMaterial({ color: "#1f2124", roughness: 0.6 }), this.houseRoot);
     this.cablePop = this.pop(cable);
   }
 
