@@ -14,9 +14,9 @@ function caption(step: number, input: HomePlanInput) {
     case 3:
       return input.battery > 0 ? `${batteryOptions.find((o) => o.value === input.battery)?.label} thuisbatterij` : "Geen batterij";
     case 4:
-      return !input.ev ? "Geen elektrische auto" : input.home > 0 ? "Laadpaal aan huis" : "Laden onderweg";
-    case 5:
       return heatPumps[input.hp].label;
+    case 5:
+      return !input.ev ? "Geen elektrische auto" : input.home > 0 ? "Laadpaal aan huis" : "Laden onderweg";
     default:
       return "Jouw plan";
   }

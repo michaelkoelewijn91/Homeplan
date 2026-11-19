@@ -117,8 +117,8 @@ export const steps = [
   "Verbruik",
   "Zonnepanelen",
   "Batterij",
-  "Laadpaal",
   "Warmtepomp",
+  "Laadpaal",
   "Overzicht",
 ] as const;
 
@@ -128,8 +128,8 @@ export const stepFields: (keyof HomePlanInput)[][] = [
   ["elec", "gas", "pe", "pg"],
   ["solarOn", "orient", "panels"],
   ["battery"],
-  ["ev", "km", "home", "smart"],
   ["hp"],
+  ["ev", "km", "home", "smart"],
   [],
 ];
 
@@ -244,19 +244,19 @@ export function calculatePlan(input: HomePlanInput) {
       savings: c3.cost - c4.cost,
       investment: batteryCost(input.battery),
     },
-    homeCharging && {
-      key: "ev",
-      name: "Thuis laden EV",
-      detail: `${input.home}% van ${int(input.km)} km thuis geladen`,
-      savings: c0.cost - c1.cost,
-      investment: CHARGER_COST,
-    },
     hp !== "none" && {
       key: "hp",
       name: hp === "hybrid" ? "Hybride warmtepomp" : "Volledig elektrische warmtepomp",
       detail: `Na ${euro(subsidy)} subsidie`,
       savings: c1.cost - c2.cost,
       investment: heatPumpCost - subsidy,
+    },
+    homeCharging && {
+      key: "ev",
+      name: "Thuis laden EV",
+      detail: `${input.home}% van ${int(input.km)} km thuis geladen`,
+      savings: c0.cost - c1.cost,
+      investment: CHARGER_COST,
     },
   ]
     .filter((m) => m !== false)

@@ -36,8 +36,8 @@ const presets: Preset[] = [
   { pos: [-2.5, 3.6, 15.5], target: [0, 2.9, 3] }, // Verbruik
   { pos: [-3, 14.5, 13], target: [0, 6.9, 2] }, // Zonnepanelen
   { pos: [3.6, 2.3, -8.8], target: [1, 1.2, -4] }, // Batterij
-  { pos: [-8.8, 3.8, 12.8], target: [-1.8, 1, 6] }, // Laadpaal
   { pos: [6.3, 2.6, -8.4], target: [2.3, 0.7, -4.3] }, // Warmtepomp
+  { pos: [-8.8, 3.8, 12.8], target: [-1.8, 1, 6] }, // Laadpaal
   { pos: [14, 10, 15], target: [0, 3, 1.5], orbit: true }, // Overzicht
 ];
 
@@ -618,7 +618,7 @@ export class HouseWorld {
 
     // Wall box on the front facade, left of the window.
     const charger = new THREE.Group();
-    const chargerBody = this.highlight(4, new THREE.MeshStandardMaterial({ color: "#f3f3ef", roughness: 0.3 }));
+    const chargerBody = this.highlight(5, new THREE.MeshStandardMaterial({ color: "#f3f3ef", roughness: 0.3 }));
     const ring = new THREE.MeshStandardMaterial({ color: "#d8f07a", emissive: "#b6e03c", emissiveIntensity: 1.4 });
     this.box(0.3, 0.42, 0.14, chargerBody, charger, [0, 0, 0]);
     const light = this.mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24), ring, charger);
@@ -639,7 +639,7 @@ export class HouseWorld {
   }
 
   private buildHeatPumps() {
-    const casing = this.highlight(5, new THREE.MeshStandardMaterial({ color: "#e6e6e1", roughness: 0.45 }));
+    const casing = this.highlight(4, new THREE.MeshStandardMaterial({ color: "#e6e6e1", roughness: 0.45 }));
     const dark = new THREE.MeshStandardMaterial({ color: "#2b2e31", roughness: 0.8 });
     const grille = new THREE.MeshStandardMaterial({ color: "#8f9499", roughness: 0.5, metalness: 0.6 });
 

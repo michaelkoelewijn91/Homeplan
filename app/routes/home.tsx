@@ -34,7 +34,7 @@ export function meta(_args: Route.MetaArgs) {
   ];
 }
 
-const stepComponents = [HomeStep, UsageStep, SolarStep, BatteryStep, EvStep, HeatPumpStep, OverviewStep];
+const stepComponents = [HomeStep, UsageStep, SolarStep, BatteryStep, HeatPumpStep, EvStep, OverviewStep];
 const lastStep = steps.length - 1;
 
 export default function Home() {
