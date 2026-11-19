@@ -44,5 +44,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 
 - Colours: use theme tokens only (`bg-brand`, `text-muted-strong`, …). ESLint fails on `[#hex]` / `rgba(` in `.tsx`. The EU energy-label colours are the one deliberate exception.
 - Numbers used in the calculation belong in `defaultCalc`, read through `usePlanModel().calc`, never imported statically in components.
-- Tenant-specific text belongs in `copy` (add the key to the schema + default), not in an `if (tenant.slug === …)`.
+- Components never branch on the tenant (`if (tenant.slug === …)` is forbidden). They read `useTenant()` (brand, copy, theme) and `usePlanModel()` (calc, steps, defaults, calculation, schemes). Anything that must differ per municipality becomes a field in `schema.ts` with its default in `default.ts`; tenant-specific text goes in `copy`.
+- Steps have fixed ids (`allSteps` in `app/forms/home-plan.ts`). The 3D scene uses the fixed step index, not the position in the filtered list.
 - Everything in a tenant must stay serializable: it travels from the root loader to the client.
+- After changing tenants or the schema: `pnpm tenants:check`, `pnpm test`, `pnpm typecheck`, `pnpm lint`. Human-facing docs: [README](../../README.md).
