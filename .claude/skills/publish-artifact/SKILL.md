@@ -13,6 +13,12 @@ Update this one unless the user asks for a new one (keeps the link people alread
 
 - **Homeplan — je woning verduurzamen**: https://claude.ai/artifact/TpLExfN5j1h2w7r78yMR8x
 
+Tenant demos (one artifact per tenant, export with `--tenant <slug>`):
+
+- **kaag-en-braassem**: https://claude.ai/artifact/N7p51b5Rdi1WeGDs1Y4P8A
+
+`?tenant=` on an artifact URL does nothing: the tenant is baked in at export time, and the param only works on the dev server.
+
 If it is gone, find it with `Artifact` `action: "list"`.
 
 ## Steps
