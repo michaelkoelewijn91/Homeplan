@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
-import { batteryOptions, heatPumps, homeTypes, steps, type HomePlanInput } from "~/forms/home-plan";
+import { batteryOptions, heatPumps, homeTypes, type HomePlanInput } from "~/forms/home-plan";
+import { useTenant } from "~/tenants/context";
 import type { HouseWorld } from "./house-world";
 
 function caption(step: number, input: HomePlanInput) {
@@ -22,12 +23,24 @@ function caption(step: number, input: HomePlanInput) {
   }
 }
 
-export function HouseViewer({ step, input }: { step: number; input: HomePlanInput }) {
+/** `step` is the fixed index in allSteps (drives the camera presets); `label` is shown in the badge. */
+export function HouseViewer({
+  step,
+  position,
+  label,
+  input,
+}: {
+  step: number;
+  position: number;
+  label: string;
+  input: HomePlanInput;
+}) {
+  const { colors } = useTenant().theme;
   const containerRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HouseWorld | null>(null);
-  const latest = useRef({ step, input });
+  const latest = useRef({ step, input, colors });
   useEffect(() => {
-    latest.current = { step, input };
+    latest.current = { step, input, colors };
   });
 
   // Three.js only runs in the browser, so load it after hydration.
@@ -35,7 +48,7 @@ export function HouseViewer({ step, input }: { step: number; input: HomePlanInpu
     let disposed = false;
     void import("./house-world").then(({ HouseWorld }) => {
       if (disposed || !containerRef.current) return;
-      const world = new HouseWorld(containerRef.current);
+      const world = new HouseWorld(containerRef.current, latest.current.colors);
       world.setState(latest.current.input);
       world.setStep(latest.current.step);
       worldRef.current = world;
@@ -57,13 +70,13 @@ export function HouseViewer({ step, input }: { step: number; input: HomePlanInpu
   }, [step]);
 
   return (
-    <div className="relative h-[300px] overflow-hidden rounded-[28px] border border-[#E6E4DD] bg-[radial-gradient(120%_90%_at_50%_10%,#ffffff_0%,#f1efe9_70%)] sm:h-[340px]">
+    <div className="relative h-[300px] overflow-hidden rounded-[28px] border border-line-soft bg-[radial-gradient(120%_90%_at_50%_10%,white_0%,var(--color-surface)_70%)] sm:h-[340px]">
       <div ref={containerRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
       <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2 rounded-full bg-ink/90 py-1.5 pr-3.5 pl-2 text-xs font-medium text-white backdrop-blur">
-        <span className="grid size-5 place-items-center rounded-full bg-lime text-[11px] font-semibold text-ink">
-          {step + 1}
+        <span className="grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-accent-contrast">
+          {position}
         </span>
-        <span className="text-[#B9C2BB]">{steps[step]}</span>
+        <span className="text-muted-soft">{label}</span>
         <span aria-live="polite">{caption(step, input)}</span>
       </div>
       <span className="pointer-events-none absolute right-4 bottom-3 text-[11px] text-muted">Sleep om te draaien</span>

@@ -1,7 +1,7 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { calc } from "~/config/calculation";
 import { orientations, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import { usePlanModel } from "~/tenants/context";
 import { decimal1, int, percent } from "~/lib/format";
 import { OptionCards, Segmented, Stat, StepHeading, Stepper } from "../fields";
 
@@ -12,6 +12,7 @@ const orientOptions = Object.entries(orientations).map(([value, o]) => ({
 }));
 
 export function SolarStep({ plan }: { plan: HomePlan }) {
+  const { calc } = usePlanModel();
   const { control } = useFormContext<HomePlanInput>();
   const solarOn = useWatch({ control, name: "solarOn" });
 

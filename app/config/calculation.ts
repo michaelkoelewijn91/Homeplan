@@ -1,9 +1,23 @@
+export const energyLabels = ["A", "B", "C", "D", "E", "F", "G"] as const;
+export type EnergyLabel = (typeof energyLabels)[number];
+
 /**
  * Alle waarden waarmee de rekentool rekent, op één plek.
  * Grove Nederlandse gemiddelden voor een indicatieve schatting, geen offerte.
  * Bedragen in euro's, energie in kWh, gas in m³, CO₂ in kg.
+ *
+ * Dit zijn de standaardwaarden. Een gemeente (tenant) kan elk getal overschrijven
+ * via `calc` in haar tenant-config; zie app/tenants/.
  */
-export const calc = {
+export const defaultCalc = {
+  /** standaard energietarieven die de gebruiker als startwaarde ziet */
+  prices: {
+    /** € per kWh stroom */
+    electricity: 0.29,
+    /** € per m³ gas */
+    gas: 1.32,
+  },
+
   energy: {
     /** kWh energie-inhoud per m³ aardgas */
     gasKwhPerM3: 9.77,
@@ -40,8 +54,8 @@ export const calc = {
       { before: 1992, label: "D" },
       { before: 2006, label: "C" },
       { before: 2015, label: "B" },
-    ],
-    labelNewest: "A",
+    ] as { before: number; label: EnergyLabel }[],
+    labelNewest: "A" as EnergyLabel,
   },
 
   solar: {
@@ -86,4 +100,6 @@ export const calc = {
     /** kosten thuislaadpaal */
     chargerCost: 1350,
   },
-} as const;
+};
+
+export type CalcConfig = typeof defaultCalc;

@@ -1,11 +1,13 @@
 import { Label, Switch } from "radix-ui";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { CHARGER_COST, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import type { HomePlan, HomePlanInput } from "~/forms/home-plan";
+import { usePlanModel } from "~/tenants/context";
 import { euro, int } from "~/lib/format";
 import { Card, hintClass, questionClass, RangeField, Segmented, Stat, StepHeading } from "../fields";
 
 export function EvStep({ plan }: { plan: HomePlan }) {
+  const { chargerCost } = usePlanModel();
   const { control } = useFormContext<HomePlanInput>();
   const ev = useWatch({ control, name: "ev" });
 
@@ -55,7 +57,7 @@ export function EvStep({ plan }: { plan: HomePlan }) {
                   id="smart"
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  className="relative h-8 w-[52px] flex-none rounded-full bg-[#C9CCC4] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest data-[state=checked]:bg-forest"
+                  className="relative h-8 w-[52px] flex-none rounded-full bg-line-strong transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:bg-brand"
                 >
                   <Switch.Thumb className="block size-6 translate-x-1 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-6" />
                 </Switch.Root>
@@ -66,7 +68,7 @@ export function EvStep({ plan }: { plan: HomePlan }) {
           <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
             <Stat label="Verbruik auto per jaar" value={`${int(plan.evKwh)} kWh`} />
             <Stat label="Nu aan openbare laadpaal" value={euro(plan.evPublicCost)} />
-            <Stat label="Laadpaal geïnstalleerd" value={`≈ ${euro(CHARGER_COST)}`} />
+            <Stat label="Laadpaal geïnstalleerd" value={`≈ ${euro(chargerCost)}`} />
           </div>
         </>
       )}

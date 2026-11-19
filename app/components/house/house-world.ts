@@ -33,7 +33,8 @@ const PANEL_H = 1.13;
 const PANEL_COLS = 3;
 const PANEL_ROWS = 4;
 
-const LIME = new THREE.Color("#d8f07a");
+/** Tenant colours used in the scene; everything else is neutral. */
+export type SceneColors = { accent: string; brand: string };
 
 type Vec = [number, number, number];
 type Preset = { pos: Vec; target: Vec; orbit?: boolean };
@@ -123,10 +124,16 @@ export class HouseWorld {
   private wood!: THREE.MeshStandardMaterial;
   private glass!: THREE.MeshPhysicalMaterial;
   private fans: THREE.Object3D[] = [];
-  /** Materials that pulse lime while their step is active. */
+  /** Materials that pulse in the tenant accent colour while their step is active. */
   private highlights: Record<number, THREE.MeshStandardMaterial[]> = {};
 
-  constructor(private container: HTMLElement) {
+  private accent: THREE.Color;
+
+  constructor(
+    private container: HTMLElement,
+    private colors: SceneColors,
+  ) {
+    this.accent = new THREE.Color(colors.accent);
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -332,7 +339,7 @@ export class HouseWorld {
     for (const [step, materials] of Object.entries(this.highlights)) {
       const active = Number(step) === this.step;
       for (const material of materials) {
-        material.emissive.copy(LIME);
+        material.emissive.copy(this.accent);
         material.emissiveIntensity += ((active ? pulse : 0) - material.emissiveIntensity) * ease;
       }
     }
@@ -855,7 +862,7 @@ export class HouseWorld {
 
   private buildBattery() {
     const body = this.highlight(3, new THREE.MeshStandardMaterial({ color: "#f1f1ed", roughness: 0.35 }));
-    const led = new THREE.MeshStandardMaterial({ color: "#d8f07a", emissive: "#b6e03c", emissiveIntensity: 1.2 });
+    const led = new THREE.MeshStandardMaterial({ color: this.accent, emissive: this.accent.clone().multiplyScalar(0.8), emissiveIntensity: 1.2 });
     for (let i = 0; i < 3; i++) {
       const module = new THREE.Group();
       this.box(0.7, 0.44, 0.2, body, module, [0, 0, 0]);
@@ -869,7 +876,7 @@ export class HouseWorld {
   private buildEv() {
     // Car: low-poly hatchback, length along local x, nose (+x) towards the house.
     const car = new THREE.Group();
-    const paint = new THREE.MeshPhysicalMaterial({ color: "#1e5b44", roughness: 0.3, metalness: 0.5, clearcoat: 1 });
+    const paint = new THREE.MeshPhysicalMaterial({ color: this.colors.brand, roughness: 0.3, metalness: 0.5, clearcoat: 1 });
     const glass = new THREE.MeshPhysicalMaterial({ color: "#1d2329", roughness: 0.08, metalness: 0.2, envMapIntensity: 1.5 });
     const tyre = new THREE.MeshStandardMaterial({ color: "#191a1b", roughness: 0.9 });
     const rim = new THREE.MeshStandardMaterial({ color: "#c7cbd0", roughness: 0.3, metalness: 0.9 });
@@ -934,7 +941,7 @@ export class HouseWorld {
     // Wall box on the front facade, left of the window.
     const charger = new THREE.Group();
     const chargerBody = this.highlight(5, new THREE.MeshStandardMaterial({ color: "#f3f3ef", roughness: 0.3 }));
-    const ring = new THREE.MeshStandardMaterial({ color: "#d8f07a", emissive: "#b6e03c", emissiveIntensity: 1.4 });
+    const ring = new THREE.MeshStandardMaterial({ color: this.accent, emissive: this.accent.clone().multiplyScalar(0.8), emissiveIntensity: 1.4 });
     this.box(0.3, 0.42, 0.14, chargerBody, charger, [0, 0, 0]);
     const light = this.mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24), ring, charger);
     light.position.set(0, 0.06, 0.075);

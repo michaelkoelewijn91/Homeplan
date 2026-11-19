@@ -72,7 +72,7 @@ export function UsageStep({ plan }: { plan: HomePlan }) {
               setValue("elec", null);
               setValue("gas", null);
             }}
-            className="min-h-11 text-sm font-semibold text-forest underline underline-offset-[3px] hover:text-ink"
+            className="min-h-11 text-sm font-semibold text-brand underline underline-offset-[3px] hover:text-ink"
           >
             Terug naar onze schatting
           </button>
@@ -109,7 +109,7 @@ function Tag({ own }: { own: boolean }) {
   return (
     <span
       className={`inline-flex h-6 w-fit items-center rounded-full px-2.5 text-xs font-semibold ${
-        own ? "bg-ink text-lime" : "bg-[#E6EFE9] text-forest"
+        own ? "bg-ink text-accent" : "bg-brand-soft text-brand"
       }`}
     >
       {own ? "Jouw waarde" : "Geschat"}

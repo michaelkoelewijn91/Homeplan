@@ -1,15 +1,22 @@
 // Renders the production build of the home route to a static folder that works as an Artifact.
-// Usage (from the project root, after `pnpm build`): node .claude/skills/publish-artifact/scripts/export-static.mjs <outDir>
+// Usage (from the project root, after `pnpm build`):
+//   node .claude/skills/publish-artifact/scripts/export-static.mjs <outDir> [--tenant <slug>]
+// Without --tenant the default tenant (Homeplan) is exported.
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequestHandler } from "react-router";
 
-const outDir = process.argv[2];
-if (!outDir) {
-  console.error("Usage: export-static.mjs <outDir>");
+const args = process.argv.slice(2);
+const tenantFlag = args.indexOf("--tenant");
+const tenant = tenantFlag >= 0 ? args.splice(tenantFlag, 2)[1] : "default";
+const outDir = args[0];
+if (!outDir || !tenant) {
+  console.error("Usage: export-static.mjs <outDir> [--tenant <slug>]");
   process.exit(1);
 }
+// The server resolves the tenant per request; TENANT forces one (see app/tenants/resolve.server.ts).
+process.env.TENANT = tenant;
 
 const root = process.cwd();
 const build = await import(pathToFileURL(join(root, "build/server/index.js")).href);
@@ -22,6 +29,8 @@ if (response.status !== 200) {
 // The Artifact is served from a sub path, so assets must be relative and the router basename must follow the page URL.
 const html = (await response.text())
   .replaceAll('"/assets/', '"./assets/')
+  .replaceAll('"/tenants/', '"./tenants/')
+  .replaceAll('"/favicon.ico"', '"./favicon.ico"')
   .replace('"basename":"/"', '"basename":location.pathname');
 if (!html.includes('"basename":location.pathname')) {
   console.error("Could not rewrite the router basename; check the rendered HTML.");
@@ -32,4 +41,4 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "index.html"), html);
 cpSync(join(root, "build/client"), outDir, { recursive: true });
-console.log(`Exported to ${outDir}`);
+console.log(`Exported tenant "${tenant}" to ${outDir}`);

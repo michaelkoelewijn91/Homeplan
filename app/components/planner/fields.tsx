@@ -6,11 +6,11 @@ import { InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 export function StepHeading({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-3.5">
-      <p className="text-xs font-semibold tracking-[0.12em] text-forest uppercase">{eyebrow}</p>
+      <p className="text-xs font-semibold tracking-[0.12em] text-brand uppercase">{eyebrow}</p>
       <h1 className="font-display text-3xl leading-[1.08] font-semibold tracking-[-0.025em] text-ink sm:text-[40px]">
         {title}
       </h1>
-      {children && <p className="max-w-[56ch] text-[17px] leading-relaxed text-[#525C56]">{children}</p>}
+      {children && <p className="max-w-[56ch] text-[17px] leading-relaxed text-muted-strong">{children}</p>}
     </div>
   );
 }
@@ -54,11 +54,11 @@ export function OptionCards<V extends string>({
           <RadioGroup.Item
             key={option.value}
             value={option.value}
-            className="flex min-h-11 flex-col items-start gap-1.5 rounded-2xl border-[1.5px] border-line bg-white p-[18px] text-left transition hover:border-[#AEB3A9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest data-[state=checked]:border-ink data-[state=checked]:shadow-[0_0_0_1px_var(--color-ink),0_8px_24px_-12px_rgba(21,32,26,0.35)]"
+            className="flex min-h-11 flex-col items-start gap-1.5 rounded-2xl border-[1.5px] border-line bg-white p-[18px] text-left transition hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-ink data-[state=checked]:shadow-[0_0_0_1px_var(--color-ink),0_8px_24px_-12px_var(--color-shadow)]"
           >
             <span className={`font-semibold text-ink ${large ? "text-[17px]" : "text-[15px]"}`}>{option.label}</span>
             {option.sub && <span className="text-[13px] leading-snug text-muted">{option.sub}</span>}
-            {option.price && <span className="mt-2 text-[13px] font-semibold text-forest">{option.price}</span>}
+            {option.price && <span className="mt-2 text-[13px] font-semibold text-brand">{option.price}</span>}
           </RadioGroup.Item>
         ))}
       </RadioGroup.Root>
@@ -90,7 +90,7 @@ export function Segmented({
         value={value ? "yes" : "no"}
         onValueChange={(v) => onChange(v === "yes")}
         orientation="horizontal"
-        className="inline-flex gap-1 rounded-full bg-[#EAE8E2] p-1"
+        className="inline-flex gap-1 rounded-full bg-surface-strong p-1"
       >
         {[
           { value: "yes", label: yesLabel },
@@ -99,7 +99,7 @@ export function Segmented({
           <RadioGroup.Item
             key={option.value}
             value={option.value}
-            className="h-11 rounded-full px-[22px] text-sm font-medium text-[#525C56] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest data-[state=checked]:bg-white data-[state=checked]:text-ink data-[state=checked]:shadow-[0_1px_3px_rgba(21,32,26,0.15)]"
+            className="h-11 rounded-full px-[22px] text-sm font-medium text-muted-strong transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:bg-white data-[state=checked]:text-ink data-[state=checked]:shadow-[0_1px_3px_var(--color-shadow-soft)]"
           >
             {option.label}
           </RadioGroup.Item>
@@ -150,11 +150,11 @@ export function RangeField({
         className="relative flex h-7 w-full touch-none items-center select-none"
       >
         <Slider.Track className="relative h-1.5 grow rounded-full bg-line">
-          <Slider.Range className="absolute h-full rounded-full bg-forest" />
+          <Slider.Range className="absolute h-full rounded-full bg-brand" />
         </Slider.Track>
         <Slider.Thumb
           aria-label={label}
-          className="block size-6 rounded-full border-2 border-forest bg-white shadow transition focus-visible:ring-4 focus-visible:ring-forest/25 focus-visible:outline-none"
+          className="block size-6 rounded-full border-2 border-brand bg-white shadow transition focus-visible:ring-4 focus-visible:ring-brand/25 focus-visible:outline-none"
         />
       </Slider.Root>
       {scale && (
@@ -188,7 +188,7 @@ export function Stepper({
 }) {
   const id = useId();
   const btn =
-    "grid size-11 place-items-center rounded-full bg-sand text-ink transition hover:bg-[#E6E4DD] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-forest";
+    "grid size-11 place-items-center rounded-full bg-surface text-ink transition hover:bg-line-soft disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-brand";
   return (
     <div>
       <p id={id} className={`${questionClass} mb-3.5`}>
@@ -224,7 +224,7 @@ export function MoneyInput({
         {label}
       </Label.Root>
       <div
-        className={`flex h-14 items-center gap-2 rounded-[14px] border-[1.5px] bg-white px-4 transition focus-within:border-ink ${error ? "border-red-600" : "border-line"}`}
+        className={`flex h-14 items-center gap-2 rounded-[14px] border-[1.5px] bg-white px-4 transition focus-within:border-ink ${error ? "border-danger" : "border-line"}`}
       >
         <span className="text-[15px] font-medium text-muted">€</span>
         <input
@@ -237,7 +237,7 @@ export function MoneyInput({
         />
       </div>
       {error ? (
-        <p id={`${id}-error`} className="mt-2 text-[13px] font-medium text-red-700">
+        <p id={`${id}-error`} className="mt-2 text-[13px] font-medium text-danger">
           {error}
         </p>
       ) : (
@@ -249,8 +249,8 @@ export function MoneyInput({
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-sand px-5 py-[18px]">
-      <span className="text-[13px] font-medium text-[#525C56]">{label}</span>
+    <div className="flex flex-col gap-2 rounded-2xl bg-surface px-5 py-[18px]">
+      <span className="text-[13px] font-medium text-muted-strong">{label}</span>
       <span className="font-display text-2xl leading-none font-semibold tracking-[-0.02em] text-ink">{value}</span>
     </div>
   );
@@ -259,7 +259,7 @@ export function Stat({ label, value }: { label: string; value: string }) {
 export function Note({ kind = "info", children }: { kind?: "info" | "warning"; children: React.ReactNode }) {
   const Icon = kind === "info" ? InfoIcon : WarningIcon;
   return (
-    <div className="flex items-start gap-3 rounded-[14px] border border-[#EFE4BC] bg-[#FBF7E8] px-4 py-3.5 text-sm leading-normal text-[#4A4322]">
+    <div className="flex items-start gap-3 rounded-[14px] border border-notice-line bg-notice px-4 py-3.5 text-sm leading-normal text-notice-ink">
       <Icon size={20} className="mt-px flex-none" />
       <span>{children}</span>
     </div>
@@ -267,5 +267,5 @@ export function Note({ kind = "info", children }: { kind?: "info" | "warning"; c
 }
 
 export function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <div className={`rounded-[20px] border border-[#E6E4DD] bg-white p-6 ${className}`}>{children}</div>;
+  return <div className={`rounded-[20px] border border-line-soft bg-white p-6 ${className}`}>{children}</div>;
 }

@@ -1,17 +1,18 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { heatPumps, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import type { HomePlan, HomePlanInput } from "~/forms/home-plan";
+import { usePlanModel } from "~/tenants/context";
 import { euro, int } from "~/lib/format";
 import { Note, OptionCards, Stat, StepHeading } from "../fields";
 
-const options = Object.entries(heatPumps).map(([value, h]) => ({
-  value: value as keyof typeof heatPumps,
-  label: h.label,
-  sub: h.sub,
-  price: h.cost === 0 ? euro(0) : `≈ ${euro(h.cost)} vóór subsidie`,
-}));
-
 export function HeatPumpStep({ plan }: { plan: HomePlan }) {
+  const { heatPumps } = usePlanModel();
+  const options = Object.entries(heatPumps).map(([value, h]) => ({
+    value: value as keyof typeof heatPumps,
+    label: h.label,
+    sub: h.sub,
+    price: h.cost === 0 ? euro(0) : `≈ ${euro(h.cost)} vóór subsidie`,
+  }));
   const { control } = useFormContext<HomePlanInput>();
   const hp = useWatch({ control, name: "hp" });
   const poorLabel = ["E", "F", "G"].includes(plan.label);
@@ -43,6 +44,7 @@ export function HeatPumpStep({ plan }: { plan: HomePlan }) {
           <Stat label="Gasbesparing per jaar" value={`${int(plan.gasSaved)} m³`} />
           <Stat label="Extra stroom" value={`${int(plan.heatPumpKwh)} kWh`} />
           <Stat label="Geschatte ISDE-subsidie" value={euro(plan.subsidy)} />
+          {plan.localPerMeasure.hp > 0 && <Stat label="Subsidie gemeente" value={euro(plan.localPerMeasure.hp)} />}
         </div>
       )}
     </div>

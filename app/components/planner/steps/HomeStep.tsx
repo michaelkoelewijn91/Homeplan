@@ -1,6 +1,7 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { homeTypes, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import { useTenant } from "~/tenants/context";
 import { EnergyLabelPicker } from "../EnergyLabelPicker";
 import { hintClass, MoneyInput, OptionCards, RangeField, StepHeading, Stepper } from "../fields";
 
@@ -13,12 +14,13 @@ const typeOptions = Object.entries(homeTypes).map(([value, t]) => ({
 export function HomeStep({ plan }: { plan: HomePlan }) {
   const { control, register, formState } = useFormContext<HomePlanInput>();
   const [label, year] = useWatch({ control, name: ["label", "year"] });
+  const { copy } = useTenant();
 
   return (
     <div className="flex flex-col gap-10">
       <StepHeading eyebrow="Jouw woning" title="We beginnen bij je woning.">
-        Met een paar basisgegevens schatten we je energieverbruik. Twijfel je ergens over? Kies wat het dichtst in de
-        buurt komt — je kunt alles later aanpassen.
+        {copy.homeIntro ??
+          "Met een paar basisgegevens schatten we je energieverbruik. Twijfel je ergens over? Kies wat het dichtst in de buurt komt — je kunt alles later aanpassen."}
       </StepHeading>
 
       <Controller
@@ -65,7 +67,7 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
           label="WOZ-waarde"
           inputMode="numeric"
           step={5000}
-          hint="Staat op de WOZ-beschikking van je gemeente."
+          hint={copy.wozHint}
           error={formState.errors.woz?.message}
           {...register("woz", { valueAsNumber: true })}
         />

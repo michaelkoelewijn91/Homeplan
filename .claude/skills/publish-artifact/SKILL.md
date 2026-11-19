@@ -23,13 +23,13 @@ If it is gone, find it with `Artifact` `action: "list"`.
    ```
 2. Export to a folder in the scratchpad (never inside the repo):
    ```bash
-   node .claude/skills/publish-artifact/scripts/export-static.mjs <scratchpad>/site
+   node .claude/skills/publish-artifact/scripts/export-static.mjs <scratchpad>/site [--tenant <slug>]
    ```
-   The script renders `/`, rewrites `"/assets/` → `"./assets/` and the router `basename` → `location.pathname`, and copies `build/client` (assets + favicon) next to `index.html`.
+   Without `--tenant` it exports the default tenant (Homeplan); a municipality demo gets its own artifact, so never publish a tenant export to the default artifact's URL. The script renders `/`, rewrites `"/assets/` → `"./assets/` (and `/tenants/`, `/favicon.ico`) and the router `basename` → `location.pathname`, and copies `build/client` (assets + favicon) next to `index.html`.
 3. List the current files of the artifact (`Artifact` `action: "list"`, `scope: "files"`, `url`). Asset names are hashed, so compare with the new `site/assets/`.
 4. Publish to the same `url`:
    - `file_path`: `<scratchpad>/site/index.html`, `root`: `<scratchpad>/site`
-   - `files`: every file in `site/assets/` plus `favicon.ico`, mapped to the same path (`"assets/x.js": "assets/x.js"`)
+   - `files`: every file in `site/assets/` plus `favicon.ico` (and for a tenant export its `tenants/<slug>/` files), mapped to the same path (`"assets/x.js": "assets/x.js"`)
    - set every **old** hashed file that is no longer in the build to `null` so it is removed
    - `overwrite_unread`: the existing paths you replace or remove without having read them
    - no `icon` on an update

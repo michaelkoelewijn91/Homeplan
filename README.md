@@ -1,1 +1,142 @@
-# sustainability
+# Homeplan — whitelabel rekentool
+
+Rekentool waarmee bewoners in een paar stappen zien wat zonnepanelen, een thuisbatterij, een warmtepomp en thuis laden opleveren. De tool is whitelabel: één deployment bedient meerdere gemeenten, elk met een eigen huisstijl, eigen teksten, eigen regelingen en eigen rekenwaarden.
+
+## Aan de slag
+
+```bash
+pnpm install
+pnpm dev              # http://localhost:5173
+pnpm build && pnpm start
+pnpm typecheck
+pnpm lint
+pnpm test             # alle tests
+pnpm tenants:check    # alleen de gemeente-configs controleren
+```
+
+Gebruik altijd `pnpm`, nooit `npm` of `yarn`.
+
+## Hoe tenants werken
+
+Een **tenant** is één klant, meestal een gemeente. "Homeplan" zelf is de **standaard-tenant** ([app/tenants/default.ts](app/tenants/default.ts)). Elke gemeente is een bestand dat alleen beschrijft wat afwijkt van die standaard. De rest erft ze automatisch.
+
+Per request kiest de server welke tenant het is, op basis van de hostnaam. Componenten weten niet welke gemeente ze tonen. Ze gebruiken alleen thema-kleuren (`bg-brand`, `text-ink`, …) en de hooks `useTenant()` en `usePlanModel()`.
+
+```
+app/tenants/
+  schema.ts            alle instelbare velden + validatie (Zod)
+  default.ts           de basis (Homeplan)
+  define.ts            defineTenant(): voegt een override samen met de basis en valideert
+  duinwijk.ts          fictieve demogemeente, gebruik als voorbeeld
+  registry.ts          lijst van alle tenants
+  resolve.server.ts    kiest de tenant per request
+  context.tsx          useTenant(), usePlanModel()
+public/tenants/<slug>/ logo, favicon, og-image, eventueel fonts
+```
+
+### Welke tenant krijg je?
+
+De server kijkt in deze volgorde:
+
+1. **`TENANT=<slug>`** (env): forceert één tenant. Handig voor een deploy met maar één gemeente, of voor een statische export.
+2. **`?tenant=<slug>`**: alleen in development. Voorbeeld: `http://localhost:5173/?tenant=duinwijk`. Je kunt ook `http://duinwijk.localhost:5173` gebruiken.
+3. **Hostnaam**: wordt opgezocht in de `hosts` van alle tenants. Achter een proxy telt `x-forwarded-host`. De poort wordt genegeerd.
+4. **Onbekende host**:
+   - Is `DEFAULT_TENANT=<slug>` gezet, dan krijg je die tenant.
+   - In development krijg je de standaard-tenant.
+   - In productie krijg je een **404**.
+
+## Een gemeente toevoegen
+
+1. Kopieer [app/tenants/duinwijk.ts](app/tenants/duinwijk.ts) naar `app/tenants/<slug>.ts`. Vul `slug`, `hosts` en `brand.name` in, en daarnaast alleen wat afwijkt van de standaard.
+2. Zet logo, favicon en eventueel een og-image in `public/tenants/<slug>/`. Verwijs ernaar als `/tenants/<slug>/logo.svg`.
+3. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts).
+4. Draai `pnpm tenants:check`.
+5. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
+6. Laat het domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) naar de deployment wijzen. Die hostnaam moet in `hosts` staan.
+
+Minimaal voorbeeld:
+
+```ts
+import { defineTenant } from "./define";
+
+export default defineTenant({
+  slug: "voorbeeldstad",
+  hosts: ["verduurzamen.voorbeeldstad.nl"],
+  brand: {
+    name: "Energiecheck Voorbeeldstad",
+    logo: { src: "/tenants/voorbeeldstad/logo.svg", alt: "Gemeente Voorbeeldstad", height: 36 },
+  },
+  theme: { colors: { brand: "#0b5fa5", accent: "#ffc93c" } },
+});
+```
+
+Bij het samenvoegen worden objecten diep gemerged. Lijsten (`hosts`, `steps`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
+
+## Wat je per gemeente kunt instellen
+
+| Onderdeel | Velden | Toelichting |
+| --- | --- | --- |
+| **Merk** | `brand.name`, `logo`, `showName`, `favicon`, `poweredBy` | `logo: null` toont het ingebouwde huisje. `poweredBy` zet "Mogelijk gemaakt door Homeplan" in de footer. |
+| **Meta** | `meta.title`, `description`, `ogImage` | Paginatitel en deelafbeelding. |
+| **Kleuren** | `theme.colors` | 12 basiskleuren, zie hieronder. |
+| **Fonts** | `theme.fonts.sans`, `display`, `stylesheet` | `stylesheet` is een Google Fonts-URL, een zelf-gehost CSS-bestand onder `/tenants/<slug>/`, of `null` voor systeemfonts. |
+| **Teksten** | `copy.homeIntro`, `wozHint`, `disclaimer`, `help`, `footer` | `help` is een kaart op het overzicht, bijv. voor het Energieloket. `disclaimer` wordt achter de standaardtekst gezet. |
+| **Stappen** | `steps` | Welke optionele stappen aan staan: `solar`, `battery`, `heatPump`, `ev`. Woning, Verbruik en Overzicht staan altijd aan. De batterij vereist zonnepanelen. |
+| **Rekenwaarden** | `calc` | Elk getal uit [app/config/calculation.ts](app/config/calculation.ts) kan overschreven worden, ook de startprijzen voor stroom en gas (`calc.prices`). |
+| **Startwaarden** | `inputDefaults` | Waarmee het formulier begint, bijv. `{ type: "corner", woz: 350_000 }`. |
+| **Regelingen** | `schemes` | Gemeentelijke subsidies en leningen, zie hieronder. |
+
+### Kleuren
+
+| Token | Gebruik |
+| --- | --- |
+| `ink` | Tekst, primaire knop, het donkere live-paneel. Moet donker zijn. |
+| `brand` / `brandContrast` | Merkkleur (voortgang, links, actieve stap) en de tekst die erop staat. |
+| `accent` / `accentContrast` | Accent op donker (grote bedragen, badges, highlight in het 3D-huis) en de tekst die erop staat. |
+| `surface` | Paginaachtergrond. |
+| `line`, `muted` | Randen en secundaire tekst. |
+| `danger` | Foutmeldingen. |
+| `notice`, `noticeLine`, `noticeInk` | Waarschuwingsblokken. |
+
+Hover-, rand- en paneeltinten worden automatisch afgeleid in [app/app.css](app/app.css). Die hoef je dus niet op te geven. `pnpm tenants:check` controleert of de belangrijkste kleurparen het contrast van WCAG AA (4,5:1) halen.
+
+### Lokale regelingen
+
+```ts
+schemes: [
+  {
+    id: "subsidie-warmtepomp",
+    kind: "subsidy",                 // "subsidy" of "loan"
+    name: "Subsidie warmtepomp",
+    description: "Aanvulling op de ISDE.",
+    url: "https://…",
+    appliesTo: "hp",                 // "solar" | "battery" | "hp" | "ev" | "any"
+    amount: { type: "fixed", value: 750 },
+    // of: { type: "percentage", value: 15, max: 600 }   (max: null = geen plafond)
+  },
+],
+```
+
+- Een **subsidy** gaat van de investering van de bijbehorende maatregel af. Daardoor dalen ook de netto investering en de terugverdientijd.
+  - `appliesTo: "any"` rekent over het totaal dat overblijft na de subsidies per maatregel.
+  - Een subsidie is nooit hoger dan de investering.
+  - Een subsidie telt alleen mee als de maatregel in het plan zit.
+- Een **loan** wordt alleen als informatie getoond en verandert de berekening niet.
+- De landelijke ISDE-subsidie blijft in `calc.heatPump`.
+
+## Regels voor ontwikkelaars
+
+- **Geen losse kleuren.** Gebruik altijd thema-tokens. ESLint keurt `[#hex]` en `rgba(` in `.tsx` af. De enige uitzondering zijn de officiële kleuren van het EU-energielabel.
+- **Rekengetallen staan in `defaultCalc`.** Lees ze in componenten via `usePlanModel().calc` en importeer ze nooit direct.
+- **Geen `if (tenant.slug === …)`.** Moet iets per gemeente verschillen, voeg dan een veld toe aan [schema.ts](app/tenants/schema.ts) en geef het een standaardwaarde in [default.ts](app/tenants/default.ts).
+- **Een tenant moet serialiseerbaar blijven** (geen functies). Hij gaat van de root-loader naar de client.
+
+## Demo als Artifact publiceren
+
+```bash
+pnpm build
+node .claude/skills/publish-artifact/scripts/export-static.mjs <map> --tenant duinwijk
+```
+
+Zonder `--tenant` wordt de standaard-tenant geëxporteerd. Zie [.claude/skills/publish-artifact/SKILL.md](.claude/skills/publish-artifact/SKILL.md).

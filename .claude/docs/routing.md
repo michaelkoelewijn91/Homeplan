@@ -3,7 +3,7 @@
 - Routes are declared in `app/routes.ts`; route modules live in `app/routes/`. The app shell (document, `<Links>`, `<Scripts>`, error boundary) is `app/root.tsx`.
 - Route modules use React Router's generated types: import from `./+types/<route-name>` (e.g. `Route.LoaderArgs`, `Route.ComponentProps`). These are generated into `.react-router/` (gitignored) by `react-router typegen`, which `pnpm typecheck` runs, so run it after adding or renaming routes.
 - Load data with route `loader`/`clientLoader` and mutate with `action`, rather than fetching in components with `useEffect`.
-- `app/welcome/` and the home route are the React Router template's starter content, meant to be replaced.
+- The `root.tsx` loader resolves the tenant per request (`app/tenants/resolve.server.ts`); read it with `useTenant()`.
 
 ## React Router skill
 

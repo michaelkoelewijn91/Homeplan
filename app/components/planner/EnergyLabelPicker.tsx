@@ -5,6 +5,8 @@ import { energyLabels, type EnergyLabel } from "~/forms/home-plan";
 import { questionClass } from "./fields";
 
 // EU energy label colours; text colour picked per swatch for contrast (letters are large text).
+// Official scale, deliberately not part of the tenant theme.
+/* eslint-disable no-restricted-syntax */
 const swatches: Record<EnergyLabel, string> = {
   A: "bg-[#00963F] text-white",
   B: "bg-[#4DB848] text-ink",
@@ -14,6 +16,7 @@ const swatches: Record<EnergyLabel, string> = {
   F: "bg-[#F37021] text-ink",
   G: "bg-[#ED1C24] text-white",
 };
+/* eslint-enable no-restricted-syntax */
 
 export function EnergyLabelPicker({
   value,
@@ -40,14 +43,14 @@ export function EnergyLabelPicker({
             key={label}
             value={label}
             aria-label={`Label ${label}`}
-            className={`size-[52px] rounded-xl font-display text-xl font-bold transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest data-[state=checked]:outline-3 data-[state=checked]:outline-offset-3 data-[state=checked]:outline-ink ${swatches[label]}`}
+            className={`size-[52px] rounded-xl font-display text-xl font-bold transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:outline-3 data-[state=checked]:outline-offset-3 data-[state=checked]:outline-ink ${swatches[label]}`}
           >
             {label}
           </RadioGroup.Item>
         ))}
         <RadioGroup.Item
           value="unknown"
-          className="h-[52px] rounded-xl border-[1.5px] border-dashed border-[#AEB3A9] px-[18px] text-sm font-medium text-[#525C56] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest data-[state=checked]:border-solid data-[state=checked]:border-ink data-[state=checked]:bg-white data-[state=checked]:text-ink"
+          className="h-[52px] rounded-xl border-[1.5px] border-dashed border-line-strong px-[18px] text-sm font-medium text-muted-strong transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-solid data-[state=checked]:border-ink data-[state=checked]:bg-white data-[state=checked]:text-ink"
         >
           Weet ik niet
         </RadioGroup.Item>

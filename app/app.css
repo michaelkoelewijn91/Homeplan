@@ -1,20 +1,55 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens.
+ *
+ * Base tokens (first block) are what a tenant overrides: the root layout
+ * injects `:root { --color-brand: … }` from the tenant theme, which wins over
+ * these defaults. Derived tokens are computed from the base tokens with
+ * color-mix(), so a tenant never has to supply hover/border/panel shades.
+ *
+ * Components must only use these tokens — never raw hex values (ESLint
+ * enforces this). Exception: the official EU energy-label scale.
+ */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
 
+  /* Base tokens — overridable per tenant */
   --color-ink: #15201a;
-  --color-forest: #1e5b44;
-  --color-lime: #d8f07a;
-  --color-sand: #f4f3ef;
+  --color-brand: #1e5b44;
+  --color-brand-contrast: #ffffff;
+  --color-accent: #d8f07a;
+  --color-accent-contrast: #15201a;
+  --color-surface: #f4f3ef;
   --color-line: #e1dfd8;
   --color-muted: #5b655f;
+  --color-danger: #c81e1e;
+  --color-notice: #fbf7e8;
+  --color-notice-line: #efe4bc;
+  --color-notice-ink: #4a4322;
+
+  /* Derived tokens — follow the base tokens automatically */
+  --color-ink-hover: color-mix(in oklab, var(--color-ink) 88%, white);
+  --color-panel: color-mix(in oklab, var(--color-ink) 95%, white);
+  --color-panel-line: color-mix(in oklab, var(--color-ink) 82%, white);
+  --color-panel-muted: color-mix(in oklab, var(--color-ink) 28%, white);
+  --color-panel-bar: color-mix(in oklab, var(--color-ink) 58%, white);
+  --color-muted-strong: color-mix(in oklab, var(--color-muted) 85%, var(--color-ink));
+  --color-muted-soft: color-mix(in oklab, var(--color-muted) 40%, white);
+  --color-surface-strong: color-mix(in oklab, var(--color-surface) 55%, var(--color-line));
+  --color-line-soft: color-mix(in oklab, var(--color-line) 55%, white);
+  --color-line-mid: color-mix(in oklab, var(--color-line) 82%, var(--color-muted));
+  --color-line-strong: color-mix(in oklab, var(--color-line) 60%, var(--color-muted));
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 12%, white);
+  --color-danger-soft: color-mix(in oklab, var(--color-danger) 40%, white);
+  --color-shadow: color-mix(in srgb, var(--color-ink) 35%, transparent);
+  --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
 }
 
 html,
 body {
-  @apply bg-sand text-ink;
+  @apply bg-surface text-ink;
   color-scheme: light;
 }

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
 import { HouseViewer } from "~/components/house/HouseViewer";
-import { ChevronLeftIcon, ChevronRightIcon, LogoIcon } from "~/components/planner/icons";
+import { BrandLogo } from "~/components/planner/BrandLogo";
+import { ChevronLeftIcon, ChevronRightIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
 import { StepNav } from "~/components/planner/StepNav";
 import { BatteryStep } from "~/components/planner/steps/BatteryStep";
@@ -13,34 +14,43 @@ import { HomeStep } from "~/components/planner/steps/HomeStep";
 import { OverviewStep } from "~/components/planner/steps/OverviewStep";
 import { SolarStep } from "~/components/planner/steps/SolarStep";
 import { UsageStep } from "~/components/planner/steps/UsageStep";
-import {
-  calculatePlan,
-  coercePlanInput,
-  homePlanDefaults,
-  homePlanSchema,
-  stepFields,
-  steps,
-  type HomePlanInput,
-} from "~/forms/home-plan";
+import { allSteps, homePlanSchema, type HomePlan, type HomePlanInput, type StepId } from "~/forms/home-plan";
+import { usePlanModel, useTenant } from "~/tenants/context";
+import { defaultTenant } from "~/tenants/default";
+import type { Tenant } from "~/tenants/schema";
 import type { Route } from "./+types/home";
 
-export function meta(_args: Route.MetaArgs) {
+export function meta({ matches }: Route.MetaArgs) {
+  const root = matches.find((m) => m?.id === "root")?.loaderData as { tenant?: Tenant } | undefined;
+  const tenant = root?.tenant ?? defaultTenant;
   return [
-    { title: "Homeplan — je woning verduurzamen" },
-    {
-      name: "description",
-      content: "Bereken in een paar stappen wat zonnepanelen, een thuisbatterij, thuis laden en een warmtepomp je opleveren.",
-    },
+    { title: tenant.meta.title },
+    { name: "description", content: tenant.meta.description },
+    { property: "og:title", content: tenant.meta.title },
+    { property: "og:description", content: tenant.meta.description },
+    ...(tenant.meta.ogImage ? [{ property: "og:image", content: tenant.meta.ogImage }] : []),
   ];
 }
 
-const stepComponents = [HomeStep, UsageStep, SolarStep, BatteryStep, HeatPumpStep, EvStep, OverviewStep];
-const lastStep = steps.length - 1;
+const stepComponents: Record<StepId, (props: { plan: HomePlan }) => React.ReactNode> = {
+  home: HomeStep,
+  usage: UsageStep,
+  solar: SolarStep,
+  battery: BatteryStep,
+  heatPump: HeatPumpStep,
+  ev: EvStep,
+  overview: OverviewStep,
+};
 
 export default function Home() {
+  const tenant = useTenant();
+  const model = usePlanModel();
+  const { steps } = model;
+  const lastStep = steps.length - 1;
+
   const form = useForm<HomePlanInput>({
     resolver: zodResolver(homePlanSchema),
-    defaultValues: homePlanDefaults,
+    defaultValues: model.defaults,
     mode: "onChange",
   });
   const [step, setStep] = useState(0);
@@ -48,8 +58,9 @@ export default function Home() {
 
   // Recompute on every change; invalid fields fall back to their defaults while typing.
   const values = useWatch({ control: form.control });
-  const input = coercePlanInput(values);
-  const plan = calculatePlan(input);
+  const input = model.coerceInput(values);
+  const plan = model.calculatePlan(input);
+  const current = steps[step];
 
   const goTo = (next: number) => {
     setStep(next);
@@ -59,27 +70,22 @@ export default function Home() {
 
   const next = async () => {
     if (step === lastStep) {
-      form.reset(homePlanDefaults);
+      form.reset(model.defaults);
       setMaxReached(0);
       goTo(0);
       return;
     }
-    if (await form.trigger(stepFields[step], { shouldFocus: true })) goTo(step + 1);
+    if (await form.trigger([...current.fields], { shouldFocus: true })) goTo(step + 1);
   };
 
-  const StepComponent = stepComponents[step];
+  const StepComponent = stepComponents[current.id];
 
   return (
-    <div className="flex min-h-screen flex-col bg-sand text-ink">
+    <div className="flex min-h-screen flex-col bg-surface text-ink">
       <header className="flex flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-[clamp(16px,4vw,48px)]">
-        <div className="flex items-center gap-3">
-          <div className="grid size-9 place-items-center rounded-[10px] bg-ink text-lime">
-            <LogoIcon size={20} />
-          </div>
-          <span className="font-display text-[19px] font-semibold tracking-[-0.02em]">Homeplan</span>
-        </div>
+        <BrandLogo brand={tenant.brand} />
         <div className="flex items-center gap-4">
-          <span className="text-sm text-[#525C56]">
+          <span className="text-sm text-muted-strong">
             Stap {step + 1} van {steps.length}
           </span>
           <div
@@ -91,18 +97,23 @@ export default function Home() {
             className="h-1.5 w-40 overflow-hidden rounded-full bg-line"
           >
             <div
-              className="h-full rounded-full bg-forest transition-[width] duration-300"
+              className="h-full rounded-full bg-brand transition-[width] duration-300"
               style={{ width: `${((step + 1) / steps.length) * 100}%` }}
             />
           </div>
         </div>
       </header>
 
-      <StepNav current={step} maxReached={maxReached} onSelect={goTo} />
+      <StepNav steps={steps} current={step} maxReached={maxReached} onSelect={goTo} />
 
       <main className="mx-auto grid w-full max-w-[1360px] flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:grid-rows-[auto_1fr] px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
         <div className="lg:col-start-2 lg:row-start-1">
-          <HouseViewer step={step} input={input} />
+          <HouseViewer
+            step={allSteps.findIndex((s) => s.id === current.id)}
+            position={step + 1}
+            label={current.label}
+            input={input}
+          />
         </div>
 
         <FormProvider {...form}>
@@ -112,17 +123,17 @@ export default function Home() {
               event.preventDefault();
               void next();
             }}
-            className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 rounded-[28px] border border-[#E6E4DD] bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
+            className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 rounded-[28px] border border-line-soft bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
           >
             <StepComponent plan={plan} />
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#ECEAE4] pt-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line-soft pt-8">
               <div>
                 {step > 0 && (
                   <button
                     type="button"
                     onClick={() => goTo(step - 1)}
-                    className="inline-flex h-14 items-center gap-2.5 rounded-full border-[1.5px] border-[#D4D2CA] px-7 text-[15px] font-semibold transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                    className="inline-flex h-14 items-center gap-2.5 rounded-full border-[1.5px] border-line-mid px-7 text-[15px] font-semibold transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     <ChevronLeftIcon />
                     Terug
@@ -131,9 +142,9 @@ export default function Home() {
               </div>
               <button
                 type="submit"
-                className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-[#26342C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
-                {step < lastStep ? `Verder naar ${steps[step + 1].toLowerCase()}` : "Opnieuw beginnen"}
+                {step < lastStep ? `Verder naar ${steps[step + 1].label.toLowerCase()}` : "Opnieuw beginnen"}
                 <ChevronRightIcon />
               </button>
             </div>
@@ -142,6 +153,27 @@ export default function Home() {
 
         <LiveEstimate plan={plan} />
       </main>
+
+      <SiteFooter />
     </div>
+  );
+}
+
+function SiteFooter() {
+  const { brand, copy } = useTenant();
+  const { text, links } = copy.footer;
+  if (!text && !links.length && !brand.poweredBy) return null;
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-4 py-6 text-sm text-muted sm:px-[clamp(16px,4vw,48px)]">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        {text && <span>{text}</span>}
+        {links.map((link) => (
+          <a key={link.url} href={link.url} className="underline underline-offset-[3px] hover:text-ink">
+            {link.label}
+          </a>
+        ))}
+      </div>
+      {brand.poweredBy && <span className="text-xs">Mogelijk gemaakt door Homeplan</span>}
+    </footer>
   );
 }

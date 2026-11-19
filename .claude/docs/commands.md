@@ -7,4 +7,6 @@ pnpm build            # production build into build/client and build/server
 pnpm start            # serve the production build
 pnpm typecheck        # react-router typegen && tsc
 pnpm lint             # eslint .
+pnpm test             # vitest run
+pnpm tenants:check    # validate every tenant config (schema, assets, contrast)
 ```

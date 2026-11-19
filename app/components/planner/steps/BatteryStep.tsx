@@ -1,17 +1,18 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { batteryCost, batteryOptions, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import { batteryOptions, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import { usePlanModel } from "~/tenants/context";
 import { euro, percent } from "~/lib/format";
 import { Card, hintClass, Note, OptionCards, questionClass, StepHeading } from "../fields";
 
-const options = batteryOptions.map((o) => ({
-  value: String(o.value),
-  label: o.label,
-  sub: o.sub,
-  price: o.value === 0 ? euro(0) : `≈ ${euro(batteryCost(o.value))}`,
-}));
-
 export function BatteryStep({ plan }: { plan: HomePlan }) {
+  const { batteryCost } = usePlanModel();
+  const options = batteryOptions.map((o) => ({
+    value: String(o.value),
+    label: o.label,
+    sub: o.sub,
+    price: o.value === 0 ? euro(0) : `≈ ${euro(batteryCost(o.value))}`,
+  }));
   const { control } = useFormContext<HomePlanInput>();
   const [battery, solarOn] = useWatch({ control, name: ["battery", "solarOn"] });
 
@@ -45,8 +46,8 @@ export function BatteryStep({ plan }: { plan: HomePlan }) {
         <Card className="flex flex-col gap-4">
           <span className={questionClass}>Deel van je zonnestroom dat je zelf gebruikt</span>
           <div className="grid grid-cols-[120px_1fr_48px] items-center gap-3.5">
-            <SelfUseBar label="Zonder batterij" ratio={plan.selfUseWithout} color="bg-[#AEB3A9]" />
-            <SelfUseBar label="Met batterij" ratio={plan.selfUseWith} color="bg-forest" />
+            <SelfUseBar label="Zonder batterij" ratio={plan.selfUseWithout} color="bg-line-strong" />
+            <SelfUseBar label="Met batterij" ratio={plan.selfUseWith} color="bg-brand" />
           </div>
         </Card>
       )}
@@ -63,7 +64,7 @@ function SelfUseBar({ label, ratio, color }: { label: string; ratio: number; col
   return (
     <>
       <span className={hintClass}>{label}</span>
-      <div className="rounded-full bg-sand">
+      <div className="rounded-full bg-surface">
         <div className={`h-3 rounded-full transition-[width] duration-300 ${color}`} style={{ width: percent(ratio) }} />
       </div>
       <span className="text-right font-semibold tabular-nums">{percent(ratio)}</span>

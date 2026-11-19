@@ -7,4 +7,4 @@
 - **ESLint** (flat config in `eslint.config.js`: `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`)
 - **pnpm** as the package manager — always use `pnpm`, never `npm` or `yarn`, and keep `pnpm-lock.yaml` as the only lockfile
 
-No test framework has been chosen yet.
+Tests: Vitest (`vitest.config.ts`, files `app/**/*.test.ts`).

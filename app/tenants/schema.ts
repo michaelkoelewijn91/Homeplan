@@ -1,0 +1,129 @@
+import { z } from "zod";
+
+import type { CalcConfig } from "~/config/calculation";
+import { homePlanSchema, measureKeys, optionalSteps } from "~/forms/home-plan";
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Gebruik een 6-cijferige hexkleur, bijv. #1e5b44");
+const url = z.string().refine((v) => v.startsWith("/") || /^https?:\/\//.test(v), "Absolute URL of pad vanaf /");
+const link = z.object({ label: z.string().min(1), url });
+
+/** Base colour tokens; derived shades (hover, borders, panels) are computed in app/app.css. */
+export const themeColorsSchema = z.object({
+  /** main text and dark surfaces (primary button, live estimate panel) — must be dark */
+  ink: hex,
+  /** brand colour: progress, links, active step, highlights */
+  brand: hex,
+  /** text on top of `brand` */
+  brandContrast: hex,
+  /** accent on dark surfaces: big numbers, badges, 3D highlight */
+  accent: hex,
+  /** text on top of `accent` */
+  accentContrast: hex,
+  /** page background */
+  surface: hex,
+  line: hex,
+  muted: hex,
+  danger: hex,
+  notice: hex,
+  noticeLine: hex,
+  noticeInk: hex,
+});
+export type ThemeColors = z.infer<typeof themeColorsSchema>;
+
+const schemeSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["subsidy", "loan"]),
+  name: z.string().min(1),
+  description: z.string(),
+  url: url.nullable(),
+  appliesTo: z.enum([...measureKeys, "any"]),
+  amount: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("fixed"), value: z.number().nonnegative() }),
+    z.object({ type: z.literal("percentage"), value: z.number().min(0).max(100), max: z.number().nonnegative().nullable() }),
+  ]),
+});
+
+export const tenantSchema = z
+  .object({
+    /** url-safe id; assets live in public/tenants/<slug>/ */
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    /** hostnames (without port) that serve this tenant */
+    hosts: z.array(z.string().min(1)),
+    lang: z.string().min(2),
+
+    brand: z.object({
+      /** name of the tool as shown in the header and title, e.g. "Verduurzamingscheck Utrecht" */
+      name: z.string().min(1),
+      /** image logo; null shows the built-in house mark */
+      logo: z.object({ src: url, alt: z.string().min(1), height: z.number().positive() }).nullable(),
+      /** show `name` next to the logo */
+      showName: z.boolean(),
+      favicon: url,
+      /** small "Mogelijk gemaakt door Homeplan" line in the footer */
+      poweredBy: z.boolean(),
+    }),
+
+    meta: z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      ogImage: url.nullable(),
+    }),
+
+    theme: z.object({
+      colors: themeColorsSchema,
+      fonts: z.object({
+        /** CSS font-family list for body text */
+        sans: z.string().min(1),
+        /** CSS font-family list for headings and numbers */
+        display: z.string().min(1),
+        /** stylesheet that loads the fonts (Google Fonts or self-hosted under /tenants/<slug>/); null = system fonts */
+        stylesheet: url.nullable(),
+      }),
+    }),
+
+    copy: z.object({
+      /** replaces the intro on the first step; null = standard text */
+      homeIntro: z.string().nullable(),
+      wozHint: z.string(),
+      /** extra sentence after the standard disclaimer on the overview */
+      disclaimer: z.string().nullable(),
+      /** call-to-action card on the overview, e.g. the municipal energy desk */
+      help: z.object({ title: z.string(), text: z.string(), link }).nullable(),
+      footer: z.object({ text: z.string().nullable(), links: z.array(link) }),
+    }),
+
+    /** optional steps that are shown; home, usage and overview are always on */
+    steps: z.array(z.enum(optionalSteps)),
+
+    /** full calc config after merging; numbers are checked in define.ts */
+    calc: z.custom<CalcConfig>((v) => typeof v === "object" && v !== null),
+
+    /** starting values for the form (e.g. a typical home type or WOZ value in this municipality) */
+    inputDefaults: homePlanSchema.partial(),
+
+    /** municipal subsidies and loans */
+    schemes: z.array(schemeSchema),
+  })
+  .superRefine((t, ctx) => {
+    if (t.steps.includes("battery") && !t.steps.includes("solar")) {
+      ctx.addIssue({ code: "custom", path: ["steps"], message: "De batterijstap heeft de zonnepanelenstap nodig." });
+    }
+    const ids = t.schemes.map((s) => s.id);
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({ code: "custom", path: ["schemes"], message: "Regeling-id's moeten uniek zijn." });
+    }
+  });
+
+export type Tenant = z.infer<typeof tenantSchema>;
+
+type DeepPartial<T> = T extends readonly unknown[]
+  ? T
+  : T extends object
+    ? { [K in keyof T]?: DeepPartial<T[K]> }
+    : T;
+
+/**
+ * What a municipality file provides: only what differs from the default tenant.
+ * Objects are merged deeply; arrays (hosts, steps, schemes, footer links) replace the default.
+ */
+export type TenantOverride = DeepPartial<Tenant> & Pick<Tenant, "slug" | "hosts"> & { brand: { name: string } };

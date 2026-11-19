@@ -47,7 +47,7 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 2. Build in a `THREE.Group` with its origin at the base/centre, using the helpers:
    - `this.box(w, h, d, material, parent, [x, y, z])` and `this.mesh(geometry, material, parent)` — both enable cast/receive shadow.
    - `this.pop(obj, list?)` → a `Pop` that scales in/out smoothly; set `pop.target = 1 | 0` in `setState`.
-   - `this.highlight(stepIndex, material)` → that material pulses lime while the step is active. Give it its **own** material instance so other objects don't pulse.
+   - `this.highlight(stepIndex, material)` → that material pulses in the tenant accent colour while the step is active. `step` is the fixed index in `allSteps` (`app/forms/home-plan.ts`), not the position in the (possibly filtered) step list. Give it its **own** material instance so other objects don't pulse.
 3. Toggle it from `setState` based on the new `HouseState` fields.
 4. If it gets its own step, add a camera preset `{ pos, target, orbit? }` at that step's index and a caption in `HouseViewer.tsx`.
 
@@ -59,7 +59,7 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 
 ## Look and feel
 
-- Palette: brick hsl(10–19°, 32–46%, 26–35%) with grey mortar, roof tiles dark grey, frames `#f4f3ee`, accent lime `#d8f07a` (the app's `--color-lime`), car paint forest `#1e5b44`.
+- Palette: brick hsl(10–19°, 32–46%, 26–35%) with grey mortar, roof tiles dark grey, frames `#f4f3ee`, accent = tenant `accent` colour (`this.accent`), car paint = tenant `brand` colour (`this.colors.brand`); both come in through the `HouseWorld` constructor. Everything else stays neutral.
 - Lighting: hemisphere light + warm directional sun from front-right `(9, 16, 13)` with 2048 soft shadows, `RoomEnvironment` PMREM at `environmentIntensity 0.45`, ACES tone mapping. Renderer is transparent; the card behind it has a CSS radial gradient. A `ShadowMaterial` plane under the plot gives a soft contact shadow.
 - Keep the highlight pulse subtle (`0.09 ± 0.09` emissive). Stronger values wash out textured materials like the solar cells.
 
