@@ -24,6 +24,8 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 
 ## Adding a municipality
 
+Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [add-tenant skill](../skills/add-tenant/SKILL.md).
+
 1. Copy `app/tenants/duinwijk.ts` to `app/tenants/<slug>.ts`; set `slug`, `hosts`, `brand.name`. Only specify what differs from the default.
 2. Put assets in `public/tenants/<slug>/` and reference them as `/tenants/<slug>/…`.
 3. Add it to the `tenants` array in `app/tenants/registry.ts`.

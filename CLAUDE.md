@@ -14,6 +14,7 @@ Read the relevant file before working in that area:
 - [Styling and UI](.claude/docs/styling-and-ui.md) — read before touching Tailwind theme or Radix components
 - [Forms](.claude/docs/forms.md) — read before building or changing a form or its action
 - [Tenants / whitelabel](.claude/docs/tenants.md) — the app is whitelabel (one deployment, many municipalities); read before any UI, copy, colour, calc or step change, and to add a municipality
+- [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
 - [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`
 - [Publish as Artifact](.claude/skills/publish-artifact/SKILL.md) — read before building and publishing the app as a claude.ai Artifact
 - [Code style](.claude/docs/code-style.md) — path alias and ESLint rules
