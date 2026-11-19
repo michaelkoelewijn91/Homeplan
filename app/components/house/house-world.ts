@@ -55,6 +55,12 @@ const semiPresets: Partial<Record<number, Preset>> = {
   6: { pos: [20, 12, 19], target: [3, 3, 1.5], orbit: true },
 };
 
+/** Overrides for the detached house, framing the garage and the wider plot. */
+const detachedPresets: Partial<Record<number, Preset>> = {
+  0: { pos: [-12, 9.5, 19.5], target: [1.9, 3, 1] },
+  6: { pos: [21, 12, 18], target: [1.9, 3, 0], orbit: true },
+};
+
 /** Overrides for the taller apartment block. */
 const apartmentPresets: Partial<Record<number, Preset>> = {
   0: { pos: [-19, 12.5, 24], target: [0, 5.4, 1.5] },
@@ -106,9 +112,11 @@ export class HouseWorld {
   private apartmentRoot = new THREE.Group();
   private twinRoot = new THREE.Group();
   private twinPop!: Pop;
+  private detachedRoot = new THREE.Group();
+  private detachedPop!: Pop;
   private housePop!: Pop;
   private apartmentPop!: Pop;
-  private variant: "house" | "semi" | "apartment" = "house";
+  private variant: "house" | "semi" | "detached" | "apartment" = "house";
   private brick!: THREE.MeshStandardMaterial;
   private frameMat!: THREE.MeshStandardMaterial;
   private sill!: THREE.MeshStandardMaterial;
@@ -148,12 +156,13 @@ export class HouseWorld {
       this.tween = null;
     });
 
-    this.scene.add(this.houseRoot, this.apartmentRoot, this.twinRoot);
+    this.scene.add(this.houseRoot, this.apartmentRoot, this.twinRoot, this.detachedRoot);
     this.buildLights();
     this.buildGround();
     this.buildMaterials();
     this.backFacade = this.buildHouse();
     this.buildTwin();
+    this.buildDetached();
     this.buildApartment();
     this.buildNeighbours();
     this.buildSolar();
@@ -163,6 +172,7 @@ export class HouseWorld {
     this.housePop = this.pop(this.houseRoot);
     this.apartmentPop = this.pop(this.apartmentRoot);
     this.twinPop = this.pop(this.twinRoot);
+    this.detachedPop = this.pop(this.detachedRoot);
     this.housePop.target = this.housePop.value = 1;
     this.houseRoot.visible = true;
 
@@ -206,8 +216,10 @@ export class HouseWorld {
     }
     this.housePop.target = apartment ? 0 : 1;
     this.apartmentPop.target = apartment ? 1 : 0;
+    const detached = state.type === "detached";
     this.twinPop.target = semi ? 1 : 0;
-    const variant = apartment ? "apartment" : semi ? "semi" : "house";
+    this.detachedPop.target = detached ? 1 : 0;
+    const variant = apartment ? "apartment" : semi ? "semi" : detached ? "detached" : "house";
     if (variant !== this.variant) {
       const reframe = this.preset(this.step);
       this.variant = variant;
@@ -252,7 +264,7 @@ export class HouseWorld {
 
   /** Narrow viewports pull the camera back so the subject still fits. */
   private preset(step: number) {
-    const overrides = this.variant === "apartment" ? apartmentPresets : this.variant === "semi" ? semiPresets : {};
+    const overrides: Partial<Record<number, Preset>> = { house: {}, semi: semiPresets, detached: detachedPresets, apartment: apartmentPresets }[this.variant];
     return overrides[step] ?? presets[step];
   }
 
@@ -571,6 +583,101 @@ export class HouseWorld {
     // Low hedge on the party line, behind both terraces.
     const hedge = new THREE.MeshStandardMaterial({ color: "#3f5f34", roughness: 1 });
     this.box(0.45, 0.8, 1.7, hedge, root, [-W / 2, 0.4, -D / 2 - 2.2 - 0.9]);
+  }
+
+  /**
+   * Vrijstaand: windows in the free left gable, a flat-roofed brick garage on the right with its
+   * own paving, a wider plot with hedges around the sides and back, and a tree in the back garden.
+   */
+  private buildDetached() {
+    const root = this.detachedRoot;
+    const hedge = new THREE.MeshStandardMaterial({ color: "#3f5f34", roughness: 1 });
+    const trim = new THREE.MeshStandardMaterial({ color: "#2c2d30", roughness: 0.8 });
+
+    // Windows on the free left gable (outer face at x = -W/2).
+    const gable = new THREE.Group();
+    gable.rotation.y = -Math.PI / 2; // local x → world +z, local +z (outward) → world -x
+    gable.position.x = -W / 2;
+    root.add(gable);
+    const sideWindow = (x0: number, x1: number, y0: number, y1: number, mullionX: number[] = []) => {
+      const w = x1 - x0;
+      const h = y1 - y0;
+      const cx = (x0 + x1) / 2;
+      const cy = (y0 + y1) / 2;
+      const f = 0.08;
+      const bar = (bw: number, bh: number, x: number, y: number) => this.box(bw, bh, 0.06, this.frameMat, gable, [x, y, 0.03]);
+      const pane = this.mesh(new THREE.PlaneGeometry(w, h), this.glass, gable);
+      pane.position.set(cx, cy, 0.008);
+      bar(w, f, cx, y1 - f / 2);
+      bar(w, f, cx, y0 + f / 2);
+      bar(f, h, x0 + f / 2, cy);
+      bar(f, h, x1 - f / 2, cy);
+      for (const x of mullionX) bar(f * 0.8, h, x, cy);
+      this.box(w + 0.14, 0.06, 0.2, this.sill, gable, [cx, y0 - 0.03, 0.1]);
+    };
+    sideWindow(-1.6, 0.8, 0.8, 2.35, [-0.4]);
+    sideWindow(-1.3, 0.5, 3.35, 4.85, [-0.4]);
+    sideWindow(-0.45, 0.45, 6.3, 7.2);
+
+    // Garage: brick block extruded up from its footprint so the brick UVs stay in metres.
+    const gx0 = 3.5;
+    const gx1 = 6.7;
+    const gz0 = -1.6;
+    const gz1 = D / 2;
+    const gh = 2.75;
+    const footprint = new THREE.Shape().moveTo(gx0, -gz1).lineTo(gx1, -gz1).lineTo(gx1, -gz0).lineTo(gx0, -gz0).lineTo(gx0, -gz1);
+    const garage = this.mesh(new THREE.ExtrudeGeometry(footprint, { depth: gh, bevelEnabled: false }), this.brick, root);
+    garage.rotation.x = -Math.PI / 2; // shape (x, y) → world (x, -y), extrusion → up
+    const gcx = (gx0 + gx1) / 2;
+    this.box(gx1 - gx0 + 0.24, 0.24, gz1 - gz0 + 0.24, trim, root, [gcx, gh + 0.12, (gz0 + gz1) / 2]);
+    // Sectional door with horizontal panels.
+    const doorW = 2.5;
+    const doorH = 2.2;
+    this.box(doorW + 0.16, doorH + 0.08, 0.04, this.frameMat, root, [gcx, (doorH + 0.08) / 2, gz1 + 0.02]);
+    const doorMat = new THREE.MeshStandardMaterial({ color: "#5d6266", roughness: 0.5, metalness: 0.3 });
+    this.box(doorW, doorH, 0.04, doorMat, root, [gcx, doorH / 2, gz1 + 0.04]);
+    for (let i = 1; i < 4; i++) this.box(doorW, 0.025, 0.02, trim, root, [gcx, (i * doorH) / 4, gz1 + 0.07]);
+    const lamp = new THREE.MeshStandardMaterial({ color: "#fff6dd", emissive: "#fff1c9", emissiveIntensity: 0.5 });
+    this.box(0.14, 0.22, 0.1, lamp, root, [gx1 - 0.18, 2.45, gz1 + 0.05]);
+
+    // Wider plot to the right, paving in front of the garage.
+    const plotX0 = 3.9;
+    const plotX1 = 7.7;
+    const z0 = -8;
+    const z1 = 11.5;
+    const grassMap = grassTexture();
+    grassMap.repeat.set((plotX1 - plotX0) / 2, (z1 - z0) / 2);
+    const soil = new THREE.MeshStandardMaterial({ color: "#5b3b26", roughness: 1 });
+    const grass = new THREE.MeshStandardMaterial({ map: grassMap, roughness: 1 });
+    this.box(plotX1 - plotX0, 0.35, z1 - z0, [soil, soil, grass, soil, soil, soil], root, [(plotX0 + plotX1) / 2, -0.175, (z0 + z1) / 2]);
+    const map = paverTexture();
+    map.repeat.set(gx1 - gx0, z1 - gz1);
+    const paving = this.mesh(new THREE.PlaneGeometry(gx1 - gx0, z1 - gz1), new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), root);
+    paving.rotation.x = -Math.PI / 2;
+    paving.position.set(gcx, 0.012, (gz1 + z1) / 2);
+    paving.castShadow = false;
+
+    // Hedges along the sides (house depth and back garden) and across the back.
+    const hh = 1.1;
+    const ht = 0.5;
+    const sideLen = gz1 - z0;
+    this.box(ht, hh, sideLen, hedge, root, [-3.9 + ht / 2, hh / 2, (z0 + gz1) / 2]);
+    this.box(ht, hh, sideLen, hedge, root, [plotX1 - ht / 2, hh / 2, (z0 + gz1) / 2]);
+    this.box(plotX1 + 3.9 - 2 * ht, hh, ht, hedge, root, [(plotX1 - 3.9) / 2, hh / 2, z0 + ht / 2]);
+
+    // Tree in the back garden.
+    const bark = new THREE.MeshStandardMaterial({ color: "#5a4030", roughness: 1 });
+    const leaves = new THREE.MeshStandardMaterial({ color: "#4f7a3a", roughness: 0.9, flatShading: true });
+    const trunk = this.mesh(new THREE.CylinderGeometry(0.14, 0.2, 2.6, 10), bark, root);
+    trunk.position.set(-2.2, 1.3, -6.6);
+    for (const [x, y, z, r] of [
+      [-2.2, 3.4, -6.6, 1.25],
+      [-1.6, 3.0, -6.3, 0.85],
+      [-2.7, 2.9, -6.9, 0.8],
+    ]) {
+      const crown = this.mesh(new THREE.IcosahedronGeometry(r, 1), leaves, root);
+      crown.position.set(x, y, z);
+    }
   }
 
   private backFacade!: THREE.Group;
