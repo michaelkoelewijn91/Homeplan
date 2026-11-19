@@ -49,6 +49,12 @@ const presets: Preset[] = [
   { pos: [14, 10, 15], target: [0, 3, 1.5], orbit: true }, // Overzicht
 ];
 
+/** Overrides for the twee-onder-een-kap, framing both halves under the shared roof. */
+const semiPresets: Partial<Record<number, Preset>> = {
+  0: { pos: [-11, 10, 21], target: [3, 3.2, 1.5] },
+  6: { pos: [20, 12, 19], target: [3, 3, 1.5], orbit: true },
+};
+
 /** Overrides for the taller apartment block. */
 const apartmentPresets: Partial<Record<number, Preset>> = {
   0: { pos: [-19, 12.5, 24], target: [0, 5.4, 1.5] },
@@ -98,9 +104,11 @@ export class HouseWorld {
   private ghosts: { material: THREE.MeshStandardMaterial; target: number; side: "left" | "right"; apartment: boolean }[] = [];
   private houseRoot = new THREE.Group();
   private apartmentRoot = new THREE.Group();
+  private twinRoot = new THREE.Group();
+  private twinPop!: Pop;
   private housePop!: Pop;
   private apartmentPop!: Pop;
-  private apartment = false;
+  private variant: "house" | "semi" | "apartment" = "house";
   private brick!: THREE.MeshStandardMaterial;
   private frameMat!: THREE.MeshStandardMaterial;
   private sill!: THREE.MeshStandardMaterial;
@@ -140,11 +148,12 @@ export class HouseWorld {
       this.tween = null;
     });
 
-    this.scene.add(this.houseRoot, this.apartmentRoot);
+    this.scene.add(this.houseRoot, this.apartmentRoot, this.twinRoot);
     this.buildLights();
     this.buildGround();
     this.buildMaterials();
-    this.buildHouse();
+    this.backFacade = this.buildHouse();
+    this.buildTwin();
     this.buildApartment();
     this.buildNeighbours();
     this.buildSolar();
@@ -153,6 +162,7 @@ export class HouseWorld {
     this.buildHeatPumps();
     this.housePop = this.pop(this.houseRoot);
     this.apartmentPop = this.pop(this.apartmentRoot);
+    this.twinPop = this.pop(this.twinRoot);
     this.housePop.target = this.housePop.value = 1;
     this.houseRoot.visible = true;
 
@@ -188,17 +198,21 @@ export class HouseWorld {
     this.fullPop.target = state.hp === "full" ? 1 : 0;
     const apartment = state.type === "apartment";
     const both = state.type === "terraced" || apartment;
-    const one = state.type === "corner" || state.type === "semi";
+    const semi = state.type === "semi";
+    const one = state.type === "corner";
     for (const ghost of this.ghosts) {
       const present = ghost.side === "left" ? both : both || one;
       ghost.target = present && ghost.apartment === apartment ? 1 : 0;
     }
     this.housePop.target = apartment ? 0 : 1;
     this.apartmentPop.target = apartment ? 1 : 0;
-    if (apartment !== this.apartment) {
-      this.apartment = apartment;
-      // The block is taller, so re-frame the current step.
-      if (apartmentPresets[this.step]) this.applyPreset(this.step, this.reducedMotion);
+    this.twinPop.target = semi ? 1 : 0;
+    const variant = apartment ? "apartment" : semi ? "semi" : "house";
+    if (variant !== this.variant) {
+      const reframe = this.preset(this.step);
+      this.variant = variant;
+      // The block is taller / the semi is wider, so re-frame the current step if its preset changed.
+      if (this.preset(this.step) !== reframe) this.applyPreset(this.step, this.reducedMotion);
     }
   }
 
@@ -238,7 +252,8 @@ export class HouseWorld {
 
   /** Narrow viewports pull the camera back so the subject still fits. */
   private preset(step: number) {
-    return (this.apartment && apartmentPresets[step]) || presets[step];
+    const overrides = this.variant === "apartment" ? apartmentPresets : this.variant === "semi" ? semiPresets : {};
+    return overrides[step] ?? presets[step];
   }
 
   private presetPosition(step: number) {
@@ -464,9 +479,14 @@ export class HouseWorld {
     }
   }
 
-  private buildHouse() {
-    const house = this.houseRoot;
+  /**
+   * Builds the gabled house into `house` and returns its back facade.
+   * The roof spans `x ∈ [roofX0, roofX1]` so an attached twin can share one continuous roof.
+   */
+  private buildHouse(house: THREE.Object3D = this.houseRoot, roofX0 = -ROOF_W / 2, roofX1 = ROOF_W / 2) {
     const facade = (openings: Opening[]) => this.facade(openings, W, H, house);
+    const roofW = roofX1 - roofX0;
+    const roofCx = (roofX0 + roofX1) / 2;
 
     const front = facade([
       { x0: -2.45, x1: 0.45, y0: 0.7, y1: 2.45, mullionX: [-1.85], transomY: [1.05] },
@@ -483,31 +503,74 @@ export class HouseWorld {
     ]);
     back.position.z = -D / 2;
     back.rotation.y = Math.PI;
-    this.backFacade = back;
 
     // Side walls with the gable triangle; they sit between the front and back walls.
     this.sideWalls(W, D, H, R, house);
 
     // Roof: two tiled slabs, ridge cap, gutters and a vent pipe.
     const tilesMap = roofTexture();
-    tilesMap.repeat.set(ROOF_W, ROOF_LEN);
+    tilesMap.repeat.set(roofW, ROOF_LEN);
     const tiles = new THREE.MeshStandardMaterial({ map: tilesMap, bumpMap: tilesMap, bumpScale: 2, roughness: 0.85 });
     const trim = new THREE.MeshStandardMaterial({ color: "#2c2d30", roughness: 0.8 });
     const gutter = new THREE.MeshStandardMaterial({ color: "#d9d8d4", roughness: 0.4, metalness: 0.3 });
     for (const side of [1, -1]) {
       const { slab, eave } = this.roofSlab(side);
-      const roof = this.mesh(new THREE.BoxGeometry(ROOF_W, ROOF_T, ROOF_LEN), [trim, trim, tiles, trim, trim, trim], house);
-      roof.position.copy(slab.position);
+      const roof = this.mesh(new THREE.BoxGeometry(roofW, ROOF_T, ROOF_LEN), [trim, trim, tiles, trim, trim, trim], house);
+      roof.position.copy(slab.position).x = roofCx;
       roof.rotation.copy(slab.rotation);
-      this.box(ROOF_W, 0.13, 0.15, gutter, house, [0, eave.y - 0.06, eave.z + side * 0.06]);
+      this.box(roofW, 0.13, 0.15, gutter, house, [roofCx, eave.y - 0.06, eave.z + side * 0.06]);
     }
-    const ridge = this.mesh(new THREE.CylinderGeometry(0.13, 0.13, ROOF_W, 12), trim, house);
+    const ridge = this.mesh(new THREE.CylinderGeometry(0.13, 0.13, roofW, 12), trim, house);
     ridge.rotation.z = Math.PI / 2;
-    ridge.position.y = H + R + ROOF_T / Math.cos(ALPHA) - 0.02;
+    ridge.position.set(roofCx, H + R + ROOF_T / Math.cos(ALPHA) - 0.02, 0);
 
     const pipe = this.mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 12), trim, house);
     const ventOnSlope = this.roofPoint(-1, -2, 0.9);
     pipe.position.copy(ventOnSlope).y += 0.3;
+    return back;
+  }
+
+  /**
+   * Twee-onder-een-kap: the attached neighbour on the right, a mirror image of the house
+   * under one continuous roof, with its own garden, driveway and a low hedge behind the terraces.
+   * `twinRoot` sits on the party wall's far side (x = W) so it pops in around its own centre.
+   */
+  private buildTwin() {
+    const root = this.twinRoot;
+    root.position.x = W;
+    // Mirror about the party wall (world x = W / 2): world x = W - local x.
+    const mirror = new THREE.Group();
+    mirror.scale.x = -1;
+    root.add(mirror);
+    // Our roof already overhangs the party wall by GABLE, so the twin's roof stops where ours ends.
+    this.buildHouse(mirror, -ROOF_W / 2, W / 2 - GABLE);
+
+    // Ground in root coords (world x - W): plot strip right of ours, plus mirrored paving.
+    const plotX0 = 3.9 - W;
+    const plotX1 = 9.9 - W;
+    const z0 = -8;
+    const z1 = 11.5;
+    const grassMap = grassTexture();
+    grassMap.repeat.set((plotX1 - plotX0) / 2, (z1 - z0) / 2);
+    const soil = new THREE.MeshStandardMaterial({ color: "#5b3b26", roughness: 1 });
+    const grass = new THREE.MeshStandardMaterial({ map: grassMap, roughness: 1 });
+    this.box(plotX1 - plotX0, 0.35, z1 - z0, [soil, soil, grass, soil, soil, soil], root, [(plotX0 + plotX1) / 2, -0.175, (z0 + z1) / 2]);
+    const paving = (x0: number, x1: number, za: number, zb: number) => {
+      const map = paverTexture();
+      map.repeat.set(x1 - x0, zb - za);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, zb - za), new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set((x0 + x1) / 2, 0.012, (za + zb) / 2);
+      mesh.receiveShadow = true;
+      root.add(mesh);
+    };
+    paving(0.3, 3.7, D / 2, z1); // driveway on the free side
+    paving(-2.25, -1.15, D / 2, z1); // path to the front door, next to ours
+    paving(-W / 2, W / 2, -D / 2 - 2.2, -D / 2); // back terrace
+
+    // Low hedge on the party line, behind both terraces.
+    const hedge = new THREE.MeshStandardMaterial({ color: "#3f5f34", roughness: 1 });
+    this.box(0.45, 0.8, 1.7, hedge, root, [-W / 2, 0.4, -D / 2 - 2.2 - 0.9]);
   }
 
   private backFacade!: THREE.Group;
