@@ -13,6 +13,7 @@ Read the relevant file before working in that area:
 - [Routing and data loading](.claude/docs/routing.md) — read before adding or changing routes, loaders, or actions (also points to the React Router skill)
 - [Styling and UI](.claude/docs/styling-and-ui.md) — read before touching Tailwind theme or Radix components
 - [Forms](.claude/docs/forms.md) — read before building or changing a form or its action
+- [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`
 - [Code style](.claude/docs/code-style.md) — path alias and ESLint rules
 - [Git workflow](.claude/docs/git-workflow.md) — read before any commit or push
 - [Response style](.claude/docs/response-style.md) — always follow: how compact replies should be

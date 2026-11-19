@@ -1,0 +1,69 @@
+---
+name: house-3d
+description: Build or extend the procedural Three.js 3D house shown next to the Homeplan planner (app/components/house/). Use when adding a new house part or upgrade (e.g. insulation, ventilation, a shed), changing camera views per step, tweaking textures/materials, or making a new procedural 3D building model with Three.js in this project.
+---
+
+# Procedural 3D house (Three.js)
+
+The planner shows a house built entirely in code (no `.glb`): brick walls, tiled gabled roof, white window frames, lawn and paving. Each planner step flies the camera to the relevant part of the house, and form values switch parts (panels, battery, car, heat pump) on and off live.
+
+## Files
+
+| File | Role |
+|---|---|
+| `app/components/house/house-world.ts` | `HouseWorld` class: renderer, scene, camera presets, all `build*()` methods, animation loop, `setStep` / `setState` / `dispose` |
+| `app/components/house/textures.ts` | Canvas-drawn textures (brick, roof tiles, grass, pavers, solar cells), seeded PRNG so they look the same every load |
+| `app/components/house/HouseViewer.tsx` | React wrapper: lazy-loads `house-world` in `useEffect`, passes form state and step, renders caption chip overlay |
+| `app/routes/home.tsx` | Renders `<HouseViewer step={step} input={coercePlanInput(values)} />` in the right grid column |
+
+Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
+
+## Rules that must hold
+
+- **Browser only.** `house-world` is loaded with dynamic `import()` inside `useEffect` (SSR is on). Never import it statically from a route or component that renders on the server; only `import type`.
+- **Dispose everything.** `dispose()` traverses the scene and disposes geometries, materials and their textures. Anything added outside `this.scene` (e.g. extra render targets) needs its own dispose.
+- **Respect reduced motion.** `prefers-reduced-motion` → camera jumps instead of tweening, no auto-rotate.
+- **State comes from `HouseState`** (a `Pick` of `HomePlanInput`). Add new fields there, then to the deps list of the `setState` effect in `HouseViewer.tsx`.
+
+## Coordinate system and dimensions (metres)
+
+- Origin at the centre of the house footprint, ground at `y = 0`. Front facade faces **+z** ("south"), ridge runs along **x**, so the front roof slope faces the street and the gables are the left/right side walls.
+- Constants: `W = 6` width, `D = 8` depth, `H = 5.6` wall height, `R = 3.4` ridge height, `T = 0.3` wall thickness, `EAVE = 0.4`, `GABLE = 0.25`, `ROOF_T = 0.18`.
+- Plot runs `x ∈ [-3.9, 3.9]`, `z ∈ [-8, 11.5]`; front yard `z > 4` (driveway left, path to door right), back terrace `z ∈ [-6.2, -4]`.
+
+## How the house is built
+
+- **Facades** (`facade(openings)`): a `Shape` with rectangular holes, extruded by `T`, built facing +z with the outer face at local `z = 0`. Each opening gets frame bars, optional mullions/transoms, a glass plane recessed to `z = -0.16`, and a sill; doors get a wood panel with glass inset instead.
+  - The back facade is the same group rotated `π` about y, so **its local x is mirrored** (`local x = -world x`). Things mounted on the back wall (battery, heat pump) are added to `this.backFacade` in local coords: outward is local +z.
+- **Side walls**: gable pentagon extruded by `T`, rotated `π/2`. Their rectangular part spans only `±(D/2 - T)` so they don't overlap the front/back walls (overlap causes z-fighting); the gable triangle spans the full depth.
+- **Roof**: two `BoxGeometry` slabs placed with `roofSlab(side)` (`side = 1` front, `-1` back), which returns the slab transform, eave point, down-slope and normal vectors. Material array `[trim, trim, tiles, trim, trim, trim]` puts tiles on the top face only. `roofPoint(side, x, along)` gives a point on the roof surface `along` metres below the ridge — use it to place anything on the roof.
+- **Texture scale**: textures represent 1 m × 1 m and use `RepeatWrapping`. Extrude caps have UVs in metres, so brick needs no repeat; on boxes/planes set `map.repeat` to the face size in metres.
+- **Neighbours**: ghost extrusions left/right with fading opacity, driven by the house type (terraced/apartment both, corner/semi right only, detached none).
+
+## Adding a new part (pattern)
+
+1. Add a `build<Part>()` method and call it in the constructor (after `buildHouse()` if it attaches to `this.backFacade`).
+2. Build in a `THREE.Group` with its origin at the base/centre, using the helpers:
+   - `this.box(w, h, d, material, parent, [x, y, z])` and `this.mesh(geometry, material, parent)` — both enable cast/receive shadow.
+   - `this.pop(obj, list?)` → a `Pop` that scales in/out smoothly; set `pop.target = 1 | 0` in `setState`.
+   - `this.highlight(stepIndex, material)` → that material pulses lime while the step is active. Give it its **own** material instance so other objects don't pulse.
+3. Toggle it from `setState` based on the new `HouseState` fields.
+4. If it gets its own step, add a camera preset `{ pos, target, orbit? }` at that step's index and a caption in `HouseViewer.tsx`.
+
+## Camera presets
+
+- Tuned for a viewer about 420 × 340 px (aspect ≈ 1.25). `presetPosition()` pushes the camera back by `max(1, 1.7 / aspect)` so narrow viewports still fit; if a new preset looks cropped, move `pos` further from `target` rather than changing that factor.
+- Tweens take 1.6 s with ease-in-out and arc up by up to 3 m mid-flight so the camera never cuts through the house. Grabbing the model cancels the tween; the next step change takes over again.
+- `orbit: true` turns on `controls.autoRotate` (used by the overview step).
+
+## Look and feel
+
+- Palette: brick hsl(10–19°, 32–46%, 26–35%) with grey mortar, roof tiles dark grey, frames `#f4f3ee`, accent lime `#d8f07a` (the app's `--color-lime`), car paint forest `#1e5b44`.
+- Lighting: hemisphere light + warm directional sun from front-right `(9, 16, 13)` with 2048 soft shadows, `RoomEnvironment` PMREM at `environmentIntensity 0.45`, ACES tone mapping. Renderer is transparent; the card behind it has a CSS radial gradient. A `ShadowMaterial` plane under the plot gives a soft contact shadow.
+- Keep the highlight pulse subtle (`0.09 ± 0.09` emissive). Stronger values wash out textured materials like the solar cells.
+
+## Verifying changes
+
+1. `pnpm typecheck` and `pnpm lint`.
+2. Start the `dev` preview, **reload the page** after editing `house-world.ts` or `textures.ts` (HMR doesn't rebuild an already-created `HouseWorld`).
+3. Click "Verder naar …" through every step and zoom into the viewer to check framing, toggled parts and the highlight. Ignore one-off `504 (Outdated Optimize Dep)` errors right after installing packages; they disappear after a reload.
