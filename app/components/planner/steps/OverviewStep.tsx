@@ -1,5 +1,6 @@
+import { calc } from "~/config/calculation";
 import type { HomePlan } from "~/forms/home-plan";
-import { euro, percent, years } from "~/lib/format";
+import { euro, euroCents, percent, years } from "~/lib/format";
 import { hintClass, Stat, StepHeading } from "../fields";
 
 const row = "grid grid-cols-[1.4fr_1fr_1fr] items-center gap-4 border-t border-[#ECEAE4] py-4 text-sm text-ink sm:grid-cols-[1.4fr_1fr_1fr_1fr]";
@@ -65,7 +66,7 @@ export function OverviewStep({ plan }: { plan: HomePlan }) {
 
       <p className={hintClass}>
         Indicatieve schatting op basis van gangbare opbrengsten, prijzen en tarieven voor 2026; teruglevering na de
-        salderingsregeling rekenen we tegen € 0,07/kWh. Werkelijke resultaten hangen af van je woning en de offertes van
+        salderingsregeling rekenen we tegen {euroCents(calc.energy.feedInTariff)}/kWh. Werkelijke resultaten hangen af van je woning en de offertes van
         installateurs.
       </p>
     </div>

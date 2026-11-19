@@ -1,40 +1,30 @@
 import { z } from "zod";
 
-import { euro, int } from "~/lib/format";
+import { calc } from "~/config/calculation";
+import { euro, int, percent } from "~/lib/format";
 
-// Model constants: rough Dutch averages for an indicative estimate, not a quote.
-const PANEL_KWP = 0.43; // 430 Wp panels
-const FEED_IN_TARIFF = 0.07; // € per kWh delivered back after net metering ends (2027)
-const PUBLIC_CHARGING_PRICE = 0.55; // € per kWh at public charge points
-const GAS_STANDING_CHARGE = 290; // € per year for the gas connection
-const GAS_KWH_PER_M3 = 9.77;
-const BOILER_EFFICIENCY = 0.9;
-const HYBRID_GAS_SHARE = 0.6; // share of gas a hybrid heat pump replaces
-const EV_KWH_PER_KM = 0.17;
-const BATTERY_SHIFT_PER_KWH = 250; // kWh per year a battery shifts per kWh capacity
-const CO2_PER_M3_GAS = 1.78; // kg
-const CO2_PER_KWH = 0.27; // kg, grid mix
-export const CHARGER_COST = 1350;
+// All model values live in ~/config/calculation.
+export const CHARGER_COST = calc.ev.chargerCost;
 
+const factor = calc.usageEstimate.homeTypeFactor;
 export const homeTypes = {
-  apartment: { label: "Appartement", sub: "Flat of bovenwoning", noun: "appartement", factor: 0.75 },
-  terraced: { label: "Tussenwoning", sub: "Tussen twee woningen", noun: "tussenwoning", factor: 0.9 },
-  corner: { label: "Hoekwoning", sub: "Aan het eind van een rij", noun: "hoekwoning", factor: 1 },
-  semi: { label: "Twee-onder-een-kap", sub: "Eén gedeelde muur", noun: "twee-onder-een-kapwoning", factor: 1.05 },
-  detached: { label: "Vrijstaand", sub: "Geen gedeelde muren", noun: "vrijstaande woning", factor: 1.2 },
+  apartment: { label: "Appartement", sub: "Flat of bovenwoning", noun: "appartement", factor: factor.apartment },
+  terraced: { label: "Tussenwoning", sub: "Tussen twee woningen", noun: "tussenwoning", factor: factor.terraced },
+  corner: { label: "Hoekwoning", sub: "Aan het eind van een rij", noun: "hoekwoning", factor: factor.corner },
+  semi: { label: "Twee-onder-een-kap", sub: "Eén gedeelde muur", noun: "twee-onder-een-kapwoning", factor: factor.semi },
+  detached: { label: "Vrijstaand", sub: "Geen gedeelde muren", noun: "vrijstaande woning", factor: factor.detached },
 } as const;
 type HomeType = keyof typeof homeTypes;
 
 export const energyLabels = ["A", "B", "C", "D", "E", "F", "G"] as const;
 export type EnergyLabel = (typeof energyLabels)[number];
-// Yearly gas use per m² by label.
-const gasPerM2: Record<EnergyLabel, number> = { A: 5, B: 7, C: 9.5, D: 11.5, E: 13, F: 14.5, G: 16 };
 
+const yieldPerKwp = calc.solar.yieldPerKwp;
 export const orientations = {
-  south: { label: "Zuid", sub: "Hoogste opbrengst", yield: 950 },
-  eastwest: { label: "Oost-west", sub: "Verdeeld over de dag", yield: 800 },
-  flat: { label: "Plat dak", sub: "Panelen op frames", yield: 850 },
-  north: { label: "Noord", sub: "Lagere opbrengst", yield: 600 },
+  south: { label: "Zuid", sub: "Hoogste opbrengst", yield: yieldPerKwp.south },
+  eastwest: { label: "Oost-west", sub: "Verdeeld over de dag", yield: yieldPerKwp.eastwest },
+  flat: { label: "Plat dak", sub: "Panelen op frames", yield: yieldPerKwp.flat },
+  north: { label: "Noord", sub: "Lagere opbrengst", yield: yieldPerKwp.north },
 } as const;
 type Orientation = keyof typeof orientations;
 
@@ -45,12 +35,18 @@ export const batteryOptions = [
   { value: 15, label: "15 kWh", sub: "Grote woningen en EV’s" },
 ] as const;
 export const batteryCost = (capacity: number) =>
-  capacity > 0 ? capacity * 550 + 1500 : 0;
+  capacity > 0 ? capacity * calc.battery.costPerKwh + calc.battery.costFixed : 0;
+
+export const solarCost = (panels: number) => panels * calc.solar.costPerPanel + calc.solar.costFixed;
 
 export const heatPumps = {
-  none: { label: "Cv-ketel houden", sub: "Je verwarming blijft zoals hij is", cost: 0, subsidy: 0 },
-  hybrid: { label: "Hybride warmtepomp", sub: "Werkt samen met je cv-ketel en bespaart zo’n 60% gas", cost: 4800, subsidy: 2100 },
-  full: { label: "Volledig elektrisch", sub: "Vervangt gas helemaal — geen gasaansluiting meer", cost: 14500, subsidy: 3500 },
+  none: { label: "Cv-ketel houden", sub: "Je verwarming blijft zoals hij is", ...calc.heatPump.none },
+  hybrid: {
+    label: "Hybride warmtepomp",
+    sub: `Werkt samen met je cv-ketel en bespaart zo’n ${percent(calc.heatPump.hybridGasShare)} gas`,
+    ...calc.heatPump.hybrid,
+  },
+  full: { label: "Volledig elektrisch", sub: "Vervangt gas helemaal — geen gasaansluiting meer", ...calc.heatPump.full },
 } as const;
 type HeatPump = keyof typeof heatPumps;
 
@@ -144,20 +140,17 @@ export function coercePlanInput(values: Partial<Record<keyof HomePlanInput, unkn
 }
 
 export function labelForYear(year: number): EnergyLabel {
-  if (year < 1946) return "F";
-  if (year < 1975) return "E";
-  if (year < 1992) return "D";
-  if (year < 2006) return "C";
-  if (year < 2015) return "B";
-  return "A";
+  const { labelByYear, labelNewest } = calc.usageEstimate;
+  return labelByYear.find((step) => year < step.before)?.label ?? labelNewest;
 }
 
 export function estimateUsage(input: { type: HomeType; year: number; area: number; label: EnergyLabel | "unknown"; persons: number }) {
   const label = input.label === "unknown" ? labelForYear(input.year) : input.label;
+  const { gasPerM2, elecBase, elecPerPerson, elecPerM2 } = calc.usageEstimate;
   return {
     label,
     gas: Math.round((input.area * gasPerM2[label] * homeTypes[input.type].factor) / 10) * 10,
-    elec: Math.round((900 + 650 * input.persons + input.area * 4) / 50) * 50,
+    elec: Math.round((elecBase + elecPerPerson * input.persons + input.area * elecPerM2) / 50) * 50,
   };
 }
 
@@ -167,23 +160,25 @@ export function calculatePlan(input: HomePlanInput) {
   const estimate = estimateUsage(input);
   const elec = input.elec ?? estimate.elec;
   const gas = input.gas ?? estimate.gas;
-  const evKwh = input.ev ? input.km * EV_KWH_PER_KM : 0;
+  const { energy, co2, solar, heatPump } = calc;
+  const evKwh = input.ev ? input.km * calc.ev.kwhPerKm : 0;
   const yieldPerKwp = orientations[input.orient as Orientation].yield;
-  const systemKwp = input.panels * PANEL_KWP;
+  const systemKwp = input.panels * solar.panelKwp;
   const hp = input.hp as HeatPump;
+  const heatKwh = (m3: number) => m3 * energy.gasKwhPerM3 * energy.boilerEfficiency;
 
   // Yearly cost and CO₂ with a given set of upgrades switched on.
   const scenario = (s: Scenario) => {
     let gasLeft = gas;
     let heatPumpKwh = 0;
-    let gasStanding = GAS_STANDING_CHARGE;
+    let gasStanding: number = energy.gasStandingCharge;
     if (s.hp && hp === "hybrid") {
-      const replaced = gas * HYBRID_GAS_SHARE;
+      const replaced = gas * heatPump.hybridGasShare;
       gasLeft -= replaced;
-      heatPumpKwh = (replaced * GAS_KWH_PER_M3 * BOILER_EFFICIENCY) / 4;
+      heatPumpKwh = heatKwh(replaced) / heatPump.hybridCop;
     }
     if (s.hp && hp === "full") {
-      heatPumpKwh = (gas * GAS_KWH_PER_M3 * BOILER_EFFICIENCY) / 3.5;
+      heatPumpKwh = heatKwh(gas) / heatPump.fullCop;
       gasLeft = 0;
       gasStanding = 0;
     }
@@ -191,22 +186,23 @@ export function calculatePlan(input: HomePlanInput) {
     const publicKwh = evKwh - homeKwh;
     const demand = elec + heatPumpKwh + homeKwh;
     const production = s.solar && input.solarOn ? systemKwp * yieldPerKwp : 0;
-    const selfRate = 0.3 + (s.ev && input.ev && input.smart && input.home > 0 ? 0.08 : 0);
+    const selfRate =
+      solar.baseSelfUse + (s.ev && input.ev && input.smart && input.home > 0 ? solar.smartChargingSelfUseBonus : 0);
     let selfUse = production * selfRate;
     if (s.battery && input.battery > 0 && production > 0) {
-      selfUse += Math.min(input.battery * BATTERY_SHIFT_PER_KWH, production - selfUse);
+      selfUse += Math.min(input.battery * calc.battery.shiftPerKwh, production - selfUse);
     }
-    selfUse = Math.min(selfUse, demand * 0.8);
+    selfUse = Math.min(selfUse, demand * solar.maxSelfUseShareOfDemand);
     const imported = demand - selfUse;
     const exported = production - selfUse;
     return {
       cost:
         imported * input.pe -
-        exported * FEED_IN_TARIFF +
-        publicKwh * PUBLIC_CHARGING_PRICE +
+        exported * energy.feedInTariff +
+        publicKwh * energy.publicChargingPrice +
         gasLeft * input.pg +
         gasStanding,
-      co2: gasLeft * CO2_PER_M3_GAS + Math.max(0, imported + publicKwh - exported) * CO2_PER_KWH,
+      co2: gasLeft * co2.perM3Gas + Math.max(0, imported + publicKwh - exported) * co2.perKwh,
       gasLeft,
       heatPumpKwh,
       demand,
@@ -225,7 +221,7 @@ export function calculatePlan(input: HomePlanInput) {
   const payback = (investment: number, savings: number) =>
     savings > 0 && investment > 0 ? investment / savings : null;
 
-  const solarCost = input.solarOn ? input.panels * 320 + 1400 : 0;
+  const solarInvestment = input.solarOn ? solarCost(input.panels) : 0;
   const homeCharging = input.ev && input.home > 0;
   const { cost: heatPumpCost, subsidy } = heatPumps[hp];
 
@@ -235,7 +231,7 @@ export function calculatePlan(input: HomePlanInput) {
       name: "Zonnepanelen",
       detail: `${input.panels} panelen · ${int(c3.production)} kWh/jaar`,
       savings: c2.cost - c3.cost,
-      investment: solarCost,
+      investment: solarInvestment,
     },
     input.battery > 0 && {
       key: "battery",
@@ -262,7 +258,7 @@ export function calculatePlan(input: HomePlanInput) {
     .filter((m) => m !== false)
     .map((m) => ({ ...m, payback: payback(m.investment, m.savings) }));
 
-  const investment = solarCost + batteryCost(input.battery) + (homeCharging ? CHARGER_COST : 0) + heatPumpCost;
+  const investment = solarInvestment + batteryCost(input.battery) + (homeCharging ? CHARGER_COST : 0) + heatPumpCost;
   const netInvestment = investment - subsidy;
   const yearlySavings = c0.cost - c4.cost;
   const productionAll = systemKwp * yieldPerKwp;
@@ -273,7 +269,7 @@ export function calculatePlan(input: HomePlanInput) {
     elec,
     gas,
     evKwh,
-    evPublicCost: evKwh * PUBLIC_CHARGING_PRICE,
+    evPublicCost: evKwh * energy.publicChargingPrice,
     systemKwp,
     production: input.solarOn ? productionAll : 0,
     coverage: productionAll / c2.demand,

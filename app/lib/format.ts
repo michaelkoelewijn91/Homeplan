@@ -3,6 +3,12 @@ const euroFormat = new Intl.NumberFormat("nl-NL", {
   currency: "EUR",
   maximumFractionDigits: 0,
 });
+const centsFormat = new Intl.NumberFormat("nl-NL", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const intFormat = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
 const decimalFormat = new Intl.NumberFormat("nl-NL", {
   minimumFractionDigits: 1,
@@ -15,6 +21,8 @@ const percentFormat = new Intl.NumberFormat("nl-NL", {
 
 /** "€ 1.240" */
 export const euro = (value: number) => euroFormat.format(Math.round(value));
+/** "€ 0,07" — for tariffs */
+export const euroCents = (value: number) => centsFormat.format(value);
 /** "4.085" */
 export const int = (value: number) => intFormat.format(Math.round(value));
 /** "4,3" */

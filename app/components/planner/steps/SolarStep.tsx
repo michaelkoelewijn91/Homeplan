@@ -1,5 +1,6 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
+import { calc } from "~/config/calculation";
 import { orientations, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
 import { decimal1, int, percent } from "~/lib/format";
 import { OptionCards, Segmented, Stat, StepHeading, Stepper } from "../fields";
@@ -51,7 +52,7 @@ export function SolarStep({ plan }: { plan: HomePlan }) {
                   max={40}
                   decLabel="Minder panelen"
                   incLabel="Meer panelen"
-                  hint={`Panelen van 430 Wp · ${decimal1(plan.systemKwp)} kWp totaal`}
+                  hint={`Panelen van ${int(calc.solar.panelKwp * 1000)} Wp · ${decimal1(plan.systemKwp)} kWp totaal`}
                 />
               )}
             />
