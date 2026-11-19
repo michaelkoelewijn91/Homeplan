@@ -12,7 +12,7 @@ export function LiveEstimate({ plan }: { plan: HomePlan }) {
   return (
     <aside
       aria-label="Live schatting"
-      className="flex max-w-full flex-[1_1_340px] flex-col gap-7 rounded-[28px] bg-ink p-8 text-sand"
+      className="flex max-w-full flex-col gap-7 lg:col-start-2 lg:row-start-2 rounded-[28px] bg-ink p-8 text-sand"
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold tracking-[0.12em] text-[#B9C2BB] uppercase">Live schatting</span>

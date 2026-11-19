@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
+import { HouseViewer } from "~/components/house/HouseViewer";
 import { ChevronLeftIcon, ChevronRightIcon, LogoIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
 import { StepNav } from "~/components/planner/StepNav";
@@ -47,7 +48,8 @@ export default function Home() {
 
   // Recompute on every change; invalid fields fall back to their defaults while typing.
   const values = useWatch({ control: form.control });
-  const plan = calculatePlan(coercePlanInput(values));
+  const input = coercePlanInput(values);
+  const plan = calculatePlan(input);
 
   const goTo = (next: number) => {
     setStep(next);
@@ -98,7 +100,11 @@ export default function Home() {
 
       <StepNav current={step} maxReached={maxReached} onSelect={goTo} />
 
-      <main className="mx-auto flex w-full max-w-[1360px] flex-1 flex-wrap items-start gap-6 px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
+      <main className="mx-auto grid w-full max-w-[1360px] flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:grid-rows-[auto_1fr] px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
+        <div className="lg:col-start-2 lg:row-start-1">
+          <HouseViewer step={step} input={input} />
+        </div>
+
         <FormProvider {...form}>
           <form
             noValidate
@@ -106,7 +112,7 @@ export default function Home() {
               event.preventDefault();
               void next();
             }}
-            className="flex min-w-0 flex-[999_1_560px] flex-col gap-10 rounded-[28px] border border-[#E6E4DD] bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
+            className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 rounded-[28px] border border-[#E6E4DD] bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
           >
             <StepComponent plan={plan} />
 
