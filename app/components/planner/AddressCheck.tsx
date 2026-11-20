@@ -8,7 +8,7 @@ import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import type { loader as rootLoader } from "~/root";
 import { hintClass, Note, questionClass, TextInput } from "./fields";
-import { useRememberLookup } from "./lookup-context";
+import { useAddressRevealed, useRememberLookup } from "./lookup-context";
 import { SearchIcon, SpinnerIcon } from "./icons";
 
 const formatPostcode = (value: string) =>
@@ -25,6 +25,7 @@ export function AddressCheck() {
   const { calc } = usePlanModel();
   const fetcher = useFetcher<AddressResult>();
   const remember = useRememberLookup();
+  const [, reveal] = useAddressRevealed();
   // The address the last lookup was sent for, so the planner can tell when the result no longer applies.
   const sentQuery = useRef<AddressQuery | null>(null);
   // Hidden again once the address is edited, so an old answer never sits next to a new address.
@@ -37,6 +38,7 @@ export function AddressCheck() {
   useEffect(() => {
     const data = fetcher.data;
     if (!data || !sentQuery.current) return;
+    reveal();
     remember(sentQuery.current, data.status === "found" ? data : null);
     if (data.status !== "found") return;
     if (data.type) setValue("type", data.type, fillOptions);
@@ -57,6 +59,7 @@ export function AddressCheck() {
     if (!(await trigger([...addressFields], { shouldFocus: true }))) return;
     if (!lookupAvailable) {
       setUnavailable(true);
+      reveal();
       return;
     }
     const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
@@ -74,7 +77,15 @@ export function AddressCheck() {
   };
 
   return (
-    <fieldset className="flex flex-col gap-4">
+    <fieldset
+      className="flex flex-col gap-4"
+      onKeyDown={(event) => {
+        // Enter in an address field looks the home up instead of submitting the step.
+        if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+        event.preventDefault();
+        void check();
+      }}
+    >
       <legend className={`${questionClass} mb-3.5`}>Wat is je adres?</legend>
       <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_11rem]">
         <TextInput
