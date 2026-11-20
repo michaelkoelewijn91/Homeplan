@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useFetcher, useRouteLoaderData } from "react-router";
 
 import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
-import { addressLookupPath, type AddressResult } from "~/lib/address-lookup";
+import { addressLookupPath, type AddressQuery, type AddressResult } from "~/lib/address-lookup";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import type { loader as rootLoader } from "~/root";
 import { hintClass, Note, questionClass, TextInput } from "./fields";
-import { LookupFacts } from "./HouseFacts";
+import { useRememberLookup } from "./lookup-context";
 import { SearchIcon, SpinnerIcon } from "./icons";
 
 const formatPostcode = (value: string) =>
@@ -24,6 +24,9 @@ export function AddressCheck() {
   const lookupAvailable = useRouteLoaderData<typeof rootLoader>("root")?.addressLookup ?? false;
   const { calc } = usePlanModel();
   const fetcher = useFetcher<AddressResult>();
+  const remember = useRememberLookup();
+  // The address the last lookup was sent for, so the planner can tell when the result no longer applies.
+  const sentQuery = useRef<AddressQuery | null>(null);
   // Hidden again once the address is edited, so an old answer never sits next to a new address.
   const [showResult, setShowResult] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -33,7 +36,9 @@ export function AddressCheck() {
 
   useEffect(() => {
     const data = fetcher.data;
-    if (data?.status !== "found") return;
+    if (!data || !sentQuery.current) return;
+    remember(sentQuery.current, data.status === "found" ? data : null);
+    if (data.status !== "found") return;
     if (data.type) setValue("type", data.type, fillOptions);
     if (data.year) setValue("year", data.year, fillOptions);
     if (data.area) setValue("area", data.area, fillOptions);
@@ -44,7 +49,9 @@ export function AddressCheck() {
       const panels = maxPanelsFor(data.solar, calc.solar);
       if (panels >= 4) setValue("panels", Math.min(panels, 40), fillOptions);
     }
-  }, [fetcher.data, setValue, calc.solar]);
+    // Only on a new answer; `remember` and the calc don't change while the lookup is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.data]);
 
   const check = async () => {
     if (!(await trigger([...addressFields], { shouldFocus: true }))) return;
@@ -54,6 +61,7 @@ export function AddressCheck() {
     }
     const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
     setShowResult(true);
+    sentQuery.current = { postcode, houseNumber, houseNumberAddition };
     void fetcher.load(addressLookupPath({ postcode, houseNumber, houseNumberAddition }));
   };
 
@@ -132,7 +140,6 @@ export function AddressCheck() {
           </Note>
         )}
         {result && <LookupNote result={result} />}
-        {result?.status === "found" && <LookupFacts result={result} />}
       </div>
     </fieldset>
   );
@@ -152,7 +159,7 @@ function LookupNote({ result }: { result: AddressResult }) {
         result.woz &&
           `WOZ-waarde ${euro.format(result.woz)}${result.wozPeildatum ? ` (peildatum ${peildatum.format(new Date(result.wozPeildatum))})` : ""}`,
         result.label && `energielabel ${result.label}`,
-        result.solar && result.solar.flatM2 + result.solar.pitchedM2 > 0 && "je dak voor zonnepanelen",
+        result.solar && result.solar.flatM2 + result.solar.pitchedM2 > 0 && "je dak voor zonnepanelen (zie de stap Zonnepanelen)",
       ].filter((part): part is string => Boolean(part));
       const sources = listFormat.format(
         ["het Kadaster", result.woz && "het WOZ-loket", result.label && "EP-Online", result.roofType && "de 3DBAG"].filter(

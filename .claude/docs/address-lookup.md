@@ -1,6 +1,6 @@
 # Address lookup (Kadaster BAG via PDOK + LV WOZ + 3DBAG + EP-Online)
 
-"Zoek woning" on the home step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, and prefills `type`, `year`, `area`, `woz`, `label`, `orient` and `panels`. It also shows bouwlagen, daktype and a zon-op-dak indicatie (`LookupFacts`). Every source is free; only EP-Online needs a (free) key.
+"Zoek woning" on the home step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, and prefills `type`, `year`, `area`, `woz`, `label`, `orient` and `panels`. The solar step shows bouwlagen, daktype and a zon-op-dak indicatie (`RoofFacts`). Every source is free; only EP-Online needs a (free) key.
 
 The same data as huizenchecker.nl / the duurzame.tools Huischeck API, taken from the open sources directly (that API is paid and rate-limited).
 
@@ -36,7 +36,8 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
 | `app/lib/home-type.ts` (+ `.test.ts`) | Pure geometry: `touches()`, `classifyHomeType()` |
 | `app/lib/roof.ts` (+ `.test.ts`) | Pure geometry: `faceOf()` (Newell normal → area, tilt, azimuth), `solarRoof()`, `maxPanelsFor()`. Safe on the client |
 | `app/lib/build-period.ts` (+ `.test.ts`) | Static bouwperiode table + verbeterpunten by build year (our own copy) |
-| `app/components/planner/HouseFacts.tsx` | `LookupFacts` (bouwlagen, daktype, energielabel, zon-op-dak, shown under the lookup note) and `BuildPeriodCard` (home step, follows the `year` field, so it also works without a lookup or in the static export) |
+| `app/components/planner/HouseFacts.tsx` | `RoofFacts` (bouwlagen, daktype, zon-op-dak; top of the **solar step**) and `BuildPeriodCard` (home step, follows the `year` field, so it also works without a lookup or in the static export) |
+| `app/components/planner/lookup-context.tsx` | `LookupProvider` (in `routes/home.tsx`, around the form) keeps the last found home across steps; the fetcher lives in `AddressCheck` and dies when the home step unmounts. `useFoundHome()` returns it only while postcode/huisnummer/toevoeging still match the address it was found for. Used by the solar step (`RoofFacts`) and the home step (EP-Online "geldig tot" hint under the label picker) |
 | `app/routes/api.address.ts` | Resource route (GET, no component). Validates with `homePlanSchema.pick(...)` and returns `data<AddressResult>()`. 400 = invalid, 502 = PDOK failure |
 | `app/components/planner/AddressCheck.tsx` | `useFetcher`. An effect on `fetcher.data` calls `setValue` for the fields it found (`type`, `year`, `area`, `woz`, `label`, `orient`, `panels`). `LookupNote` shows the result, incl. WOZ as `€ 420.000 (peildatum 1-1-2025)` |
 | `app/root.tsx` | `addressLookup` flag (`false` when `STATIC_EXPORT=1`) |

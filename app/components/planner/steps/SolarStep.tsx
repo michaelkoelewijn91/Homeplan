@@ -1,9 +1,13 @@
+import { useEffect } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { orientations, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
 import { usePlanModel } from "~/tenants/context";
 import { decimal1, int, percent } from "~/lib/format";
+import { maxPanelsFor } from "~/lib/roof";
 import { OptionCards, Segmented, Stat, StepHeading, Stepper } from "../fields";
+import { RoofFacts } from "../HouseFacts";
+import { useFoundHome } from "../lookup-context";
 
 const orientOptions = Object.entries(orientations).map(([value, o]) => ({
   value: value as keyof typeof orientations,
@@ -11,10 +15,23 @@ const orientOptions = Object.entries(orientations).map(([value, o]) => ({
   sub: o.sub,
 }));
 
+const minPanels = 4;
+const maxPanels = 40;
+
 export function SolarStep({ plan }: { plan: HomePlan }) {
   const { calc } = usePlanModel();
-  const { control } = useFormContext<HomePlanInput>();
-  const solarOn = useWatch({ control, name: "solarOn" });
+  const { control, setValue } = useFormContext<HomePlanInput>();
+  const [solarOn, panels] = useWatch({ control, name: ["solarOn", "panels"] });
+  const home = useFoundHome();
+
+  // The roof estimate from the lookup caps the panel count; below the minimum of 4 it says too little to go by.
+  const roofPanels = home?.solar ? maxPanelsFor(home.solar, calc.solar) : 0;
+  const roofMax = roofPanels >= minPanels ? Math.min(roofPanels, maxPanels) : null;
+  const max = roofMax ?? maxPanels;
+
+  useEffect(() => {
+    if (panels > max) setValue("panels", max, { shouldValidate: true, shouldDirty: true });
+  }, [panels, max, setValue]);
 
   return (
     <div className="flex flex-col gap-10">
@@ -22,6 +39,8 @@ export function SolarStep({ plan }: { plan: HomePlan }) {
         Zonnepanelen zijn voor de meeste mensen de eerste stap. Vertel ons iets over je dak, dan stellen wij het juiste
         systeem samen.
       </StepHeading>
+
+      {home && <RoofFacts result={home} />}
 
       <Controller
         control={control}
@@ -49,11 +68,11 @@ export function SolarStep({ plan }: { plan: HomePlan }) {
                   label="Aantal panelen"
                   value={field.value}
                   onChange={field.onChange}
-                  min={4}
-                  max={40}
+                  min={minPanels}
+                  max={max}
                   decLabel="Minder panelen"
                   incLabel="Meer panelen"
-                  hint={`Panelen van ${int(calc.solar.panelKwp * 1000)} Wp · ${decimal1(plan.systemKwp)} kWp totaal`}
+                  hint={`Panelen van ${int(calc.solar.panelKwp * 1000)} Wp · ${decimal1(plan.systemKwp)} kWp totaal${roofMax ? ` · maximaal ${roofMax} op je dak` : ""}`}
                 />
               )}
             />

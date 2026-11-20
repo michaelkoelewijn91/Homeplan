@@ -6,6 +6,7 @@ import { HouseViewer } from "~/components/house/HouseViewer";
 import { BrandLogo } from "~/components/planner/BrandLogo";
 import { ChevronLeftIcon, ChevronRightIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
+import { LookupProvider } from "~/components/planner/lookup-context";
 import { StepNav } from "~/components/planner/StepNav";
 import { BatteryStep } from "~/components/planner/steps/BatteryStep";
 import { EvStep } from "~/components/planner/steps/EvStep";
@@ -117,38 +118,40 @@ export default function Home() {
         </div>
 
         <FormProvider {...form}>
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void next();
-            }}
-            className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 rounded-[28px] border border-line-soft bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
-          >
-            <StepComponent plan={plan} />
+          <LookupProvider>
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void next();
+              }}
+              className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 rounded-[28px] border border-line-soft bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
+            >
+              <StepComponent plan={plan} />
 
-            <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-4 rounded-b-[28px] border-t border-line-soft bg-white px-6 py-6 sm:-mx-[clamp(24px,4vw,56px)] sm:-mb-[clamp(24px,4vw,56px)] sm:px-[clamp(24px,4vw,56px)] sm:py-[clamp(20px,2.5vw,32px)]">
-              <div>
-                {step > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => goTo(step - 1)}
-                    className="inline-flex h-14 items-center gap-2.5 rounded-full border-[1.5px] border-line-mid px-7 text-[15px] font-semibold transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                  >
-                    <ChevronLeftIcon />
-                    Terug
-                  </button>
-                )}
+              <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-4 rounded-b-[28px] border-t border-line-soft bg-white px-6 py-6 sm:-mx-[clamp(24px,4vw,56px)] sm:-mb-[clamp(24px,4vw,56px)] sm:px-[clamp(24px,4vw,56px)] sm:py-[clamp(20px,2.5vw,32px)]">
+                <div>
+                  {step > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => goTo(step - 1)}
+                      className="inline-flex h-14 items-center gap-2.5 rounded-full border-[1.5px] border-line-mid px-7 text-[15px] font-semibold transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <ChevronLeftIcon />
+                      Terug
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  {step < lastStep ? `Verder naar ${steps[step + 1].label.toLowerCase()}` : "Opnieuw beginnen"}
+                  <ChevronRightIcon />
+                </button>
               </div>
-              <button
-                type="submit"
-                className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                {step < lastStep ? `Verder naar ${steps[step + 1].label.toLowerCase()}` : "Opnieuw beginnen"}
-                <ChevronRightIcon />
-              </button>
-            </div>
-          </form>
+            </form>
+          </LookupProvider>
         </FormProvider>
 
         <LiveEstimate plan={plan} />

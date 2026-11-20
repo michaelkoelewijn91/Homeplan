@@ -1,17 +1,16 @@
 import { orientations } from "~/forms/home-plan";
-import { roofTypes, type AddressResult } from "~/lib/address-lookup";
+import { roofTypes } from "~/lib/address-lookup";
 import { buildPeriodFor } from "~/lib/build-period";
 import { decimal1, int } from "~/lib/format";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import { hintClass, Stat } from "./fields";
+import type { FoundHome } from "./lookup-context";
 
-type Found = Extract<AddressResult, { status: "found" }>;
+export const validUntil = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-const validUntil = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-/** What the lookup found about the building beyond the form fields: storeys, roof, solar roof and energielabel. */
-export function LookupFacts({ result }: { result: Found }) {
+/** What the lookup found about the roof: storeys, roof type and a zon-op-dak indicatie. Shown on the solar step. */
+export function RoofFacts({ result }: { result: FoundHome }) {
   const { calc } = usePlanModel();
   const { solar } = result;
   const suitable = solar ? solar.flatM2 + solar.pitchedM2 : 0;
@@ -24,18 +23,12 @@ export function LookupFacts({ result }: { result: Found }) {
       label: result.roofPitchMax ? `Daktype · helling tot ${result.roofPitchMax}°` : "Daktype",
       value: roofTypes[result.roofType],
     },
-    result.label && {
-      label: result.labelValidUntil
-        ? `Energielabel · geldig tot ${validUntil.format(new Date(result.labelValidUntil))}`
-        : "Energielabel",
-      value: result.label,
-    },
   ].filter((stat) => Boolean(stat)) as { label: string; value: string }[];
 
   if (!stats.length && !solar) return null;
 
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <section aria-label="Over je dak" className="flex flex-col gap-3">
       {stats.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
           {stats.map((stat) => (
@@ -65,7 +58,7 @@ export function LookupFacts({ result }: { result: Found }) {
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -4,7 +4,8 @@ import { homeTypes, maxBuildYear, type HomePlan, type HomePlanInput } from "~/fo
 import { useTenant } from "~/tenants/context";
 import { AddressCheck } from "../AddressCheck";
 import { EnergyLabelPicker } from "../EnergyLabelPicker";
-import { BuildPeriodCard } from "../HouseFacts";
+import { BuildPeriodCard, validUntil } from "../HouseFacts";
+import { useFoundHome } from "../lookup-context";
 import { hintClass, MoneyInput, OptionCards, RangeField, StepHeading, Stepper } from "../fields";
 
 const typeOptions = Object.entries(homeTypes).map(([value, t]) => ({
@@ -17,6 +18,7 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
   const { control, register, formState } = useFormContext<HomePlanInput>();
   const [label, year] = useWatch({ control, name: ["label", "year"] });
   const { copy } = useTenant();
+  const home = useFoundHome();
 
   return (
     <div className="flex flex-col gap-10">
@@ -60,6 +62,12 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
           name="label"
           render={({ field }) => <EnergyLabelPicker value={field.value} onChange={field.onChange} />}
         />
+        {home?.label && label === home.label && (
+          <p className={`${hintClass} mt-3`}>
+            Geregistreerd label volgens EP-Online
+            {home.labelValidUntil ? `, geldig tot ${validUntil.format(new Date(home.labelValidUntil))}` : ""}.
+          </p>
+        )}
         {label === "unknown" && (
           <p className={`${hintClass} mt-3`}>
             We gaan uit van label <strong>{plan.label}</strong>, gebruikelijk voor woningen uit {year}. Zoek je exacte
