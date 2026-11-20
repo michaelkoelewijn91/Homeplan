@@ -33,6 +33,7 @@ export function AddressCheck() {
     if (data.type) setValue("type", data.type, fillOptions);
     if (data.year) setValue("year", data.year, fillOptions);
     if (data.area) setValue("area", data.area, fillOptions);
+    if (data.woz) setValue("woz", data.woz, fillOptions);
   }, [fetcher.data, setValue]);
 
   const check = async () => {
@@ -127,6 +128,8 @@ export function AddressCheck() {
 }
 
 const listFormat = new Intl.ListFormat("nl", { type: "conjunction" });
+const euro = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const peildatum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
 
 function LookupNote({ result }: { result: AddressResult }) {
   switch (result.status) {
@@ -135,10 +138,12 @@ function LookupNote({ result }: { result: AddressResult }) {
         result.type && `woningtype (${homeTypes[result.type].noun})`,
         result.year && `bouwjaar ${result.year}`,
         result.area && `${result.area} m² woonoppervlak`,
+        result.woz &&
+          `WOZ-waarde ${euro.format(result.woz)}${result.wozPeildatum ? ` (peildatum ${peildatum.format(new Date(result.wozPeildatum))})` : ""}`,
       ].filter((part): part is string => Boolean(part));
       return (
         <Note>
-          <strong className="font-semibold">{result.address}</strong> gevonden in het Kadaster.{" "}
+          <strong className="font-semibold">{result.address}</strong> gevonden in het Kadaster{result.woz ? " en het WOZ-loket" : ""}.{" "}
           {filled.length
             ? `We hebben ${listFormat.format(filled)} ingevuld. Klopt iets niet? Pas het hieronder aan.`
             : "Vul de woninggegevens hieronder zelf in."}

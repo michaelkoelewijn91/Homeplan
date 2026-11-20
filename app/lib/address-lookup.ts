@@ -11,6 +11,9 @@ export type AddressResult =
       year?: number;
       area?: number;
       type?: HomeType;
+      /** Latest vastgestelde WOZ-waarde (LV WOZ) and its peildatum (YYYY-MM-DD). */
+      woz?: number;
+      wozPeildatum?: string;
     }
   /** `additions`: up to 12 huisletters/toevoegingen that do exist at this postcode + number, to hint a typo. */
   | { status: "not-found"; additions: string[] }

@@ -6,6 +6,9 @@ import { classifyHomeType, type Footprint } from "./home-type";
 // gives the details (filtering the BAG on postcode + huisnummer takes ~8 s, by id it takes ~60 ms).
 const locatieserver = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
 const bagApi = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections";
+// LV WOZ, the (undocumented, keyless) API behind wozwaardeloket.nl. Optional: if it fails, the lookup still succeeds.
+const wozApi = "https://api.kadaster.nl/lvwoz/wozwaardeloket-api/v1/wozwaarde/nummeraanduiding";
+const wozTimeoutMs = 3000;
 const rd = "http://www.opengis.net/def/crs/EPSG/0/28992";
 const timeoutMs = 8000;
 /** Search radius (metres) around the home for neighbours, wide enough to see the neighbour's neighbours. */
@@ -16,6 +19,7 @@ type Feature<P> = { id: string; properties: P; geometry: Geometry | null };
 type FeatureCollection<P> = { features: Feature<P>[] };
 
 type LocatieAdres = {
+  nummeraanduiding_id: string;
   adresseerbaarobject_id: string;
   huisletter?: string;
   huisnummertoevoeging?: string;
@@ -27,13 +31,19 @@ type Verblijfsobject = {
   oppervlakte: number | null;
   "pand.href"?: string[];
 };
+type WozAnswer = { wozWaarden?: { peildatum: string; vastgesteldeWaarde: number | null }[] };
+
 type Pand = { identificatie: string; bouwjaar: number | null; aantal_verblijfsobjecten: number | null; gebruiksdoel: string | null };
 
-async function getJson<T>(url: string, params: Record<string, string>): Promise<T> {
+async function getJson<T>(
+  url: string,
+  params: Record<string, string>,
+  { timeout = timeoutMs, accept = "application/geo+json" } = {},
+): Promise<T> {
   const target = new URL(url);
   for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
-  const response = await fetch(target, { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "application/geo+json" } });
-  if (!response.ok) throw new Error(`PDOK ${response.status} for ${target.pathname}`);
+  const response = await fetch(target, { signal: AbortSignal.timeout(timeout), headers: { Accept: accept } });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${target.pathname}`);
   return (await response.json()) as T;
 }
 
@@ -81,13 +91,32 @@ function additionFilter(addition: string) {
   return options.join(" OR ");
 }
 
+/** Latest vastgestelde WOZ-waarde for a nummeraanduiding, or undefined when unknown or the API fails. */
+async function wozFor(nummeraanduidingId: string): Promise<{ woz: number; wozPeildatum: string } | undefined> {
+  try {
+    const answer = await getJson<WozAnswer>(`${wozApi}/${nummeraanduidingId}`, {}, {
+      timeout: wozTimeoutMs,
+      // The WOZ API answers geo+json with a 406.
+      accept: "application/json",
+    });
+    const latest = (answer.wozWaarden ?? [])
+      .filter((entry) => entry.vastgesteldeWaarde)
+      .sort((a, b) => b.peildatum.localeCompare(a.peildatum))[0];
+    if (!latest?.vastgesteldeWaarde) return undefined;
+    return { woz: clamp(latest.vastgesteldeWaarde, 50_000, 5_000_000), wozPeildatum: latest.peildatum };
+  } catch (error) {
+    console.warn("WOZ lookup failed", error);
+    return undefined;
+  }
+}
+
 const maxListedAdditions = 12;
 
 async function searchAddresses(postcode: string, houseNumber: string, filter?: string) {
   const search = await getJson<{ response: { docs: LocatieAdres[] } }>(locatieserver, {
     q: `postcode:${postcode.replace(/\s/g, "").toUpperCase()} AND huisnummer:${houseNumber}`,
     fq: ["type:adres", filter].filter(Boolean).join(" AND "),
-    fl: "adresseerbaarobject_id,huisletter,huisnummertoevoeging,weergavenaam",
+    fl: "nummeraanduiding_id,adresseerbaarobject_id,huisletter,huisnummertoevoeging,weergavenaam",
     rows: "100",
   });
   return search.response.docs;
@@ -106,6 +135,8 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
 
   // Ligplaatsen and standplaatsen have an address but no verblijfsobject.
   const address = match.weergavenaam;
+  // Runs alongside the BAG calls; never rejects.
+  const woz = wozFor(match.nummeraanduiding_id);
   const objects = await getJson<FeatureCollection<Verblijfsobject>>(`${bagApi}/verblijfsobject/items`, {
     f: "json",
     identificatie: match.adresseerbaarobject_id,
@@ -117,7 +148,7 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
   if (vbo.oppervlakte) result.area = clamp(vbo.oppervlakte, 30, 350);
 
   const pandUrl = vbo["pand.href"]?.[0];
-  if (!pandUrl) return result;
+  if (!pandUrl) return { ...result, ...(await woz) };
   try {
     const pand = await getJson<Feature<Pand>>(pandUrl, { f: "json", crs: rd });
     if (pand.properties.bouwjaar) result.year = clamp(pand.properties.bouwjaar, 1900, maxBuildYear);
@@ -126,7 +157,7 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
     // Address + area are still useful without the building details.
     console.warn("BAG pand lookup failed", error);
   }
-  return result;
+  return { ...result, ...(await woz) };
 }
 
 const cacheTtlMs = 24 * 60 * 60 * 1000;
