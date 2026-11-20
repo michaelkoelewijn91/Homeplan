@@ -61,6 +61,10 @@ export const defaultCalc = {
   solar: {
     /** kWp per paneel (430 Wp) */
     panelKwp: 0.43,
+    /** m² per paneel (ca. 1,72 × 1,13 m), voor de schatting hoeveel panelen er op het dak passen */
+    panelAreaM2: 1.92,
+    /** deel van het geschikte dakoppervlak dat je kunt vullen: plat dak (frames met tussenruimte) en schuin dak (randen vrij) */
+    roofFill: { flat: 0.5, pitched: 0.75 },
     /** kWh opbrengst per kWp per jaar, per dakoriëntatie */
     yieldPerKwp: { south: 950, eastwest: 800, flat: 850, north: 600 },
     /** installatiekosten: per paneel + vast bedrag */

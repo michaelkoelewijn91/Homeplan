@@ -4,8 +4,11 @@ import { useFetcher, useRouteLoaderData } from "react-router";
 
 import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
 import { addressLookupPath, type AddressResult } from "~/lib/address-lookup";
+import { maxPanelsFor } from "~/lib/roof";
+import { usePlanModel } from "~/tenants/context";
 import type { loader as rootLoader } from "~/root";
 import { hintClass, Note, questionClass, TextInput } from "./fields";
+import { LookupFacts } from "./HouseFacts";
 import { SearchIcon, SpinnerIcon } from "./icons";
 
 const formatPostcode = (value: string) =>
@@ -19,6 +22,7 @@ const fillOptions = { shouldValidate: true, shouldDirty: true } as const;
 export function AddressCheck() {
   const { register, trigger, getValues, setValue, formState } = useFormContext<HomePlanInput>();
   const lookupAvailable = useRouteLoaderData<typeof rootLoader>("root")?.addressLookup ?? false;
+  const { calc } = usePlanModel();
   const fetcher = useFetcher<AddressResult>();
   // Hidden again once the address is edited, so an old answer never sits next to a new address.
   const [showResult, setShowResult] = useState(false);
@@ -34,7 +38,13 @@ export function AddressCheck() {
     if (data.year) setValue("year", data.year, fillOptions);
     if (data.area) setValue("area", data.area, fillOptions);
     if (data.woz) setValue("woz", data.woz, fillOptions);
-  }, [fetcher.data, setValue]);
+    if (data.label) setValue("label", data.label, fillOptions);
+    if (data.solar) {
+      setValue("orient", data.solar.orient, fillOptions);
+      const panels = maxPanelsFor(data.solar, calc.solar);
+      if (panels >= 4) setValue("panels", Math.min(panels, 40), fillOptions);
+    }
+  }, [fetcher.data, setValue, calc.solar]);
 
   const check = async () => {
     if (!(await trigger([...addressFields], { shouldFocus: true }))) return;
@@ -122,6 +132,7 @@ export function AddressCheck() {
           </Note>
         )}
         {result && <LookupNote result={result} />}
+        {result?.status === "found" && <LookupFacts result={result} />}
       </div>
     </fieldset>
   );
@@ -140,10 +151,17 @@ function LookupNote({ result }: { result: AddressResult }) {
         result.area && `${result.area} m² woonoppervlak`,
         result.woz &&
           `WOZ-waarde ${euro.format(result.woz)}${result.wozPeildatum ? ` (peildatum ${peildatum.format(new Date(result.wozPeildatum))})` : ""}`,
+        result.label && `energielabel ${result.label}`,
+        result.solar && result.solar.flatM2 + result.solar.pitchedM2 > 0 && "je dak voor zonnepanelen",
       ].filter((part): part is string => Boolean(part));
+      const sources = listFormat.format(
+        ["het Kadaster", result.woz && "het WOZ-loket", result.label && "EP-Online", result.roofType && "de 3DBAG"].filter(
+          (source): source is string => Boolean(source),
+        ),
+      );
       return (
         <Note>
-          <strong className="font-semibold">{result.address}</strong> gevonden in het Kadaster{result.woz ? " en het WOZ-loket" : ""}.{" "}
+          <strong className="font-semibold">{result.address}</strong> gevonden in {sources}.{" "}
           {filled.length
             ? `We hebben ${listFormat.format(filled)} ingevuld. Klopt iets niet? Pas het hieronder aan.`
             : "Vul de woninggegevens hieronder zelf in."}

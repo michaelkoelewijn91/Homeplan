@@ -4,6 +4,7 @@ import { homeTypes, maxBuildYear, type HomePlan, type HomePlanInput } from "~/fo
 import { useTenant } from "~/tenants/context";
 import { AddressCheck } from "../AddressCheck";
 import { EnergyLabelPicker } from "../EnergyLabelPicker";
+import { BuildPeriodCard } from "../HouseFacts";
 import { hintClass, MoneyInput, OptionCards, RangeField, StepHeading, Stepper } from "../fields";
 
 const typeOptions = Object.entries(homeTypes).map(([value, t]) => ({
@@ -50,6 +51,8 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
           )}
         />
       </div>
+
+      <BuildPeriodCard year={year} />
 
       <div>
         <Controller

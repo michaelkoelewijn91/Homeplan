@@ -1,6 +1,20 @@
-# Address lookup (Kadaster BAG via PDOK + LV WOZ)
+# Address lookup (Kadaster BAG via PDOK + LV WOZ + 3DBAG + EP-Online)
 
-"Zoek woning" on the home step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG) and the WOZ-waardeloket (LV WOZ), and prefills `type`, `year`, `area` and `woz`. Every source is free and needs no API key.
+"Zoek woning" on the home step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, and prefills `type`, `year`, `area`, `woz`, `label`, `orient` and `panels`. It also shows bouwlagen, daktype and a zon-op-dak indicatie (`LookupFacts`). Every source is free; only EP-Online needs a (free) key.
+
+The same data as huizenchecker.nl / the duurzame.tools Huischeck API, taken from the open sources directly (that API is paid and rate-limited).
+
+## Setup: EP-Online API key
+
+Everything except the energielabel works without configuration. For the label:
+
+1. Request a key at https://epbdwebservices.rvo.nl/ (free, self-service, takes a minute). Fill in your details. The key appears **once** on screen and is not mailed, so copy it straight away into a password manager.
+2. Wait ~5 minutes before the first call.
+3. Set it as `EP_ONLINE_API_KEY`: locally in `.env` (git-ignored; see `.env.example`; `vite.config.ts` loads it into `process.env` for `pnpm dev`), and in the environment of every deployment (`pnpm start` does not read `.env`).
+4. Restart the dev server (the env is read per call, but the 24 h cache keeps answers without a label).
+5. Check: `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="` should include `"label":"B"`. A `EP-Online lookup failed … HTTP 401` warning in the server log means the key is wrong or not active yet.
+
+The key expires after a year without use. A new one is requested the same way. Instructions: the RVO manual "Handleiding EP-Online: opvragen van bestanden" (https://www.rvo.nl/sites/default/files/2025-02/handleiding-ep-online-opvragen-van-bestanden.pdf).
 
 ## Flow
 
@@ -11,6 +25,8 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
   3. BAG pand             pand.href (crs=RD)  → bouwjaar, aantal_verblijfsobjecten, footprint
   4. BAG pand bbox        footprint + 30 m (RD) → residential neighbours → home type
   5. LV WOZ               nummeraanduiding_id → latest WOZ-waarde (runs in parallel with 2–4)
+  6. EP-Online            adresseerbaarobject_id → latest energielabel (parallel with 2–4, only with EP_ONLINE_API_KEY)
+  7. 3DBAG                pand identificatie → bouwlagen, daktype, roof faces (parallel with 4)
 ```
 
 | File | Role |
@@ -18,11 +34,14 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
 | `app/lib/address-lookup.ts` | Shared types (`AddressQuery`, `AddressResult` union) + `addressLookupPath()`. Safe to import on the client |
 | `app/lib/address-lookup.server.ts` | All PDOK and LV WOZ calls (`getJson()`, `wozFor()`), field mapping, in-memory cache (24 h, max 500 addresses) |
 | `app/lib/home-type.ts` (+ `.test.ts`) | Pure geometry: `touches()`, `classifyHomeType()` |
+| `app/lib/roof.ts` (+ `.test.ts`) | Pure geometry: `faceOf()` (Newell normal → area, tilt, azimuth), `solarRoof()`, `maxPanelsFor()`. Safe on the client |
+| `app/lib/build-period.ts` (+ `.test.ts`) | Static bouwperiode table + verbeterpunten by build year (our own copy) |
+| `app/components/planner/HouseFacts.tsx` | `LookupFacts` (bouwlagen, daktype, energielabel, zon-op-dak, shown under the lookup note) and `BuildPeriodCard` (home step, follows the `year` field, so it also works without a lookup or in the static export) |
 | `app/routes/api.address.ts` | Resource route (GET, no component). Validates with `homePlanSchema.pick(...)` and returns `data<AddressResult>()`. 400 = invalid, 502 = PDOK failure |
-| `app/components/planner/AddressCheck.tsx` | `useFetcher`. An effect on `fetcher.data` calls `setValue` for the fields it found (`type`, `year`, `area`, `woz`). `LookupNote` shows the result, incl. WOZ as `€ 420.000 (peildatum 1-1-2025)` |
+| `app/components/planner/AddressCheck.tsx` | `useFetcher`. An effect on `fetcher.data` calls `setValue` for the fields it found (`type`, `year`, `area`, `woz`, `label`, `orient`, `panels`). `LookupNote` shows the result, incl. WOZ as `€ 420.000 (peildatum 1-1-2025)` |
 | `app/root.tsx` | `addressLookup` flag (`false` when `STATIC_EXPORT=1`) |
 
-PDOK and LV WOZ are only ever called from the server, never from the browser.
+PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never from the browser.
 
 ## WOZ implementation
 
@@ -39,7 +58,7 @@ PDOK and LV WOZ are only ever called from the server, never from the browser.
 
 | Status | When |
 | --- | --- |
-| `found` | `address`, plus `year?`, `area?`, `type?`, `woz?` + `wozPeildatum?`. A field the BAG cannot supply is left out, and the form keeps the user's value |
+| `found` | `address`, plus `year?`, `area?`, `type?`, `woz?` + `wozPeildatum?`, `label?` + `labelValidUntil?`, `floors?`, `roofType?`, `roofPitchMax?`, `height?`, `solar?`. A field the BAG cannot supply is left out, and the form keeps the user's value |
 | `not-found` | No address matches. Includes up to 12 `additions` that do exist on that number |
 | `not-residential` | `gebruiksdoel` has no `woonfunctie`, or the object is a ligplaats/standplaats |
 | `invalid` | The query failed validation |
@@ -56,7 +75,16 @@ PDOK and LV WOZ are only ever called from the server, never from the browser.
     - 2 or more → `terraced`
     - 1 → `corner` if that neighbour has a neighbour of its own, else `semi`
 - **`woz`**: the `vastgesteldeWaarde` with the latest `peildatum`, clamped to 50.000–5.000.000. `wozPeildatum` (YYYY-MM-DD) is shown in the note.
-- **Not available**: energy label (EP-Online/RVO, needs a key), number of residents.
+- **`label`**: EP-Online `Energieklasse` of the newest `Registratiedatum`; `A+` … `A+++++` become `A`. `labelValidUntil` = `Geldig_tot` (date part).
+- **`floors`**: 3DBAG `b3_bouwlagen` (an estimate). **`height`**: `b3_h_dak_max − b3_h_maaiveld`.
+- **`roofType`**: `b3_dak_type` `slanted` → `slanted`, `horizontal`/`single horizontal` → `flat`, `multiple horizontal` → `multiple flat`; others (`no points`, `could not detect`) are left out. Labels in `roofTypes` (`address-lookup.ts`). `roofPitchMax` = steepest roof face, only for `slanted`.
+- **`solar`** `{ orient, flatM2, pitchedM2 }` from the LoD 2.2 roof faces (`roof.ts`):
+  - A face suits panels when it is flat (tilt < 10°), or tilts ≤ 60° and faces 90–270° (east–south–west). 135–225° = `south`, the rest `eastwest`.
+  - `orient` = the class with the most area; nothing suitable → `north` with 0 m².
+  - Left out for `apartment`: the 3DBAG roof is the whole building's.
+  - The client turns it into panels with `maxPanelsFor()` and the tenant calc (`solar.panelAreaM2` 1.92, `solar.roofFill` flat 0.5 / pitched 0.75), rounded. `panels` is only prefilled when that is ≥ 4 (clamped to 40). 2719HV 4 → 45 m² flat → 12 panels, the same as huizenchecker.nl.
+- **Bouwperiode** is not part of the lookup: `buildPeriodFor(year)` on the client.
+- **Not available**: number of residents.
 
 ## Endpoints and gotchas (tested Nov 2026)
 
@@ -78,10 +106,17 @@ PDOK and LV WOZ are only ever called from the server, never from the browser.
   - Returns `wozWaarden[]` (`peildatum`, `vastgesteldeWaarde`) back to 2014, plus `grondoppervlakte`.
   - 404 = no WOZ object for that address (e.g. some units in a complex, like 3708AB 2-249).
   - If this API stops working, see [Fallback: CBS average WOZ per buurt](#fallback-cbs-average-woz-per-buurt).
-- **3D BAG** (`api.3dbag.nl`) is deliberately not used:
-  - It only gives the area of shared walls (`b3_opp_scheidingsmuur`), not how many neighbours there are.
-  - Some panden return 404.
-  - It does have roof data (`b3_dak_type`, `b3_h_nok`), which could be useful later for the 3D house.
+- **3DBAG**: `https://api.3dbag.nl/collections/pand/items/NL.IMBAG.Pand.{pand identificatie}`, ~1 s, no key. Used for roof data and storeys only, not for the home type (it only gives the area of shared walls, `b3_opp_scheidingsmuur`, not how many neighbours there are).
+  - Answer is CityJSON: `{ metadata.transform, feature: { vertices, CityObjects } }`. Vertices are integers: multiply by `transform.scale` and add `transform.translate` (RD metres).
+  - Attributes sit on the `Building` object; the geometry (LoD 1.2, 1.3, 2.2) on its `BuildingPart`(s). Roof faces = the faces of the LoD 2.2 solid whose `semantics.values[shell][face]` points to a `RoofSurface`.
+  - `b3_h_nok` is often `null`; use `b3_h_dak_max`. There is no slope attribute: compute it from the faces.
+  - Some panden return 404. 4 s timeout, never rejects (`bag3dFor()`), the rest of the result stands.
+  - The roof data could also drive the 3D house later (flat roof, storeys).
+- **EP-Online**: `https://public.ep-online.nl/api/v5/PandEnergielabel/AdresseerbaarObject/{verblijfsobject id}` (or `/PandEnergielabel/Adres?postcode=&huisnummer=&huisletter=&huisnummertoevoeging=`). Swagger: `https://public.ep-online.nl/swagger` (spec at `/swagger/v5/swagger.json`).
+  - Header `Authorization: <key>` (just the key, no "Bearer"). Without it: 401. Key in env **`EP_ONLINE_API_KEY`**; when unset, `labelFor()` makes no call and `label` is left out.
+  - Free key, self-service at `https://epbdwebservices.rvo.nl/`. It is shown once (not mailed), works after ~5 min and expires after a year without use. Manual: RVO "handleiding EP-Online opvragen van bestanden" (2025).
+  - Answers an array of `PandEnergielabelV5` (PascalCase: `Energieklasse`, `Geldig_tot`, `Registratiedatum`, `Gebouwtype`, `Energiebehoefte`, …). 404 = no label registered.
+  - Bulk alternative (not used): monthly total file (CSV/XML/XLSX) + daily mutations via `/api/v5/Mutatiebestand/DownloadInfo`.
 - **BRK** (owner, parcel, purchase price) costs money per query and needs a Kadaster contract. It is out of scope.
 
 ## Fallback: CBS average WOZ per buurt
@@ -114,7 +149,7 @@ The export script sets `STATIC_EXPORT=1`, so the root loader returns `addressLoo
 
 ## Testing
 
-- **Direct:** `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="`. That address is a corner house built in 1991, 139 m², WOZ € 576.000 (peildatum 2025).
+- **Direct:** `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="`. That address is a corner house built in 1991, 139 m², WOZ € 576.000 (peildatum 2025), 3 bouwlagen, schuin dak tot 49°, solar `{ orient: "flat", flatM2: 45, pitchedM2: 0 }`, energielabel B (with a key).
 - **Test addresses:**
 
   | Address | Expected |

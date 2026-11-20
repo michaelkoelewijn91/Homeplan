@@ -1,4 +1,12 @@
-import type { HomeType } from "~/forms/home-plan";
+import type { EnergyLabel, HomeType } from "~/forms/home-plan";
+import type { SolarRoof } from "./roof";
+
+export const roofTypes = {
+  slanted: "Schuin dak",
+  flat: "Plat dak",
+  "multiple flat": "Plat dak op meerdere hoogtes",
+} as const;
+export type RoofType = keyof typeof roofTypes;
 
 export type AddressQuery = { postcode: string; houseNumber: string; houseNumberAddition: string };
 
@@ -14,6 +22,16 @@ export type AddressResult =
       /** Latest vastgestelde WOZ-waarde (LV WOZ) and its peildatum (YYYY-MM-DD). */
       woz?: number;
       wozPeildatum?: string;
+      /** Latest registered energielabel (EP-Online), A+ and up as A, and its end date (YYYY-MM-DD). */
+      label?: EnergyLabel;
+      labelValidUntil?: string;
+      /** From the 3DBAG: estimated number of storeys, roof shape, steepest roof face (degrees), ridge height (m). */
+      floors?: number;
+      roofType?: RoofType;
+      roofPitchMax?: number;
+      height?: number;
+      /** Roof area that suits solar panels. Left out for apartments: the roof is shared. */
+      solar?: SolarRoof;
     }
   /** `additions`: up to 12 huisletters/toevoegingen that do exist at this postcode + number, to hint a typo. */
   | { status: "not-found"; additions: string[] }
