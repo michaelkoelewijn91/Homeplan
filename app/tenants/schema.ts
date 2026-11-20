@@ -79,6 +79,8 @@ export const tenantSchema = z
         /** stylesheet that loads the fonts (Google Fonts or self-hosted under /tenants/<slug>/); null = system fonts */
         stylesheet: url.nullable(),
       }),
+      /** colour of the user's own home in the 3D scene (everything else is white clay); a soft pastel works best */
+      houseColor: hex,
     }),
 
     copy: z.object({

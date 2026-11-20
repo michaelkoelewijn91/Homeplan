@@ -5,14 +5,14 @@ description: Build or extend the procedural Three.js 3D house shown next to the 
 
 # Procedural 3D house (Three.js)
 
-The planner shows a house built entirely in code (no `.glb`): brick walls, tiled gabled roof, white window frames, lawn and paving. Each planner step flies the camera to the relevant part of the house, and form values switch parts (panels, battery, car, heat pump) on and off live.
+The planner shows a house built entirely in code (no `.glb`) in a soft clay-model style: the user's home in a pastel tenant colour, everything around it matte white, low rounded hedges, a street with lamps and white neighbours fading into a light haze. Each planner step flies the camera to the relevant part of the house, and form values switch parts (panels, battery, car, heat pump) on and off live.
 
 ## Files
 
 | File | Role |
 |---|---|
 | `app/components/house/house-world.ts` | `HouseWorld` class: renderer, scene, camera presets, all `build*()` methods, animation loop, `setStep` / `setState` / `dispose` |
-| `app/components/house/textures.ts` | Canvas-drawn textures (brick, roof tiles, grass, pavers, solar cells), seeded PRNG so they look the same every load |
+| `app/components/house/textures.ts` | Canvas-drawn textures (sky gradient, pale pavers, solar cells), seeded PRNG so they look the same every load |
 | `app/components/house/HouseViewer.tsx` | React wrapper: lazy-loads `house-world` in `useEffect`, passes form state and step, renders caption chip overlay |
 | `app/routes/home.tsx` | Renders `<HouseViewer step={step} input={coercePlanInput(values)} />` in the right grid column |
 
@@ -37,15 +37,17 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
   - The back facade is the same group rotated `π` about y, so **its local x is mirrored** (`local x = -world x`). Things mounted on the back wall (battery, heat pump) are added to `this.backFacade` in local coords: outward is local +z.
 - **Side walls**: gable pentagon extruded by `T`, rotated `π/2`. Their rectangular part spans only `±(D/2 - T)` so they don't overlap the front/back walls (overlap causes z-fighting); the gable triangle spans the full depth.
 - **Roof**: two `BoxGeometry` slabs placed with `roofSlab(side)` (`side = 1` front, `-1` back), which returns the slab transform, eave point, down-slope and normal vectors. Material array `[trim, trim, tiles, trim, trim, trim]` puts tiles on the top face only. `roofPoint(side, x, along)` gives a point on the roof surface `along` metres below the ridge — use it to place anything on the roof.
-- **Texture scale**: textures represent 1 m × 1 m and use `RepeatWrapping`. Extrude caps have UVs in metres, so brick needs no repeat; on boxes/planes set `map.repeat` to the face size in metres.
-- **Neighbours**: ghost extrusions left/right with fading opacity (`this.ghosts`), driven by the house type (terraced/apartment both, corner/semi right only, detached none). Apartment mode uses flat block ghosts instead of gabled ones.
+- **Texture scale**: textures represent 1 m × 1 m and use `RepeatWrapping`; on boxes/planes set `map.repeat` to the face size in metres. Walls and roofs are flat colours, not textured.
+- **Looks**: a `Look` (`wall`, `roof`, `trim`, `door`) paints one dwelling. `this.look` is the user's home (from `houseColor`), `this.clayLook` is white clay for the twin. The apartment block is entirely the user's home, so it uses `this.look` too. `facade()`, `sideWalls()` and `buildHouse()` take one.
+- **Neighbours** (`buildNeighbours()`): three solid white terraced houses per side, with windows, a chimney, a garden plot and hedges. Each side has its own cloned materials in `this.ghosts` that fade 0 → 1 and switch `transparent` off once fully visible. Their plots sit 1 cm below ours and the first roof starts past our gable overhang, so nothing z-fights. Presence follows the house type (terraced both, corner right only; semi, detached and apartment none: the block stands on its own).
+- **Street** (`buildStreet()`): pavement and road along `z ∈ [11.5, 18.8]`, 120 m long so the fog hides the ends, with white lamp posts.
 - **Apartment** (`buildApartment()`): when `type === "apartment"` the house (`houseRoot`, incl. panels, battery, heat pump, charger) pops out and a 4-storey portiekflat (`apartmentRoot`, `AW = 7.2`, `FH = 2.9`, flat roof with parapet, balconies) pops in. The user's flat (`MY_FLOOR`) balcony pulses on step 0. Camera overrides live in `apartmentPresets`. Shared helpers: `this.facade(openings, w, h, parent)` and `this.sideWalls(w, d, h, ridge, parent)`.
 
 ## Adding a new part (pattern)
 
 1. Add a `build<Part>()` method and call it in the constructor (after `buildHouse()` if it attaches to `this.backFacade`).
 2. Build in a `THREE.Group` with its origin at the base/centre, using the helpers:
-   - `this.box(w, h, d, material, parent, [x, y, z])` and `this.mesh(geometry, material, parent)` — both enable cast/receive shadow.
+   - `this.box(w, h, d, material, parent, [x, y, z])`, `this.rbox(w, h, d, radius, …)` (rounded edges, the default for small parts) and `this.mesh(geometry, material, parent)` all enable cast/receive shadow. `hedgeBlock()`, `plot()`, `paving()` and `chimney()` cover the recurring garden and roof parts.
    - `this.pop(obj, list?)` → a `Pop` that scales in/out smoothly; set `pop.target = 1 | 0` in `setState`.
    - `this.highlight(stepIndex, material)` → that material pulses in the tenant accent colour while the step is active. `step` is the fixed index in `allSteps` (`app/forms/home-plan.ts`), not the position in the (possibly filtered) step list. Give it its **own** material instance so other objects don't pulse.
 3. Toggle it from `setState` based on the new `HouseState` fields.
@@ -59,8 +61,9 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 
 ## Look and feel
 
-- Palette: brick hsl(10–19°, 32–46%, 26–35%) with grey mortar, roof tiles dark grey, frames `#f4f3ee`, accent = tenant `accent` colour (`this.accent`), car paint = tenant `brand` colour (`this.colors.brand`); both come in through the `HouseWorld` constructor. Everything else stays neutral.
-- Lighting: hemisphere light + warm directional sun from front-right `(9, 16, 13)` with 2048 soft shadows, `RoomEnvironment` PMREM at `environmentIntensity 0.45`, ACES tone mapping. Renderer is transparent; the card behind it has a CSS radial gradient. A `ShadowMaterial` plane under the plot gives a soft contact shadow.
+- Clay-model palette: the user's home is `houseColor` (tenant `theme.houseColor`, default pastel yellow `#f3d79a`); roof is that colour lerped 20% to white, trim 6% darker. Everything else is `CLAY` off-white; hedges `HEDGE`, lawn `LAWN`, plot sides `SAND`. Accent = tenant `accent` (`this.accent`), car paint = tenant `brand`. No brick or tile textures.
+- Soft edges: use `rbox` for small parts (sills, hedges, appliances, chimney); keep plain boxes for walls and roof slabs, where rounding shows seams.
+- Lighting: hemisphere light, warm sun from front-right `(9, 16, 13)` with soft 2048 shadows, and a strong cool fill from the back-left so shaded walls stay pastel instead of muddy. `RoomEnvironment` at `environmentIntensity 0.5`, `NeutralToneMapping` (ACES muddies the pastels). The background is a sky gradient texture (`skyTexture()`), with `THREE.Fog(FOG, 30, 78)` washing distant neighbours into haze.
 - Keep the highlight pulse subtle (`0.09 ± 0.09` emissive). Stronger values wash out textured materials like the solar cells.
 
 ## Verifying changes

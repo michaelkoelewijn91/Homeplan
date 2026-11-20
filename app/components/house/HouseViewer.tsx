@@ -35,7 +35,8 @@ export function HouseViewer({
   label: string;
   input: HomePlanInput;
 }) {
-  const { colors } = useTenant().theme;
+  const { colors: themeColors, houseColor } = useTenant().theme;
+  const colors = { accent: themeColors.accent, brand: themeColors.brand, house: houseColor };
   const containerRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HouseWorld | null>(null);
   const latest = useRef({ step, input, colors });
