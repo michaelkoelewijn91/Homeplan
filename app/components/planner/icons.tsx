@@ -63,3 +63,14 @@ export const WarningIcon = (p: IconProps) => (
     <path d="M12 10v4M12 17h.01" />
   </Icon>
 );
+export const SearchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Icon>
+);
+export const SpinnerIcon = ({ className = "", ...p }: IconProps) => (
+  <Icon {...p} className={`animate-spin motion-reduce:animate-[spin_1.5s_linear_infinite] ${className}`}>
+    <path d="M21 12a9 9 0 1 1-6.2-8.6" />
+  </Icon>
+);

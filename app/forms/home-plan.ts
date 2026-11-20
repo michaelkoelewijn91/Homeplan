@@ -43,6 +43,21 @@ const keys = <T extends object>(record: T) =>
   Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
 
 export const homePlanSchema = z.object({
+  postcode: z
+    .string()
+    .trim()
+    .min(1, "Vul je postcode in")
+    .regex(/^[1-9][0-9]{3} ?[A-Za-z]{2}$/, "Vul een geldige postcode in, bijv. 1234 AB"),
+  houseNumber: z
+    .string()
+    .trim()
+    .min(1, "Vul je huisnummer in")
+    .regex(/^[1-9][0-9]{0,4}$/, "Alleen cijfers"),
+  houseNumberAddition: z
+    .string()
+    .trim()
+    .max(6, "Maximaal 6 tekens")
+    .regex(/^[A-Za-z0-9-]*$/, "Alleen letters en cijfers"),
   type: z.enum(keys(homeTypes)),
   year: z.number().int().min(1900).max(2025),
   area: z.number().min(30).max(350),
@@ -77,6 +92,9 @@ export type HomePlanInput = z.infer<typeof homePlanSchema>;
 
 /** Starting values; energy prices come from the tenant's calc config (see createPlanModel). */
 export const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
+  postcode: "",
+  houseNumber: "",
+  houseNumberAddition: "",
   type: "terraced",
   year: 1985,
   area: 120,
@@ -100,7 +118,7 @@ export const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
 
 /** All steps in order. The index is the step's fixed position, used by the 3D camera presets. */
 export const allSteps = [
-  { id: "home", label: "Woning", fields: ["type", "year", "area", "label", "woz", "persons"] },
+  { id: "home", label: "Woning", fields: ["postcode", "houseNumber", "houseNumberAddition", "type", "year", "area", "label", "woz", "persons"] },
   { id: "usage", label: "Verbruik", fields: ["elec", "gas", "pe", "pg"] },
   { id: "solar", label: "Zonnepanelen", fields: ["solarOn", "orient", "panels"] },
   { id: "battery", label: "Batterij", fields: ["battery"] },

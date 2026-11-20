@@ -210,29 +210,30 @@ export function Stepper({
   );
 }
 
-export function MoneyInput({
+export function TextInput({
   label,
   hint,
   error,
+  prefix,
   labelClassName = `${questionClass} mb-3.5 block`,
+  className = "",
   ...props
-}: React.ComponentProps<"input"> & { label: string; hint?: string; error?: string; labelClassName?: string }) {
+}: React.ComponentProps<"input"> & { label: string; hint?: string; error?: string; prefix?: string; labelClassName?: string }) {
   const id = useId();
   return (
-    <div>
+    <div className={className}>
       <Label.Root htmlFor={id} className={labelClassName}>
         {label}
       </Label.Root>
       <div
         className={`flex h-14 items-center gap-2 rounded-[14px] border-[1.5px] bg-white px-4 transition focus-within:border-ink ${error ? "border-danger" : "border-line"}`}
       >
-        <span className="text-[15px] font-medium text-muted">€</span>
+        {prefix && <span className="text-[15px] font-medium text-muted">{prefix}</span>}
         <input
           id={id}
-          type="number"
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-ink outline-none"
+          className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-muted"
           {...props}
         />
       </div>
@@ -245,6 +246,10 @@ export function MoneyInput({
       )}
     </div>
   );
+}
+
+export function MoneyInput(props: React.ComponentProps<"input"> & { label: string; hint?: string; error?: string; labelClassName?: string }) {
+  return <TextInput type="number" prefix="€" {...props} />;
 }
 
 export function Stat({ label, value }: { label: string; value: string }) {

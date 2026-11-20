@@ -2,6 +2,7 @@ import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { homeTypes, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
 import { useTenant } from "~/tenants/context";
+import { AddressCheck } from "../AddressCheck";
 import { EnergyLabelPicker } from "../EnergyLabelPicker";
 import { hintClass, MoneyInput, OptionCards, RangeField, StepHeading, Stepper } from "../fields";
 
@@ -22,6 +23,8 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
         {copy.homeIntro ??
           "Met een paar basisgegevens schatten we je energieverbruik. Twijfel je ergens over? Kies wat het dichtst in de buurt komt — je kunt alles later aanpassen."}
       </StepHeading>
+
+      <AddressCheck />
 
       <Controller
         control={control}
