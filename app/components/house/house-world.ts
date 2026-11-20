@@ -54,7 +54,7 @@ type Preset = { pos: Vec; target: Vec; orbit?: boolean };
 const presets: Preset[] = [
   { pos: [-13, 8.5, 16], target: [0, 3, 1.5] }, // Woning
   { pos: [-2.5, 3.6, 15.5], target: [0, 2.9, 3] }, // Verbruik
-  { pos: [-3, 14.5, 13], target: [0, 6.9, 2] }, // Zonnepanelen
+  { pos: [-3, 14.5, 11], target: [0, 6.9, 0] }, // Zonnepanelen
   { pos: [3.6, 2.3, -8.8], target: [1, 1.2, -4] }, // Batterij
   { pos: [6.3, 2.6, -8.4], target: [2.3, 0.7, -4.3] }, // Warmtepomp
   { pos: [-8.8, 3.8, 12.8], target: [-1.8, 1, 6] }, // Laadpaal
@@ -72,6 +72,13 @@ const detachedPresets: Partial<Record<number, Preset>> = {
   0: { pos: [-12, 9.5, 19.5], target: [1.9, 3, 1] },
   6: { pos: [21, 12, 18], target: [1.9, 3, 0], orbit: true },
 };
+
+/** Solar step once panels spill onto the back slope: swing round to look at the back of the roof. */
+// Turns around the house like dragging it, zooming out and framing lower so the first-floor windows show too.
+const backSolarPreset: Preset = { pos: [4, 13, -17], target: [0, 5.2, 0] };
+const SOLAR_STEP = 2;
+/** Delay before panels drop while the camera swings round, so you see them land. */
+const SWING_DELAY = 0.9;
 
 /** Overrides for the taller apartment block. */
 const apartmentPresets: Partial<Record<number, Preset>> = {
@@ -91,7 +98,16 @@ type Opening = {
 };
 
 /** Something that scales in and out when it is switched on or off. */
-type Pop = { obj: THREE.Object3D; target: number; value: number; full: THREE.Vector3 };
+/** Scales `obj` in/out. `delay` (s) holds a change back for staggering; with `lift` set it drops in from that far above instead of scaling. */
+type Pop = { obj: THREE.Object3D; target: number; value: number; full: THREE.Vector3; delay: number; lift: number; baseY: number };
+
+const PANEL_STAGGER = 0.07;
+const DROP_TIME = 0.5;
+
+/** Drops in and lands softly, no bounce. */
+function easeOutCubic(t: number) {
+  return 1 - (1 - t) ** 3;
+}
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -108,7 +124,8 @@ export class HouseWorld {
   private aspect = 1;
 
   private step = 0;
-  private tween: { fromPos: THREE.Vector3; fromTarget: THREE.Vector3; t: number; duration: number } | null = null;
+  /** `turn`: swing horizontally around the target instead of flying in a straight line. */
+  private tween: { fromPos: THREE.Vector3; fromTarget: THREE.Vector3; t: number; duration: number; turn: boolean } | null = null;
 
   private pops: Pop[] = [];
   private panelPops: Pop[] = [];
@@ -129,6 +146,7 @@ export class HouseWorld {
   private housePop!: Pop;
   private apartmentPop!: Pop;
   private variant: "house" | "semi" | "detached" | "apartment" = "house";
+  private backPanels = false;
   private wall!: THREE.MeshStandardMaterial;
   private clay!: THREE.MeshStandardMaterial;
   private frameMat!: THREE.MeshStandardMaterial;
@@ -229,7 +247,25 @@ export class HouseWorld {
 
   setState(state: HouseState) {
     const panels = state.solarOn ? state.panels : 0;
-    this.panelPops.forEach((pop, i) => (pop.target = i < panels ? 1 : 0));
+    const before = this.preset(this.step);
+    this.variant = this.variantOf(state.type);
+    this.backPanels = panels > this.panelPops.length / 2;
+    // The block is taller / the semi is wider / panels moved to the back, so re-frame the current step if its preset changed.
+    const reframe = this.preset(this.step) !== before;
+    const turn = this.step === SOLAR_STEP && this.preset(this.step) !== before && (before === backSolarPreset || this.preset(this.step) === backSolarPreset);
+    if (reframe) this.applyPreset(this.step, this.reducedMotion, turn);
+    const swing = reframe && this.step === SOLAR_STEP && !this.reducedMotion ? SWING_DELAY : 0;
+    // Stagger only the panels that change: new ones appear in order, removed ones go last-first.
+    let shown = 0;
+    let hidden = 0;
+    const changing = this.panelPops.filter((pop, i) => pop.target !== (i < panels ? 1 : 0)).length;
+    this.panelPops.forEach((pop, i) => {
+      const target = i < panels ? 1 : 0;
+      if (pop.target === target) return;
+      pop.target = target;
+      if (this.reducedMotion) return;
+      pop.delay = target ? swing + shown++ * PANEL_STAGGER : (changing - 1 - hidden++) * PANEL_STAGGER;
+    });
     const modules = state.battery / 5;
     this.batteryPops.forEach((pop, i) => (pop.target = i < modules ? 1 : 0));
     this.carPop.target = state.ev && state.type !== "apartment" ? 1 : 0;
@@ -251,13 +287,10 @@ export class HouseWorld {
     const detached = state.type === "detached";
     this.twinPop.target = semi ? 1 : 0;
     this.detachedPop.target = detached ? 1 : 0;
-    const variant = apartment ? "apartment" : semi ? "semi" : detached ? "detached" : "house";
-    if (variant !== this.variant) {
-      const reframe = this.preset(this.step);
-      this.variant = variant;
-      // The block is taller / the semi is wider, so re-frame the current step if its preset changed.
-      if (this.preset(this.step) !== reframe) this.applyPreset(this.step, this.reducedMotion);
-    }
+  }
+
+  private variantOf(type: HouseState["type"]) {
+    return type === "apartment" || type === "semi" || type === "detached" ? type : "house";
   }
 
   dispose() {
@@ -298,6 +331,7 @@ export class HouseWorld {
   /** Narrow viewports pull the camera back so the subject still fits. */
   private preset(step: number) {
     const overrides: Partial<Record<number, Preset>> = { house: {}, semi: semiPresets, detached: detachedPresets, apartment: apartmentPresets }[this.variant];
+    if (step === SOLAR_STEP && this.backPanels && this.variant !== "apartment") return backSolarPreset;
     return overrides[step] ?? presets[step];
   }
 
@@ -309,7 +343,7 @@ export class HouseWorld {
     return { pos: target.clone().add(offset), target };
   }
 
-  private applyPreset(step: number, instant: boolean) {
+  private applyPreset(step: number, instant: boolean, turn = false) {
     this.controls.autoRotate = !!this.preset(step).orbit && !this.reducedMotion;
     if (instant) {
       const { pos, target } = this.presetPosition(step);
@@ -323,7 +357,8 @@ export class HouseWorld {
       fromPos: this.camera.position.clone(),
       fromTarget: this.controls.target.clone(),
       t: 0,
-      duration: 1.6,
+      duration: turn ? 1.2 : 1.6,
+      turn,
     };
   }
 
@@ -336,16 +371,43 @@ export class HouseWorld {
       this.tween.t += dt / this.tween.duration;
       const k = easeInOut(Math.min(this.tween.t, 1));
       const { pos, target } = this.presetPosition(this.step);
-      // Arc a little upwards mid-flight so the camera never cuts through the house.
-      const lift = Math.sin(k * Math.PI) * 3;
-      this.camera.position.lerpVectors(this.tween.fromPos, pos, k).y += lift;
       this.controls.target.lerpVectors(this.tween.fromTarget, target, k);
+      if (this.tween.turn) {
+        // Orbit: interpolate the camera's offset from the target in spherical coordinates, turning the short way round.
+        const from = new THREE.Spherical().setFromVector3(this.tween.fromPos.clone().sub(this.tween.fromTarget));
+        const to = new THREE.Spherical().setFromVector3(pos.clone().sub(target));
+        let dTheta = (to.theta - from.theta) % (Math.PI * 2);
+        if (dTheta > Math.PI) dTheta -= Math.PI * 2;
+        if (dTheta < -Math.PI) dTheta += Math.PI * 2;
+        const offset = new THREE.Spherical(
+          THREE.MathUtils.lerp(from.radius, to.radius, k),
+          THREE.MathUtils.lerp(from.phi, to.phi, k),
+          from.theta + dTheta * k,
+        );
+        this.camera.position.setFromSpherical(offset).add(this.controls.target);
+      } else {
+        // Arc a little upwards mid-flight so the camera never cuts through the house.
+        const lift = Math.sin(k * Math.PI) * 3;
+        this.camera.position.lerpVectors(this.tween.fromPos, pos, k).y += lift;
+      }
       if (this.tween.t >= 1) this.tween = null;
     }
     this.controls.update(dt);
 
     const ease = 1 - Math.exp(-dt * 9);
     for (const pop of this.pops) {
+      if (pop.delay > 0) {
+        pop.delay -= dt;
+        continue;
+      }
+      if (pop.lift) {
+        // Drop: linear progress, eased into a soft landing; reversed it lifts off again.
+        const step = this.reducedMotion ? 1 : dt / DROP_TIME;
+        pop.value = pop.target > pop.value ? Math.min(pop.value + step, 1) : Math.max(pop.value - step, 0);
+        pop.obj.visible = pop.value > 0;
+        pop.obj.position.y = pop.baseY + (1 - easeOutCubic(pop.value)) * pop.lift;
+        continue;
+      }
       pop.value += (pop.target - pop.value) * ease;
       if (Math.abs(pop.target - pop.value) < 0.001) pop.value = pop.target;
       pop.obj.visible = pop.value > 0.001;
@@ -385,7 +447,7 @@ export class HouseWorld {
   // ---------------------------------------------------------------- helpers
 
   private pop(obj: THREE.Object3D, list?: Pop[]) {
-    const pop: Pop = { obj, target: 0, value: 0, full: obj.scale.clone() };
+    const pop: Pop = { obj, target: 0, value: 0, full: obj.scale.clone(), delay: 0, lift: 0, baseY: obj.position.y };
     obj.visible = false;
     this.pops.push(pop);
     list?.push(pop);
@@ -627,7 +689,7 @@ export class HouseWorld {
     // Side walls with the gable triangle; they sit between the front and back walls.
     this.sideWalls(W, D, H, R, house, look.wall);
 
-    // Roof: two smooth slabs, ridge cap, gutters, a chimney and a canopy over the front door.
+    // Roof: two smooth slabs, ridge cap, gutters, a chimney (twin only) and a canopy over the front door.
     const { roof: top, trim } = look;
     for (const side of [1, -1]) {
       const { slab, eave } = this.roofSlab(side);
@@ -640,7 +702,8 @@ export class HouseWorld {
     ridge.rotation.z = Math.PI / 2;
     ridge.position.set(roofCx, H + R + ROOF_T / Math.cos(ALPHA) - 0.02, 0);
 
-    this.chimney(house, -2.1, look);
+    // No chimney on the user's home: the back-slope solar panels sit where it would be.
+    if (house !== this.houseRoot) this.chimney(house, -2.1, look);
     this.rbox(1.5, 0.12, 0.75, 0.05, trim, house, [1.7, 2.62, D / 2 + 0.37]);
     return back;
   }
@@ -1014,7 +1077,7 @@ export class HouseWorld {
           const panel = this.mesh(geometry, materials, anchor);
           const along = 0.35 + PANEL_H / 2 + r * (PANEL_H + 0.03);
           panel.position.set((c - (PANEL_COLS - 1) / 2) * (PANEL_W + 0.03), ROOF_T / 2 + 0.07, ridgeEnd + side * along);
-          this.pop(panel, this.panelPops);
+          this.pop(panel, this.panelPops).lift = 2.5;
         }
       }
     }

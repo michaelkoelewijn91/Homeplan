@@ -58,6 +58,8 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 - Tuned for a viewer about 420 × 340 px (aspect ≈ 1.25). `presetPosition()` pushes the camera back by `max(1, 1.7 / aspect)` so narrow viewports still fit; if a new preset looks cropped, move `pos` further from `target` rather than changing that factor.
 - Tweens take 1.6 s with ease-in-out and arc up by up to 3 m mid-flight so the camera never cuts through the house. Grabbing the model cancels the tween; the next step change takes over again.
 - `orbit: true` turns on `controls.autoRotate` (used by the overview step).
+- `preset()` picks the preset: on the solar step, once panels spill onto the back slope (more than half of `panelPops`), it returns `backSolarPreset`. `setState` re-frames whenever the preset changes (house type or panel side) and holds newly shown panels back by `SWING_DELAY` so they land after the camera has turned.
+- Panels drop in (`pop.lift`, linear progress with ease-out) staggered by `PANEL_STAGGER` instead of scaling.
 
 ## Look and feel
 
