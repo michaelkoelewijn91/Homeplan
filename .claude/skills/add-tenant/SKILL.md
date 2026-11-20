@@ -1,6 +1,6 @@
 ---
 name: add-tenant
-description: Add a new municipality (gemeente / tenant) to the whitelabel planner, taking its huisstijl, logo, favicon, energieloket, subsidies and footer links from the municipality's website. Use when asked to add, onboard or set up a new gemeente, municipality or tenant, or to restyle an existing one from its website.
+description: Add a new municipality (gemeente / tenant) to the whitelabel planner, taking its huisstijl, logo, favicon, energieloket, subsidies and footer links from the municipality's website, and setting up its workers.dev Worker (deploy config). Use when asked to add, onboard or set up a new gemeente, municipality or tenant, or to restyle an existing one from its website.
 ---
 
 # Add a municipality (tenant)
@@ -52,9 +52,32 @@ Create `app/tenants/<slug>.ts` with `defineTenant`. Only set what differs from d
 
 Then add it to the `tenants` array in `app/tenants/registry.ts`.
 
-Until the app runs on its own domain, also give the municipality a workers.dev Worker: an `env.<slug>` block in `wrangler.jsonc` (copy an existing one, set `TENANT`), a `deploy:<slug>` script in `package.json`, and add it to `deploy:all`. See `.claude/docs/deploy.md`.
+## 4. Deploy config (workers.dev Worker)
 
-## 4. Check
+Until the app runs on its own domain, every municipality has its own Worker at `<slug>.<account>.workers.dev`. Details: [.claude/docs/deploy.md](../../docs/deploy.md) ("Managing the Workers").
+
+1. `wrangler.jsonc`, under `env`, add (copy the `kaag-en-braassem` block):
+   ```jsonc
+   "<slug>": {
+     "name": "<slug>",
+     "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" }
+   }
+   ```
+   `name` is required: without it wrangler names the Worker `homeplan-<slug>` and the URL changes. Vars are not inherited, so keep all three.
+2. `package.json`: add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` and append `&& pnpm deploy:<slug>` to `deploy:all`.
+3. `pnpm cf-typegen` (updates `worker-configuration.d.ts`, which is committed).
+
+Deploying is outward-facing: only when the user asks.
+
+```bash
+pnpm deploy:<slug>
+pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>   # the user enters the key; the Worker must exist first
+pnpm build                                                # restore the default build in build/
+```
+
+Check `https://<slug>.<account>.workers.dev` (account subdomain: `michaelkoelewijn91`): right huisstijl, and `/api/address?postcode=…&houseNumber=…&houseNumberAddition=` gives a sensible `year`.
+
+## 5. Check
 
 ```bash
 pnpm tenants:check && pnpm typecheck && pnpm lint
@@ -64,6 +87,6 @@ pnpm tenants:check && pnpm typecheck && pnpm lint
 
 Preview: `preview_start` `dev`, open `/?tenant=<slug>`, screenshot. Check logo size, colours, intro text, and the help/footer on the last step.
 
-## 5. Report
+## 6. Report
 
-Short: files added, colours/font used, which regelingen were included and which skipped (and why), and that the production domain still needs to be in `hosts` if not given. Don't commit unless asked.
+Short: files added, colours/font used, which regelingen were included and which skipped (and why), that the production domain still needs to be in `hosts` if not given, and the workers.dev URL (or the `pnpm deploy:<slug>` command if not deployed yet). Don't commit unless asked.

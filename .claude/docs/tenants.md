@@ -31,7 +31,7 @@ Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [a
 3. Add it to the `tenants` array in `app/tenants/registry.ts`.
 4. Run `pnpm tenants:check`: schema, calc numbers ≥ 0, assets exist, unique hosts/slugs, WCAG AA contrast of the colour pairs.
 5. Preview with `?tenant=<slug>` in dev.
-6. Until there is a domain: add an `env.<slug>` block in `wrangler.jsonc` and a `deploy:<slug>` script (see [deploy.md](deploy.md#for-now-workersdev-no-own-domain)).
+6. Until there is a domain: add an `env.<slug>` block with `"name": "<slug>"` in `wrangler.jsonc`, a `deploy:<slug>` script (also in `deploy:all`), run `pnpm cf-typegen`, then `pnpm deploy:<slug>` and the EP-Online secret. Exact steps: [add-tenant skill](../skills/add-tenant/SKILL.md) step 4 and [deploy.md](deploy.md#managing-the-workers-how-to).
 
 ## What a tenant can change
 

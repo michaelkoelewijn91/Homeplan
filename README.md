@@ -53,7 +53,7 @@ De server kijkt in deze volgorde:
 3. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts).
 4. Draai `pnpm tenants:check`.
 5. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
-6. Na een deploy staat de gemeente direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
+6. Zolang er geen eigen domein is: geef de gemeente een eigen Worker op `<slug>.<account>.workers.dev` (`env`-blok met `"name": "<slug>"` in `wrangler.jsonc`, script `deploy:<slug>`, zie [deploy.md](.claude/docs/deploy.md#managing-the-workers-how-to)). Met een eigen domein staat de gemeente na een deploy direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
 
 Minimaal voorbeeld:
 
