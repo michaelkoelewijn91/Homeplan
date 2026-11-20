@@ -1,38 +1,58 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
+import { useFetcher, useRouteLoaderData } from "react-router";
 
-import type { HomePlanInput } from "~/forms/home-plan";
-import { lookupAddress } from "~/lib/address-lookup";
+import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
+import { addressLookupPath, type AddressResult } from "~/lib/address-lookup";
+import type { loader as rootLoader } from "~/root";
 import { hintClass, Note, questionClass, TextInput } from "./fields";
 import { SearchIcon, SpinnerIcon } from "./icons";
-
-type Status = "idle" | "loading" | "unavailable" | "error";
 
 const formatPostcode = (value: string) =>
   value.toUpperCase().replace(/\s+/g, "").replace(/^(\d{4})([A-Z]{2})$/, "$1 $2");
 
 const addressFields = ["postcode", "houseNumber", "houseNumberAddition"] as const;
 
-/** Postcode + huisnummer check. The lookup is a stub until the postcode API is connected. */
+const fillOptions = { shouldValidate: true, shouldDirty: true } as const;
+
+/** Postcode + huisnummer check: looks the home up in the Kadaster BAG (via /api/address) and fills in the home details. */
 export function AddressCheck() {
-  const { register, trigger, getValues, formState } = useFormContext<HomePlanInput>();
-  const [status, setStatus] = useState<Status>("idle");
+  const { register, trigger, getValues, setValue, formState } = useFormContext<HomePlanInput>();
+  const lookupAvailable = useRouteLoaderData<typeof rootLoader>("root")?.addressLookup ?? false;
+  const fetcher = useFetcher<AddressResult>();
+  // Hidden again once the address is edited, so an old answer never sits next to a new address.
+  const [showResult, setShowResult] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const { errors } = formState;
+  const loading = fetcher.state !== "idle";
+  const result = showResult && !loading ? fetcher.data : undefined;
+
+  useEffect(() => {
+    const data = fetcher.data;
+    if (data?.status !== "found") return;
+    if (data.type) setValue("type", data.type, fillOptions);
+    if (data.year) setValue("year", data.year, fillOptions);
+    if (data.area) setValue("area", data.area, fillOptions);
+  }, [fetcher.data, setValue]);
 
   const check = async () => {
     if (!(await trigger([...addressFields], { shouldFocus: true }))) return;
-    setStatus("loading");
-    try {
-      const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
-      const result = await lookupAddress({ postcode, houseNumber, houseNumberAddition });
-      setStatus(result ? "idle" : "unavailable");
-    } catch {
-      setStatus("error");
+    if (!lookupAvailable) {
+      setUnavailable(true);
+      return;
     }
+    const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
+    setShowResult(true);
+    void fetcher.load(addressLookupPath({ postcode, houseNumber, houseNumberAddition }));
   };
 
   // Editing the address invalidates an earlier check result.
-  const resetOnChange = { onChange: () => setStatus("idle") };
+  const resetOnChange = {
+    onChange: () => {
+      setShowResult(false);
+      setUnavailable(false);
+    },
+  };
 
   return (
     <fieldset className="flex flex-col gap-4">
@@ -77,11 +97,11 @@ export function AddressCheck() {
         <button
           type="button"
           onClick={() => void check()}
-          disabled={status === "loading"}
-          aria-busy={status === "loading"}
+          disabled={loading}
+          aria-busy={loading}
           className="col-span-2 inline-flex h-14 items-center justify-center gap-2 self-start rounded-full border-[1.5px] border-line-mid px-6 text-[15px] font-semibold text-ink transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60 sm:col-span-1 sm:mt-[26px]"
         >
-          {status === "loading" ? (
+          {loading ? (
             <>
               <SpinnerIcon size={20} />
               <span className="sr-only">Zoeken…</span>
@@ -95,15 +115,54 @@ export function AddressCheck() {
         </button>
       </div>
       <div aria-live="polite">
-        {status === "unavailable" && (
+        {unavailable && (
           <Note>
-            Automatisch ophalen van woninggegevens is nog niet beschikbaar. Vul de gegevens hieronder zelf in.
+            Automatisch ophalen van woninggegevens is hier niet beschikbaar. Vul de gegevens hieronder zelf in.
           </Note>
         )}
-        {status === "error" && (
-          <Note kind="warning">We konden je adres niet opzoeken. Probeer het later opnieuw of vul de gegevens zelf in.</Note>
-        )}
+        {result && <LookupNote result={result} />}
       </div>
     </fieldset>
   );
+}
+
+const listFormat = new Intl.ListFormat("nl", { type: "conjunction" });
+
+function LookupNote({ result }: { result: AddressResult }) {
+  switch (result.status) {
+    case "found": {
+      const filled = [
+        result.type && `woningtype (${homeTypes[result.type].noun})`,
+        result.year && `bouwjaar ${result.year}`,
+        result.area && `${result.area} m² woonoppervlak`,
+      ].filter((part): part is string => Boolean(part));
+      return (
+        <Note>
+          <strong className="font-semibold">{result.address}</strong> gevonden in het Kadaster.{" "}
+          {filled.length
+            ? `We hebben ${listFormat.format(filled)} ingevuld. Klopt iets niet? Pas het hieronder aan.`
+            : "Vul de woninggegevens hieronder zelf in."}
+        </Note>
+      );
+    }
+    case "not-found":
+      return (
+        <Note kind="warning">
+          We vinden dit adres niet in het Kadaster.{" "}
+          {result.additions.length
+            ? `Op dit huisnummer bestaan toevoegingen zoals ${listFormat.format(result.additions)}. Controleer je toevoeging.`
+            : "Controleer je postcode en huisnummer, of vul de gegevens hieronder zelf in."}
+        </Note>
+      );
+    case "not-residential":
+      return (
+        <Note kind="warning">
+          {result.address} is volgens het Kadaster geen woning. Controleer je adres of vul de gegevens hieronder zelf in.
+        </Note>
+      );
+    default:
+      return (
+        <Note kind="warning">We konden je adres niet opzoeken. Probeer het later opnieuw of vul de gegevens zelf in.</Note>
+      );
+  }
 }

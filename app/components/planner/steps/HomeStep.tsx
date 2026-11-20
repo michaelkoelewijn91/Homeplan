@@ -1,6 +1,6 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { homeTypes, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
+import { homeTypes, maxBuildYear, type HomePlan, type HomePlanInput } from "~/forms/home-plan";
 import { useTenant } from "~/tenants/context";
 import { AddressCheck } from "../AddressCheck";
 import { EnergyLabelPicker } from "../EnergyLabelPicker";
@@ -39,7 +39,7 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
           control={control}
           name="year"
           render={({ field }) => (
-            <RangeField label="Bouwjaar" value={field.value} onChange={field.onChange} min={1900} max={2025} step={1} scale={["1900", "2025"]} />
+            <RangeField label="Bouwjaar" value={field.value} onChange={field.onChange} min={1900} max={maxBuildYear} step={1} scale={["1900", String(maxBuildYear)]} />
           )}
         />
         <Controller

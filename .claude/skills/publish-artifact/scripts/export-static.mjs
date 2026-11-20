@@ -17,6 +17,8 @@ if (!outDir || !tenant) {
 }
 // The server resolves the tenant per request; TENANT forces one (see app/tenants/resolve.server.ts).
 process.env.TENANT = tenant;
+// No server behind an Artifact: the root loader turns off features that need one (address lookup).
+process.env.STATIC_EXPORT = "1";
 
 const root = process.cwd();
 const build = await import(pathToFileURL(join(root, "build/server/index.js")).href);

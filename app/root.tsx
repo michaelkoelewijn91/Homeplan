@@ -13,7 +13,11 @@ import { themeCss, useTenant } from "./tenants/context";
 import { resolveTenant } from "./tenants/resolve.server";
 
 export function loader({ request }: Route.LoaderArgs) {
-  return { tenant: resolveTenant(request) };
+  return {
+    tenant: resolveTenant(request),
+    // The static Artifact export has no server, so the /api/address resource route is not there.
+    addressLookup: process.env.STATIC_EXPORT !== "1",
+  };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {

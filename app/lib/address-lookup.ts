@@ -1,17 +1,26 @@
+import type { HomeType } from "~/forms/home-plan";
+
 export type AddressQuery = { postcode: string; houseNumber: string; houseNumberAddition: string };
 
-/** Home data returned by the postcode API (shape to be filled in once the API is chosen). */
-export type AddressResult = {
-  street: string;
-  city: string;
-};
+/** Answer of the `/api/address` resource route (BAG open data via PDOK). */
+export type AddressResult =
+  | {
+      status: "found";
+      address: string;
+      /** Only set when the BAG gives a usable value; missing fields stay as the user left them. */
+      year?: number;
+      area?: number;
+      type?: HomeType;
+    }
+  /** `additions`: up to 12 huisletters/toevoegingen that do exist at this postcode + number, to hint a typo. */
+  | { status: "not-found"; additions: string[] }
+  | { status: "not-residential"; address: string }
+  | { status: "invalid" }
+  | { status: "error" };
 
-/**
- * Looks up a home by postcode + huisnummer. Placeholder until the postcode API is connected:
- * resolves to `null` (no data), so the user fills in the home details by hand.
- */
-export async function lookupAddress(query: AddressQuery): Promise<AddressResult | null> {
-  void query;
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  return null;
-}
+export const addressLookupPath = (query: AddressQuery) =>
+  `/api/address?${new URLSearchParams({
+    postcode: query.postcode,
+    houseNumber: query.houseNumber,
+    houseNumberAddition: query.houseNumberAddition,
+  })}`;

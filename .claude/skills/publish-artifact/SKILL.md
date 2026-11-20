@@ -46,3 +46,4 @@ If it is gone, find it with `Artifact` `action: "list"`.
 - `assets/manifest-*.js` keeps absolute `/assets/` paths. That's fine: route discovery is `initial`, so the inline manifest in `index.html` is what the router uses.
 - `house-world-*.js` is loaded with a relative dynamic `import()`, so it works from the sub path without rewriting.
 - Run the script from the project root: it resolves `react-router` and `build/` from there.
+- The export sets `STATIC_EXPORT=1`, so the root loader returns `addressLookup: false`: the address check shows "not available" instead of calling the `/api/address` resource route, which needs the server.

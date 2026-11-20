@@ -42,6 +42,9 @@ export type HeatPump = keyof typeof heatPumps;
 const keys = <T extends object>(record: T) =>
   Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
 
+/** Newest build year the form accepts (this year). */
+export const maxBuildYear = new Date().getFullYear();
+
 export const homePlanSchema = z.object({
   postcode: z
     .string()
@@ -59,7 +62,7 @@ export const homePlanSchema = z.object({
     .max(6, "Maximaal 6 tekens")
     .regex(/^[A-Za-z0-9-]*$/, "Alleen letters en cijfers"),
   type: z.enum(keys(homeTypes)),
-  year: z.number().int().min(1900).max(2025),
+  year: z.number().int().min(1900).max(maxBuildYear),
   area: z.number().min(30).max(350),
   label: z.enum([...energyLabels, "unknown"]),
   woz: z
