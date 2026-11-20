@@ -77,12 +77,36 @@ PDOK and LV WOZ are only ever called from the server, never from the browser.
   - Send `Accept: application/json`. With `application/geo+json` it answers 406.
   - Returns `wozWaarden[]` (`peildatum`, `vastgesteldeWaarde`) back to 2014, plus `grondoppervlakte`.
   - 404 = no WOZ object for that address (e.g. some units in a complex, like 3708AB 2-249).
-  - Fallback idea if it closes: CBS Kerncijfers wijken en buurten (average WOZ per `buurtcode`, which the Locatieserver also returns).
+  - If this API stops working, see [Fallback: CBS average WOZ per buurt](#fallback-cbs-average-woz-per-buurt).
 - **3D BAG** (`api.3dbag.nl`) is deliberately not used:
   - It only gives the area of shared walls (`b3_opp_scheidingsmuur`), not how many neighbours there are.
   - Some panden return 404.
   - It does have roof data (`b3_dak_type`, `b3_h_nok`), which could be useful later for the 3D house.
 - **BRK** (owner, parcel, purchase price) costs money per query and needs a Kadaster contract. It is out of scope.
+
+## Fallback: CBS average WOZ per buurt
+
+This is not built. Use it if the LV WOZ API closes, needs a key or keeps failing. It gives a **neighbourhood average**, not the home's own value. So label it as an estimate in the UI ("gemiddelde WOZ-waarde in je buurt"). Tested Nov 2026.
+
+- **Region codes**: add `buurtcode,wijkcode,gemeentecode` to the Locatieserver `fl`. For 2719HV 4 that gives `BU06371011`, `WK063710` and `0637`. Prefix the gemeentecode yourself: `GM0637`.
+- **Source**: CBS "Kerncijfers wijken en buurten", OData v3, free, no key.
+  - `https://opendata.cbs.nl/ODataApi/odata/{tabel}/TypedDataSet?$filter=startswith(WijkenEnBuurten,'BU06371011')&$select=WijkenEnBuurten,SoortRegio_2,GemiddeldeWOZWaardeVanWoningen_39`
+- **There is a new table every year, and the IDs change**:
+  - 2025 = `86165NED`, 2024 = `85984NED`, 2023 = `85618NED`.
+  - The column suffix changes too (`_39` in 2025). Look it up in `{tabel}/DataProperties` (the key that contains `WOZ`), or match it with a prefix on `GemiddeldeWOZWaardeVanWoningen`.
+  - Find the newest table in the CBS catalogue (`https://opendata.cbs.nl/ODataCatalog/Tables?$filter=substringof('Kerncijfers wijken en buurten',Title)`). Do not hard-code the table ID without a note.
+  - In the 2024 and 2023 tables this buurt had no WOZ value yet. The value can be missing in older or newly published tables.
+- **Gotchas**:
+  - The values are in **thousands of euros** (`480` = € 480.000).
+  - `WijkenEnBuurten` and `SoortRegio_2` are padded with trailing spaces (`'WK063710  '`). So filter with `startswith(...)`, not `eq`. `eq` works for a buurtcode only because it is exactly 10 characters, and it returns nothing for wijk and gemeente. Trim before comparing.
+  - The WOZ peildatum is the year before the table year. The 2025 table uses 1 January 2024. So it runs one year behind the WOZ-loket.
+  - CBS gives no average when a region has fewer than 20 homes, fewer than 20 known WOZ values, or less than 85% known. In that case it is `null`.
+- **Chain**: try the buurt, then the wijk, then the gemeente. For 2719HV 4 that is buurt 480, wijk 423 and gemeente 375 (× € 1.000). For reference, the home's own LV WOZ is € 576.000 (peildatum 2025). Expect the buurt average to differ by tens of percent.
+- **Cache**: one table holds the whole country (~17k regions) and changes once a year. So cache per code for a long time (days), or load the whole WOZ column once per table.
+- **Shape when built**:
+  - Make `wozFor()` fall back to a `cbsWozFor(buurtcode, wijkcode, gemeentecode)` that, like `wozFor()`, never rejects.
+  - Extend `AddressResult.found` with `wozSource: "loket" | "cbs-buurt" | "cbs-wijk" | "cbs-gemeente"`. Then `LookupNote` can say whether the value is the home's own WOZ or an average.
+  - Clamp it to 50.000–5.000.000, the same as the loket value.
 
 ## Static Artifact export
 
