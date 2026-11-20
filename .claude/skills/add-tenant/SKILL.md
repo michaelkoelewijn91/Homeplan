@@ -5,7 +5,7 @@ description: Add a new municipality (gemeente / tenant) to the whitelabel planne
 
 # Add a municipality (tenant)
 
-Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules. Reference example: `app/tenants/kaag-en-braassem.ts` (real municipality); `duinwijk.ts` shows every option.
+Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules. Reference example: `app/tenants/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
 
 Input: municipality name + website URL. Slug = kebab-case name (`kaag-en-braassem`).
 

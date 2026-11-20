@@ -27,7 +27,7 @@ app/tenants/
   schema.ts            alle instelbare velden + validatie (Zod)
   default.ts           de basis (Homeplan)
   define.ts            defineTenant(): voegt een override samen met de basis en valideert
-  duinwijk.ts          fictieve demogemeente, gebruik als voorbeeld
+  kaag-en-braassem.ts  echte gemeente, gebruik als voorbeeld
   registry.ts          lijst van alle tenants
   resolve.server.ts    kiest de tenant per request
   context.tsx          useTenant(), usePlanModel()
@@ -39,8 +39,8 @@ public/tenants/<slug>/ logo, favicon, og-image, eventueel fonts
 De server kijkt in deze volgorde:
 
 1. **`TENANT=<slug>`** (env): forceert één tenant. Handig voor een deploy met maar één gemeente, of voor een statische export.
-2. **`?tenant=<slug>`**: alleen in development. Voorbeeld: `http://localhost:5173/?tenant=duinwijk`. Je kunt ook `http://duinwijk.localhost:5173` gebruiken.
-3. **Hostnaam**: eerst de `hosts` van alle tenants, daarna `<slug>.<BASE_DOMAIN>` (bijv. `duinwijk.homeplan.nl`; het kale domein en `www.` geven de standaard-tenant). De poort wordt genegeerd. `x-forwarded-host` telt alleen met `TRUST_FORWARDED_HOST=1`.
+2. **`?tenant=<slug>`**: alleen in development. Voorbeeld: `http://localhost:5173/?tenant=kaag-en-braassem`. Je kunt ook `http://kaag-en-braassem.localhost:5173` gebruiken.
+3. **Hostnaam**: eerst de `hosts` van alle tenants, daarna `<slug>.<BASE_DOMAIN>` (bijv. `kaag-en-braassem.homeplan.nl`; het kale domein en `www.` geven de standaard-tenant). De poort wordt genegeerd. `x-forwarded-host` telt alleen met `TRUST_FORWARDED_HOST=1`.
 4. **Onbekende host**:
    - Is `DEFAULT_TENANT=<slug>` gezet, dan krijg je die tenant.
    - In development krijg je de standaard-tenant.
@@ -48,7 +48,7 @@ De server kijkt in deze volgorde:
 
 ## Een gemeente toevoegen
 
-1. Kopieer [app/tenants/duinwijk.ts](app/tenants/duinwijk.ts) naar `app/tenants/<slug>.ts`. Vul `slug`, `hosts` en `brand.name` in, en daarnaast alleen wat afwijkt van de standaard.
+1. Kopieer [app/tenants/kaag-en-braassem.ts](app/tenants/kaag-en-braassem.ts) naar `app/tenants/<slug>.ts`. Vul `slug`, `hosts` en `brand.name` in, en daarnaast alleen wat afwijkt van de standaard.
 2. Zet logo, favicon en eventueel een og-image in `public/tenants/<slug>/`. Verwijs ernaar als `/tenants/<slug>/logo.svg`.
 3. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts).
 4. Draai `pnpm tenants:check`.
@@ -148,7 +148,7 @@ Zolang er geen eigen domein is, krijgt elke gemeente een eigen Worker op `homepl
 
 ```bash
 pnpm build
-node .claude/skills/publish-artifact/scripts/export-static.mjs <map> --tenant duinwijk
+node .claude/skills/publish-artifact/scripts/export-static.mjs <map> --tenant kaag-en-braassem
 ```
 
 Zonder `--tenant` wordt de standaard-tenant geëxporteerd. Zie [.claude/skills/publish-artifact/SKILL.md](.claude/skills/publish-artifact/SKILL.md).

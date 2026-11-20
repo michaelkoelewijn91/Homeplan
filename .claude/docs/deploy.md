@@ -5,8 +5,8 @@ One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serv
 ## Status (2026-11-20)
 
 - Done in code: Cloudflare plugin, Worker entry, `wrangler.jsonc`, `<slug>.<BASE_DOMAIN>` resolution (+ tests in `app/tenants/resolve.test.ts`), static export adapted to the Worker build, `pnpm-workspace.yaml` allows the esbuild/workerd install scripts.
-- Verified locally (workerd): apex → default, `kaag-en-braassem.` / `duinwijk.` → right tenant, unknown or nested subdomain → 404 (also with a spoofed `x-forwarded-host`), `/api/address` and tenant assets work. `pnpm dev` shows the right tenant on `*.localhost` and `?tenant=`.
-- workers.dev envs per municipality added (see "For now: workers.dev"). Verified with `wrangler deploy --dry-run` and a local run of the `duinwijk` env build.
+- Verified locally (workerd): apex → default, `kaag-en-braassem.` → right tenant, unknown or nested subdomain → 404 (also with a spoofed `x-forwarded-host`), `/api/address` and tenant assets work. `pnpm dev` shows the right tenant on `*.localhost` and `?tenant=`.
+- workers.dev envs per municipality added (see "For now: workers.dev"). Verified with `wrangler deploy --dry-run` and a local run of an env build.
 - **Not done yet**: no domain chosen. Open steps: "One-time setup" below. Use `pnpm run deploy`: `pnpm deploy` is a built-in pnpm command.
 
 ## For now: workers.dev (no own domain)
@@ -17,7 +17,6 @@ Until there is a domain, every municipality gets its own Worker on the free work
 | --------------------------- | ------------------------------------------------- | ------------------------------ |
 | `homeplan` (default tenant) | `homeplan.<account>.workers.dev`                  | `pnpm run deploy`              |
 | `homeplan-kaag-en-braassem` | `homeplan-kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
-| `homeplan-duinwijk`         | `homeplan-duinwijk.<account>.workers.dev`         | `pnpm deploy:duinwijk`         |
 
 `pnpm deploy:all` deploys all of them. `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
 
@@ -29,7 +28,7 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 ## Managing the Workers (how-to)
 
-Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (`kaag-en-braassem`, `duinwijk`). For the default `homeplan` Worker, leave out `--env <slug>` / `--name`.
+Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). For the default `homeplan` Worker, leave out `--env <slug>` / `--name`.
 
 **Deploy**
 
@@ -116,7 +115,7 @@ E.g. `verduurzamen.gemeente.nl`: Cloudflare for SaaS (Custom Hostnames) on our z
 ```bash
 pnpm build
 pnpm wrangler dev -c build/server/wrangler.json --var BASE_DOMAIN:homeplan.nl
-curl --resolve duinwijk.homeplan.nl:8787:127.0.0.1 http://duinwijk.homeplan.nl:8787/
+curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braassem.homeplan.nl:8787/
 ```
 
 ## Caveats

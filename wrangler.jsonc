@@ -28,9 +28,6 @@
   "env": {
     "kaag-en-braassem": {
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" }
-    },
-    "duinwijk": {
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "duinwijk" }
     }
   }
 }

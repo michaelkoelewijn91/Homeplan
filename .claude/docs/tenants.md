@@ -9,7 +9,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 | `app/tenants/schema.ts` | Zod `tenantSchema` + `Tenant` / `TenantOverride` types: brand, meta, theme, copy, steps, calc, inputDefaults, schemes |
 | `app/tenants/default.ts` | The base product. New config keys get their default here |
 | `app/tenants/define.ts` | `defineTenant(override)`: deep merge over default (arrays replace) + validation |
-| `app/tenants/<slug>.ts` | One file per municipality (`duinwijk.ts` is a fictional demo) |
+| `app/tenants/<slug>.ts` | One file per municipality (`kaag-en-braassem.ts` is the reference example) |
 | `app/tenants/registry.ts` | List of all tenants; host → tenant lookup |
 | `app/tenants/resolve.server.ts` | Picks the tenant per request (used by the `root.tsx` loader) |
 | `app/tenants/context.tsx` | `useTenant()`, `usePlanModel()`, `themeCss()` |
@@ -18,7 +18,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 ## Tenant resolution (per request)
 
 1. `TENANT=<slug>` env forces one tenant (single-tenant deploy, static export).
-2. Dev only: `?tenant=<slug>` (e.g. `http://localhost:5173/?tenant=duinwijk`), or use `http://duinwijk.localhost:5173`.
+2. Dev only: `?tenant=<slug>` (e.g. `http://localhost:5173/?tenant=kaag-en-braassem`), or use `http://kaag-en-braassem.localhost:5173`.
 3. Hostname (URL host, port stripped; `x-forwarded-host` only with `TRUST_FORWARDED_HOST=1`) matched against `hosts`, then `<slug>.<BASE_DOMAIN>` (apex/`www` = default). See [deploy.md](deploy.md).
 4. Unknown host: `DEFAULT_TENANT=<slug>` if set; default tenant in dev; otherwise **404**.
 
@@ -26,7 +26,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 
 Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [add-tenant skill](../skills/add-tenant/SKILL.md).
 
-1. Copy `app/tenants/duinwijk.ts` to `app/tenants/<slug>.ts`; set `slug`, `hosts`, `brand.name`. Only specify what differs from the default.
+1. Copy `app/tenants/kaag-en-braassem.ts` to `app/tenants/<slug>.ts`; set `slug`, `hosts`, `brand.name`. Only specify what differs from the default.
 2. Put assets in `public/tenants/<slug>/` and reference them as `/tenants/<slug>/…`.
 3. Add it to the `tenants` array in `app/tenants/registry.ts`.
 4. Run `pnpm tenants:check`: schema, calc numbers ≥ 0, assets exist, unique hosts/slugs, WCAG AA contrast of the colour pairs.
