@@ -68,7 +68,7 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
 ## Mapping
 
 - **`area`**: `verblijfsobject.oppervlakte`, clamped to 30–350.
-- **`year`**: `pand.bouwjaar`, clamped to 1900–`maxBuildYear` (the current year, exported from `home-plan.ts`).
+- **`year`**: `pand.bouwjaar`, clamped to 1900–`maxBuildYear()` (the current year, a function in `home-plan.ts`; see the clock caveat in [deploy.md](deploy.md)).
 - **`type`**:
   - `apartment` when `pand.aantal_verblijfsobjecten > 1`.
   - Otherwise, count the residential panden that touch the home (≤ 0.3 m apart, in RD metres):

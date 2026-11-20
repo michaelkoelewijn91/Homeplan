@@ -42,8 +42,11 @@ export type HeatPump = keyof typeof heatPumps;
 const keys = <T extends object>(record: T) =>
   Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
 
-/** Newest build year the form accepts (this year). */
-export const maxBuildYear = new Date().getFullYear();
+/**
+ * Newest build year the form accepts (this year). A function, not a constant: Cloudflare Workers freeze the
+ * clock at 1970 while a module loads, so a module-level `new Date()` would cap every build year at 1970.
+ */
+export const maxBuildYear = () => new Date().getFullYear();
 
 export const homePlanSchema = z.object({
   postcode: z
@@ -62,7 +65,7 @@ export const homePlanSchema = z.object({
     .max(6, "Maximaal 6 tekens")
     .regex(/^[A-Za-z0-9-]*$/, "Alleen letters en cijfers"),
   type: z.enum(keys(homeTypes)),
-  year: z.number().int().min(1900).max(maxBuildYear),
+  year: z.number().int().min(1900).refine((year) => year <= maxBuildYear(), "Bouwjaar ligt in de toekomst"),
   area: z.number().min(30).max(350),
   label: z.enum([...energyLabels, "unknown"]),
   woz: z

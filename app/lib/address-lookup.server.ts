@@ -269,7 +269,7 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
   if (!pandUrl) return { ...result, ...(await extras()) };
   try {
     const pand = await getJson<Feature<Pand>>(pandUrl, { f: "json", crs: rd });
-    if (pand.properties.bouwjaar) result.year = clamp(pand.properties.bouwjaar, 1900, maxBuildYear);
+    if (pand.properties.bouwjaar) result.year = clamp(pand.properties.bouwjaar, 1900, maxBuildYear());
     const [type, bag3d] = await Promise.all([homeTypeFor(pand), bag3dFor(pand.properties.identificatie)]);
     result.type = type;
     if (bag3d) {

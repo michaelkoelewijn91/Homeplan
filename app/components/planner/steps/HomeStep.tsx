@@ -45,7 +45,7 @@ export function HomeStep({ plan }: { plan: HomePlan }) {
               control={control}
               name="year"
               render={({ field }) => (
-                <RangeField label="Bouwjaar" value={field.value} onChange={field.onChange} min={1900} max={maxBuildYear} step={1} scale={["1900", String(maxBuildYear)]} />
+                <RangeField label="Bouwjaar" value={field.value} onChange={field.onChange} min={1900} max={maxBuildYear()} step={1} scale={["1900", String(maxBuildYear())]} />
               )}
             />
             <Controller
