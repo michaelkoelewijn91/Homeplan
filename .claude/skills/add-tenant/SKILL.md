@@ -52,6 +52,8 @@ Create `app/tenants/<slug>.ts` with `defineTenant`. Only set what differs from d
 
 Then add it to the `tenants` array in `app/tenants/registry.ts`.
 
+Until the app runs on its own domain, also give the municipality a workers.dev Worker: an `env.<slug>` block in `wrangler.jsonc` (copy an existing one, set `TENANT`), a `deploy:<slug>` script in `package.json`, and add it to `deploy:all`. See `.claude/docs/deploy.md`.
+
 ## 4. Check
 
 ```bash

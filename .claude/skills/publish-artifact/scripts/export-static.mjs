@@ -21,8 +21,14 @@ process.env.TENANT = tenant;
 process.env.STATIC_EXPORT = "1";
 
 const root = process.cwd();
+// With the Cloudflare Vite plugin, build/server/index.js is the Worker entry (`export default { fetch }`);
+// without it, it is a plain React Router server build.
 const build = await import(pathToFileURL(join(root, "build/server/index.js")).href);
-const response = await createRequestHandler(build, "production")(new Request("http://localhost/"));
+const request = new Request("http://localhost/");
+const response =
+  typeof build.default?.fetch === "function"
+    ? await build.default.fetch(request, { ...process.env }, { waitUntil() {}, passThroughOnException() {} })
+    : await createRequestHandler(build, "production")(request);
 if (response.status !== 200) {
   console.error(`Render failed with status ${response.status}`);
   process.exit(1);

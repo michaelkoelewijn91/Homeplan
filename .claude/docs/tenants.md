@@ -19,7 +19,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 
 1. `TENANT=<slug>` env forces one tenant (single-tenant deploy, static export).
 2. Dev only: `?tenant=<slug>` (e.g. `http://localhost:5173/?tenant=duinwijk`), or use `http://duinwijk.localhost:5173`.
-3. Hostname (`x-forwarded-host`, else `host`, port stripped) matched against `hosts`.
+3. Hostname (URL host, port stripped; `x-forwarded-host` only with `TRUST_FORWARDED_HOST=1`) matched against `hosts`, then `<slug>.<BASE_DOMAIN>` (apex/`www` = default). See [deploy.md](deploy.md).
 4. Unknown host: `DEFAULT_TENANT=<slug>` if set; default tenant in dev; otherwise **404**.
 
 ## Adding a municipality
@@ -31,6 +31,7 @@ Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [a
 3. Add it to the `tenants` array in `app/tenants/registry.ts`.
 4. Run `pnpm tenants:check`: schema, calc numbers ≥ 0, assets exist, unique hosts/slugs, WCAG AA contrast of the colour pairs.
 5. Preview with `?tenant=<slug>` in dev.
+6. Until there is a domain: add an `env.<slug>` block in `wrangler.jsonc` and a `deploy:<slug>` script (see [deploy.md](deploy.md#for-now-workersdev-no-own-domain)).
 
 ## What a tenant can change
 

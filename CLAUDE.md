@@ -14,6 +14,7 @@ Read the relevant file before working in that area:
 - [Styling and UI](.claude/docs/styling-and-ui.md) — read before touching Tailwind theme or Radix components
 - [Forms](.claude/docs/forms.md) — read before building or changing a form or its action
 - [Tenants / whitelabel](.claude/docs/tenants.md) — the app is whitelabel (one deployment, many municipalities); read before any UI, copy, colour, calc or step change, and to add a municipality
+- [Deploy](.claude/docs/deploy.md) — read before touching `wrangler.jsonc`, `workers/`, the Cloudflare setup or tenant subdomains
 - [Address lookup](.claude/docs/address-lookup.md) — read before touching "Zoek woning", `/api/address`, the Kadaster/PDOK (BAG) integration, the WOZ-waarde lookup (LV WOZ), roof/solar data (3DBAG) or the energielabel (EP-Online)
 - [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
 - [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`

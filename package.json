@@ -5,16 +5,19 @@
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
-    "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc",
+    "start": "pnpm build && vite preview",
+    "deploy": "pnpm build && wrangler deploy",
+    "deploy:kaag-en-braassem": "CLOUDFLARE_ENV=kaag-en-braassem pnpm run deploy",
+    "deploy:duinwijk": "CLOUDFLARE_ENV=duinwijk pnpm run deploy",
+    "deploy:all": "pnpm run deploy && pnpm deploy:kaag-en-braassem && pnpm deploy:duinwijk",
+    "cf-typegen": "wrangler types",
+    "typecheck": "wrangler types && react-router typegen && tsc",
     "lint": "eslint .",
     "test": "vitest run",
     "tenants:check": "vitest run app/tenants"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
-    "@react-router/node": "^8.5.1",
-    "@react-router/serve": "^8.5.1",
     "isbot": "^5.1.36",
     "radix-ui": "^1.8.1",
     "react": "^19.2.8",
@@ -25,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.1",
     "@eslint/js": "^10.0.1",
     "@react-router/dev": "^8.5.1",
     "@tailwindcss/vite": "^4.2.2",
@@ -39,6 +43,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "wrangler": "^4.165.0"
   }
 }

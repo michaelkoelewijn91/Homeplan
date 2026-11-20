@@ -40,7 +40,7 @@ De server kijkt in deze volgorde:
 
 1. **`TENANT=<slug>`** (env): forceert één tenant. Handig voor een deploy met maar één gemeente, of voor een statische export.
 2. **`?tenant=<slug>`**: alleen in development. Voorbeeld: `http://localhost:5173/?tenant=duinwijk`. Je kunt ook `http://duinwijk.localhost:5173` gebruiken.
-3. **Hostnaam**: wordt opgezocht in de `hosts` van alle tenants. Achter een proxy telt `x-forwarded-host`. De poort wordt genegeerd.
+3. **Hostnaam**: eerst de `hosts` van alle tenants, daarna `<slug>.<BASE_DOMAIN>` (bijv. `duinwijk.homeplan.nl`; het kale domein en `www.` geven de standaard-tenant). De poort wordt genegeerd. `x-forwarded-host` telt alleen met `TRUST_FORWARDED_HOST=1`.
 4. **Onbekende host**:
    - Is `DEFAULT_TENANT=<slug>` gezet, dan krijg je die tenant.
    - In development krijg je de standaard-tenant.
@@ -53,7 +53,7 @@ De server kijkt in deze volgorde:
 3. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts).
 4. Draai `pnpm tenants:check`.
 5. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
-6. Laat het domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) naar de deployment wijzen. Die hostnaam moet in `hosts` staan.
+6. Na een deploy staat de gemeente direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
 
 Minimaal voorbeeld:
 
@@ -131,6 +131,18 @@ schemes: [
 - **Rekengetallen staan in `defaultCalc`.** Lees ze in componenten via `usePlanModel().calc` en importeer ze nooit direct.
 - **Geen `if (tenant.slug === …)`.** Moet iets per gemeente verschillen, voeg dan een veld toe aan [schema.ts](app/tenants/schema.ts) en geef het een standaardwaarde in [default.ts](app/tenants/default.ts).
 - **Een tenant moet serialiseerbaar blijven** (geen functies). Hij gaat van de root-loader naar de client.
+
+## Deployen (Cloudflare Workers)
+
+Eén Worker bedient alle gemeenten, elk op een eigen subdomein. Eenmalige inrichting, env-variabelen en lokale checks: [.claude/docs/deploy.md](.claude/docs/deploy.md).
+
+```bash
+pnpm wrangler login
+pnpm wrangler secret put EP_ONLINE_API_KEY
+pnpm run deploy
+```
+
+Zolang er geen eigen domein is, krijgt elke gemeente een eigen Worker op `homeplan-<slug>.<account>.workers.dev`: `pnpm deploy:<slug>` of `pnpm deploy:all`.
 
 ## Demo als Artifact publiceren
 
