@@ -1,9 +1,10 @@
+import amstelveen from "./amstelveen";
 import { defaultTenant } from "./default";
 import kaagEnBraassem from "./kaag-en-braassem";
 import type { Tenant } from "./schema";
 
 /** All tenants. Add a municipality by creating app/tenants/<slug>.ts and listing it here. */
-export const tenants: Tenant[] = [defaultTenant, kaagEnBraassem];
+export const tenants: Tenant[] = [defaultTenant, kaagEnBraassem, amstelveen];
 
 export const tenantsBySlug = new Map(tenants.map((t) => [t.slug, t]));
 

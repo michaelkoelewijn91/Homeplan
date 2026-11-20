@@ -30,6 +30,10 @@
     "kaag-en-braassem": {
       "name": "kaag-en-braassem",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" }
+    },
+    "amstelveen": {
+      "name": "amstelveen",
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "amstelveen" }
     }
   }
 }
