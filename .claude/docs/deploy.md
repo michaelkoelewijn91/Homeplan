@@ -7,17 +7,17 @@ One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serv
 - Done in code: Cloudflare plugin, Worker entry, `wrangler.jsonc`, `<slug>.<BASE_DOMAIN>` resolution (+ tests in `app/tenants/resolve.test.ts`), static export adapted to the Worker build, `pnpm-workspace.yaml` allows the esbuild/workerd install scripts.
 - Verified locally (workerd): apex → default, `kaag-en-braassem.` / `duinwijk.` → right tenant, unknown or nested subdomain → 404 (also with a spoofed `x-forwarded-host`), `/api/address` and tenant assets work. `pnpm dev` shows the right tenant on `*.localhost` and `?tenant=`.
 - workers.dev envs per municipality added (see "For now: workers.dev"). Verified with `wrangler deploy --dry-run` and a local run of the `duinwijk` env build.
-- **Not done yet**: no domain chosen, nothing deployed. Open steps: "One-time setup" below. Use `pnpm run deploy`: `pnpm deploy` is a built-in pnpm command.
+- **Not done yet**: no domain chosen. Open steps: "One-time setup" below. Use `pnpm run deploy`: `pnpm deploy` is a built-in pnpm command.
 
 ## For now: workers.dev (no own domain)
 
 Until there is a domain, every municipality gets its own Worker on the free workers.dev URL:
 
-| Worker | URL | Deploy |
-| --- | --- | --- |
-| `homeplan` (default tenant) | `homeplan.<account>.workers.dev` | `pnpm run deploy` |
+| Worker                      | URL                                               | Deploy                         |
+| --------------------------- | ------------------------------------------------- | ------------------------------ |
+| `homeplan` (default tenant) | `homeplan.<account>.workers.dev`                  | `pnpm run deploy`              |
 | `homeplan-kaag-en-braassem` | `homeplan-kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
-| `homeplan-duinwijk` | `homeplan-duinwijk.<account>.workers.dev` | `pnpm deploy:duinwijk` |
+| `homeplan-duinwijk`         | `homeplan-duinwijk.<account>.workers.dev`         | `pnpm deploy:duinwijk`         |
 
 `pnpm deploy:all` deploys all of them. `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
 
@@ -27,6 +27,62 @@ Until there is a domain, every municipality gets its own Worker on the free work
 - The top-level Worker has `DEFAULT_TENANT=default` because the workers.dev host matches no tenant. Clear it when the domain routes go live (unknown subdomains must 404 again).
 - New municipality: add an `env.<slug>` block, a `deploy:<slug>` script and extend `deploy:all`. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name homeplan-<slug>`).
 
+## Managing the Workers (how-to)
+
+Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (`kaag-en-braassem`, `duinwijk`). For the default `homeplan` Worker, leave out `--env <slug>` / `--name`.
+
+**Deploy**
+
+```bash
+pnpm deploy:<slug>                  # one municipality (build with CLOUDFLARE_ENV=<slug> + wrangler deploy)
+pnpm run deploy                     # default Worker (homeplan)
+pnpm deploy:all                     # all of them
+```
+
+After an env deploy, run `pnpm build` again before `wrangler dev` or the static export: `build/` still holds that env's config.
+
+**Secrets** (stored per Worker in Cloudflare, never in git; a Worker must exist before it can get a secret)
+
+```bash
+pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>    # set or replace (prompts for the value)
+pnpm wrangler secret list --env <slug>                     # names only, never values
+pnpm wrangler secret delete EP_ONLINE_API_KEY --env <slug>
+```
+
+A new secret takes effect at once (new version, no redeploy). The 24 h lookup cache keeps old answers per isolate until it expires.
+
+**Vars** (non-secret config: `TENANT`, `BASE_DOMAIN`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST`)
+
+Change them in `wrangler.jsonc` (per env block, they are not inherited), run `pnpm cf-typegen`, commit, then redeploy that env. Do not edit vars in the Cloudflare dashboard: the next deploy overwrites them.
+
+**Check and debug**
+
+```bash
+curl "https://homeplan-<slug>.michaelkoelewijn91.workers.dev/api/address?postcode=2371KT&houseNumber=35&houseNumberAddition="
+pnpm wrangler tail homeplan-<slug>                   # live logs (e.g. "EP-Online lookup failed … HTTP 401")
+pnpm wrangler deployments list --name homeplan-<slug>
+```
+
+Logs and metrics are also in the dashboard (Workers & Pages → the Worker → Observability).
+
+**Roll back**
+
+```bash
+pnpm wrangler rollback --name homeplan-<slug>        # to the previous version; pass a version id for an older one
+```
+
+**Add a municipality** (until it runs on `<slug>.<BASE_DOMAIN>`)
+
+1. Add the tenant as usual (add-tenant skill).
+2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
+3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` and append it to `deploy:all`.
+4. `pnpm cf-typegen`, `pnpm deploy:<slug>`, then `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
+5. Open `https://homeplan-<slug>.michaelkoelewijn91.workers.dev` and test "Zoek woning".
+
+**Remove a Worker** (municipality moved to its subdomain, or gone)
+
+Remove its env block and `deploy:<slug>` script (and from `deploy:all`), then `pnpm wrangler delete --name homeplan-<slug>`. This deletes the Worker and its secrets and cannot be undone.
+
 ## Tenants on subdomains
 
 `resolveTenant()` (`app/tenants/resolve.server.ts`) matches the request host: explicit `hosts` of a tenant first, then `<slug>.<BASE_DOMAIN>`. `BASE_DOMAIN` and `www.BASE_DOMAIN` give the default tenant. Unknown or nested subdomains (`a.b.<domein>`) → 404. A new tenant needs no `hosts` entry to work on its subdomain.
@@ -35,11 +91,11 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 ## Env
 
-| Name | Where | Purpose |
-| --- | --- | --- |
-| `BASE_DOMAIN` | `vars` in `wrangler.jsonc` | Apex for `<slug>.<BASE_DOMAIN>` |
-| `EP_ONLINE_API_KEY` | secret: `pnpm wrangler secret put EP_ONLINE_API_KEY` | Energielabel lookup |
-| `TENANT`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST` | optional vars | See `resolve.server.ts` |
+| Name                                               | Where                                                | Purpose                         |
+| -------------------------------------------------- | ---------------------------------------------------- | ------------------------------- |
+| `BASE_DOMAIN`                                      | `vars` in `wrangler.jsonc`                           | Apex for `<slug>.<BASE_DOMAIN>` |
+| `EP_ONLINE_API_KEY`                                | secret: `pnpm wrangler secret put EP_ONLINE_API_KEY` | Energielabel lookup             |
+| `TENANT`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST` | optional vars                                        | See `resolve.server.ts`         |
 
 `nodejs_compat` (compat date ≥ 2025-04-01) fills `process.env` from vars and secrets. After changing `wrangler.jsonc`, run `pnpm cf-typegen` (also part of `pnpm typecheck`).
 
