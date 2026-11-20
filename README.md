@@ -142,7 +142,7 @@ pnpm wrangler secret put EP_ONLINE_API_KEY
 pnpm run deploy
 ```
 
-Zolang er geen eigen domein is, krijgt elke gemeente een eigen Worker op `homeplan-<slug>.<account>.workers.dev`: `pnpm deploy:<slug>` of `pnpm deploy:all`.
+Zolang er geen eigen domein is, krijgt elke gemeente een eigen Worker op `<slug>.<account>.workers.dev`: `pnpm deploy:<slug>` of `pnpm deploy:all`.
 
 ## Demo als Artifact publiceren
 

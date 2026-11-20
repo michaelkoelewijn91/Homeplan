@@ -16,19 +16,19 @@ Until there is a domain, every municipality gets its own Worker on the free work
 | Worker                      | URL                                               | Deploy                         |
 | --------------------------- | ------------------------------------------------- | ------------------------------ |
 | `homeplan` (default tenant) | `homeplan.<account>.workers.dev`                  | `pnpm run deploy`              |
-| `homeplan-kaag-en-braassem` | `homeplan-kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
+| `kaag-en-braassem` | `kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
 
 `pnpm deploy:all` deploys all of them. `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
 
-- Each env is a block under `env` in `wrangler.jsonc` with `TENANT=<slug>`. Vars are **not** inherited, so every env repeats `BASE_DOMAIN`/`DEFAULT_TENANT`.
+- Each env is a block under `env` in `wrangler.jsonc` with `"name": "<slug>"` (so the URL is `<slug>.<account>.workers.dev`, not wrangler's default `homeplan-<slug>`) and `TENANT=<slug>`. Vars are **not** inherited, so every env repeats `BASE_DOMAIN`/`DEFAULT_TENANT`.
 - With the Vite plugin the env is chosen **at build time**: `CLOUDFLARE_ENV=<slug> pnpm build` writes the flattened config to `build/server/wrangler.json`, and `wrangler deploy` uses that. `wrangler deploy --env` does not work on the built output; use the `deploy:<slug>` scripts.
 - Secrets are per Worker: `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>` for every env.
 - The top-level Worker has `DEFAULT_TENANT=default` because the workers.dev host matches no tenant. Clear it when the domain routes go live (unknown subdomains must 404 again).
-- New municipality: add an `env.<slug>` block, a `deploy:<slug>` script and extend `deploy:all`. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name homeplan-<slug>`).
+- New municipality: add an `env.<slug>` block, a `deploy:<slug>` script and extend `deploy:all`. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name <slug>`).
 
 ## Managing the Workers (how-to)
 
-Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). For the default `homeplan` Worker, leave out `--env <slug>` / `--name`.
+Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). The Worker name equals the slug. For the default Worker, leave out `--env <slug>` and use `homeplan` where a name is asked.
 
 **Deploy**
 
@@ -57,9 +57,9 @@ Change them in `wrangler.jsonc` (per env block, they are not inherited), run `pn
 **Check and debug**
 
 ```bash
-curl "https://homeplan-<slug>.michaelkoelewijn91.workers.dev/api/address?postcode=2371KT&houseNumber=35&houseNumberAddition="
-pnpm wrangler tail homeplan-<slug>                   # live logs (e.g. "EP-Online lookup failed … HTTP 401")
-pnpm wrangler deployments list --name homeplan-<slug>
+curl "https://<slug>.michaelkoelewijn91.workers.dev/api/address?postcode=2371KT&houseNumber=35&houseNumberAddition="
+pnpm wrangler tail <slug>                   # live logs (e.g. "EP-Online lookup failed … HTTP 401")
+pnpm wrangler deployments list --name <slug>
 ```
 
 Logs and metrics are also in the dashboard (Workers & Pages → the Worker → Observability).
@@ -67,20 +67,20 @@ Logs and metrics are also in the dashboard (Workers & Pages → the Worker → O
 **Roll back**
 
 ```bash
-pnpm wrangler rollback --name homeplan-<slug>        # to the previous version; pass a version id for an older one
+pnpm wrangler rollback --name <slug>        # to the previous version; pass a version id for an older one
 ```
 
 **Add a municipality** (until it runs on `<slug>.<BASE_DOMAIN>`)
 
 1. Add the tenant as usual (add-tenant skill).
-2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
+2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "name": "<slug>", "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
 3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` and append it to `deploy:all`.
 4. `pnpm cf-typegen`, `pnpm deploy:<slug>`, then `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
-5. Open `https://homeplan-<slug>.michaelkoelewijn91.workers.dev` and test "Zoek woning".
+5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek woning".
 
 **Remove a Worker** (municipality moved to its subdomain, or gone)
 
-Remove its env block and `deploy:<slug>` script (and from `deploy:all`), then `pnpm wrangler delete --name homeplan-<slug>`. This deletes the Worker and its secrets and cannot be undone.
+Remove its env block and `deploy:<slug>` script (and from `deploy:all`), then `pnpm wrangler delete --name <slug>`. This deletes the Worker and its secrets and cannot be undone.
 
 ## Tenants on subdomains
 

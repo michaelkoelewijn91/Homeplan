@@ -6,7 +6,7 @@
   // nodejs_compat fills process.env from vars and secrets (TENANT, DEFAULT_TENANT, BASE_DOMAIN, EP_ONLINE_API_KEY).
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Free URL without own domain: homeplan.<account>.workers.dev (and homeplan-<slug>.… per env below).
+  // Free URL without own domain: homeplan.<account>.workers.dev (and <slug>.… per env below).
   "workers_dev": true,
   "vars": {
     // Apex domain for tenant subdomains: <slug>.<BASE_DOMAIN>. Set this once the domain is on Cloudflare.
@@ -22,11 +22,13 @@
   //   { "pattern": "*.<domein>/*", "zone_name": "<domein>" }
   // ],
 
-  // One Worker per municipality on workers.dev (homeplan-<slug>.<account>.workers.dev), until the
-  // municipality runs on its subdomain. Vars are not inherited, so each env repeats them with TENANT set.
+  // One Worker per municipality on workers.dev (<slug>.<account>.workers.dev), until the municipality
+  // runs on its subdomain. "name" overrides wrangler's default env name (homeplan-<slug>). Vars are not
+  // inherited, so each env repeats them with TENANT set.
   // Deploy: `pnpm deploy:<slug>` (builds with CLOUDFLARE_ENV=<slug>). Drop an env when it moves to its subdomain.
   "env": {
     "kaag-en-braassem": {
+      "name": "kaag-en-braassem",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" }
     }
   }
