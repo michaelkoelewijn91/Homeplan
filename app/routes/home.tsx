@@ -62,6 +62,10 @@ export default function Home() {
   const input = model.coerceInput(values);
   const plan = model.calculatePlan(input);
   const current = steps[step];
+  // Valid when none of the current step's fields has a schema issue (validated live, not only after touching).
+  const stepFields: readonly string[] = current.fields;
+  const parsed = homePlanSchema.safeParse(values);
+  const stepValid = parsed.success || !parsed.error.issues.some((issue) => stepFields.includes(String(issue.path[0])));
 
   const goTo = (next: number) => {
     setStep(next);
@@ -144,7 +148,8 @@ export default function Home() {
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  disabled={step < lastStep && !stepValid}
+                  className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   {step < lastStep ? `Verder naar ${steps[step + 1].label.toLowerCase()}` : "Opnieuw beginnen"}
                   <ChevronRightIcon />
