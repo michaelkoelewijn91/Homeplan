@@ -1,0 +1,23 @@
+<!-- @dsCard group="Actions" height=110 -->
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body class="bg-surface text-ink font-sans antialiased">
+<div id="root" class="p-6"></div>
+<script>
+(function () {
+  var h = React.createElement, useState = React.useState, H = window.Homeplan;
+  var I = H.icons;
+  function Demo() {
+    var base = "inline-flex h-14 items-center gap-2.5 rounded-full px-7 text-[15px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+    var primary = base + " bg-ink text-white hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-ink";
+    var secondary = base + " border-[1.5px] border-line-mid text-ink hover:border-ink";
+    return h("div", { className: "flex flex-wrap items-center gap-4" },
+      h("button", { type: "button", className: secondary }, h(I.ChevronLeftIcon), "Terug"),
+      h("button", { type: "button", className: primary }, "Verder naar verbruik", h(I.ChevronRightIcon)),
+      h("button", { type: "button", className: primary, disabled: true }, "Verder naar zonnepanelen", h(I.ChevronRightIcon)),
+      h("button", { type: "button", className: secondary }, h(I.SearchIcon), "Zoek woning"));
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(h(Demo));
+})();
+</script>
+</body></html>

@@ -1,0 +1,18 @@
+<!-- @dsCard group="Inputs" height=150 -->
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body class="bg-surface text-ink font-sans antialiased">
+<div id="root" class="p-6"></div>
+<script>
+(function () {
+  var h = React.createElement, useState = React.useState, H = window.Homeplan;
+  function Demo() {
+    var pc = useState("2371 AB"), woz = useState("-5");
+    return h("div", { className: "grid grid-cols-2 gap-4" },
+      h(H.TextInput, { label: "Postcode", placeholder: "1234 AB", value: pc[0], onChange: function (e) { pc[1](e.target.value); }, hint: "Vier cijfers en twee letters." }),
+      h(H.MoneyInput, { label: "WOZ-waarde", value: woz[0], onChange: function (e) { woz[1](e.target.value); }, error: Number(woz[0]) < 0 ? "Vul een bedrag van 0 of meer in." : undefined, hint: "Staat op de WOZ-beschikking van je gemeente." }));
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(h(Demo));
+})();
+</script>
+</body></html>
