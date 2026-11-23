@@ -1,4 +1,4 @@
-import { defineTenant } from "./define";
+import { defineTenant } from "../define";
 
 /**
  * Gemeente Kaag en Braassem. Huisstijl (paars #662382, groen #95c11e, Roboto),
