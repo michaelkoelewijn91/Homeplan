@@ -66,6 +66,7 @@ Rates and limits are in `calc.measures` and `calc.heatPump`.
 | Heat pumps, induction, shower heat recovery, gas standing charge | Published averages | Milieu Centraal: [hybride](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/hybride-warmtepomp/), [volledig](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/volledig-elektrische-warmtepomp/), [inductie](https://www.milieucentraal.nl/energie-besparen/apparaten-en-verlichting/huishoudelijke-apparaten/inductie-kookplaat/), [douche-wtw](https://www.milieucentraal.nl/energie-besparen/duurzaam-warm-water/douche-wtw/) |
 | Flat roof, facade without cavity, ventilation cost | **Own estimate, unverified** | None |
 | Solar, battery, charger cost | **Not checked** | None |
+| Insulation thickness in the score dialog (display only, from `rc`, `bareConstructionRc`, `insulationLambda`) | **Own estimate, unverified** | None |
 
 ## Yearly and known work
 
