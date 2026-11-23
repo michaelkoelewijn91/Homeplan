@@ -26,6 +26,12 @@ Until there is a domain, every municipality gets its own Worker on the free work
 - The top-level Worker has `DEFAULT_TENANT=default` because the workers.dev host matches no tenant. Clear it when the domain routes go live (unknown subdomains must 404 again).
 - New municipality: add an `env.<slug>` block, a `deploy:<slug>` script and extend `deploy:all`. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name <slug>`).
 
+## Automatic deploy (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs `pnpm deploy:all` when a PR is merged into `main`. Direct pushes to `main` do not deploy. A new municipality is included once it is in `deploy:all`.
+
+Needs two GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`. Workers deploy one by one and the run stops at the first failure, so later Workers stay on their previous version. Fix forward with a new PR, or re-run the failed job.
+
 ## Managing the Workers (how-to)
 
 Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). The Worker name equals the slug. For the default Worker, leave out `--env <slug>` and use `homeplan` where a name is asked.
@@ -104,7 +110,7 @@ Remove its env block and `deploy:<slug>` script (and from `deploy:all`), then `p
 2. DNS: proxied records for the apex and `*` (e.g. `AAAA 100::`).
 3. Fill `BASE_DOMAIN` and uncomment `routes` in `wrangler.jsonc` (`<domein>/*` and `*.<domein>/*`). Universal SSL covers `*.<domein>` one level deep.
 4. `pnpm wrangler login`, `pnpm wrangler secret put EP_ONLINE_API_KEY`, set `DEFAULT_TENANT` to `""`, `pnpm run deploy`.
-5. Optional: connect the GitHub repo in Workers Builds (deploy on push to `main`, preview URL per branch).
+5. Add the GitHub secrets from "Automatic deploy (GitHub Actions)".
 
 ## Own domains of municipalities (later)
 
