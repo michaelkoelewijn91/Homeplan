@@ -11,13 +11,16 @@ import {
   insulationMeasures,
   measureApplies,
   measureKeys,
+  measureLabel,
   measureOrder,
-  measures as measureInfo,
+  measureVariantsSchema,
   recommendedPackage,
   resolveBuilding,
+  resolveVariants,
   type Building,
   type ImprovementPackage,
   type MeasureKey,
+  type MeasureVariants,
 } from "~/forms/building";
 import { euro, int, percent } from "~/lib/format";
 
@@ -115,6 +118,8 @@ export const homePlanSchema = z.object({
   packageId: z.string().nullable(),
   /** Ticked measures; null = the package's required measures. */
   selectedMeasures: z.array(z.enum(measureKeys)).nullable(),
+  /** How each measure is carried out; null or a missing key = the default variant. */
+  measureVariants: measureVariantsSchema,
 });
 
 export type HomePlanInput = z.infer<typeof homePlanSchema>;
@@ -144,6 +149,7 @@ export const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
   ...baseBuildingDefaults,
   packageId: null,
   selectedMeasures: null,
+  measureVariants: null,
 };
 
 // ------------------------------------------------------------------ steps
@@ -154,7 +160,7 @@ export const allSteps = [
   { id: "confirm", label: "Woning", fields: ["type", "year", "area", "label", "woz"] },
   { id: "household", label: "Huishouden", fields: ["persons", "elec", "gas", "pe", "pg"] },
   { id: "score", label: "Woningscore", fields: buildingFields },
-  { id: "package", label: "Verbeterpakket", fields: ["packageId", "selectedMeasures", "orient", "panels", "battery", "hp", "km", "home", "smart"] },
+  { id: "package", label: "Verbeterpakket", fields: ["packageId", "selectedMeasures", "measureVariants", "orient", "panels", "battery", "hp", "km", "home", "smart"] },
   { id: "actions", label: "Vervolgstappen", fields: [] },
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof HomePlanInput)[] }[];
 
@@ -284,18 +290,38 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const label = estimateUsage(input).label;
     const recommended = recommendedPackage(packages, { label, year: input.year });
     const active = packages.find((p) => p.id === input.packageId) ?? recommended;
-    const usable = (key: MeasureKey) => measureEnabled(key) && measureApplies(key, building, input.existingPanels);
+    const hasHeatPump = building.heating !== "boiler";
+    const usable = (key: MeasureKey) => {
+      if (!measureEnabled(key) || !measureApplies(key, building, input.existingPanels)) return false;
+      if (key === "airSealing") return input.year < calc.measures.airSealingBuiltBefore;
+      if (key === "lowTemp") return hasHeatPump || measureEnabled("hp");
+      return true;
+    };
     const required = active.required.filter(usable);
     const optional = active.optional.filter((key) => usable(key) && !required.includes(key));
     const chosen = new Set<MeasureKey>((input.selectedMeasures ?? required).filter(usable));
     // A battery needs panels, either already on the roof or in this plan.
     const batteryPossible = input.existingPanels > 0 || chosen.has("solar");
     if (!batteryPossible) chosen.delete("battery");
-    return { recommended, active, required, optional, selected: measureOrder.filter((key) => chosen.has(key)), batteryPossible };
+    const lowTempPossible = hasHeatPump || chosen.has("hp");
+    if (!lowTempPossible) chosen.delete("lowTemp");
+    // A solar boiler saves little next to a fully electric heat pump.
+    const solarBoilerPossible = !(chosen.has("hp") && input.hp === "full");
+    if (!solarBoilerPossible) chosen.delete("solarBoiler");
+    return {
+      recommended,
+      active,
+      required,
+      optional,
+      selected: measureOrder.filter((key) => chosen.has(key)),
+      batteryPossible,
+      lowTempPossible,
+      solarBoilerPossible,
+    };
   }
 
   /** Space heating in m³ gas-equivalent for a building state, before calibration. */
-  function spaceHeatM3(input: HomePlanInput, b: Building) {
+  function spaceHeatM3(input: HomePlanInput, b: Building, sealed = false) {
     const c = calc.building;
     const a = buildingAreas(input, b, c);
     const opaque = (area: number, level: keyof typeof c.rc | "absent") => (level === "absent" ? 0 : area / c.rc[level]);
@@ -306,15 +332,17 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
       opaque(a.pitchedRoof, b.pitchedRoof) +
       a.glassGround * c.glassU[b.glassGround] +
       a.glassUpper * c.glassU[b.glassUpper];
-    const kwh = (wPerK * c.heatingKkh) + input.area * c.ventilationHeatKwhPerM2 * c.ventilation[b.ventilation].heatFactor;
+    const sealing = sealed ? calc.measures.airSealingHeatFactor : 1;
+    const kwh = (wPerK * c.heatingKkh) + input.area * c.ventilationHeatKwhPerM2 * c.ventilation[b.ventilation].heatFactor * sealing;
     return kwh / (calc.energy.gasKwhPerM3 * calc.energy.boilerEfficiency);
   }
 
   /** The building after a set of measures. */
-  function improved(b: Building, on: ReadonlySet<MeasureKey>): Building {
+  function improved(b: Building, on: ReadonlySet<MeasureKey>, variants: MeasureVariants): Building {
     const insulate = <T extends string>(key: MeasureKey, level: T) =>
       on.has(key) && (level === "none" || level === "limited" || level === "fair") ? ("good" as const) : level;
-    const glass = (type: Building["glassGround"]) => (on.has("glazing") && (type === "single" || type === "double") ? "hrpp" : type);
+    const newGlass = variants.glazing === "triple" || variants.glazing === "tripleFrames" ? "triple" : "hrpp";
+    const glass = (type: Building["glassGround"]) => (on.has("glazing") && (type === "single" || type === "double") ? newGlass : type);
     return {
       ...b,
       facade: insulate("facade", b.facade),
@@ -323,7 +351,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
       pitchedRoof: insulate("pitchedRoof", b.pitchedRoof),
       glassGround: glass(b.glassGround),
       glassUpper: glass(b.glassUpper),
-      ventilation: on.has("ventilation") && (b.ventilation === "natural" || b.ventilation === "mechanical") ? "demand" : b.ventilation,
+      ventilation: on.has("ventilation") && (b.ventilation === "natural" || b.ventilation === "mechanical") ? variants.ventilation : b.ventilation,
       cooking: on.has("induction") ? "induction" : b.cooking,
       showerRecovery: b.showerRecovery || on.has("showerRecovery"),
     };
@@ -351,6 +379,8 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const { energy, co2, solar, heatPump } = calc;
     const c = calc.building;
     const hp = input.hp;
+    const hasCavity = input.year >= calc.measures.cavityFromYear;
+    const variants = resolveVariants(input.measureVariants, hasCavity);
 
     const hotWater = c.hotWaterM3PerPerson * input.persons;
     const cookingNow = building.cooking === "gas" ? c.cookingM3 : 0;
@@ -359,16 +389,17 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const targetSpace = Math.max(estimate.gas - hotWater - assumedCooking, estimate.gas * 0.15);
     const calibration = targetSpace / Math.max(spaceHeatM3(input, assumed), 1);
 
-    const heatWith = (b: Building, shower: boolean) =>
-      spaceHeatM3(input, b) * calibration + hotWater * (shower ? 1 - c.showerRecoverySaving : 1);
+    const heatWith = (b: Building, shower: boolean, sealed = false, solarBoiler = false) =>
+      spaceHeatM3(input, b, sealed) * calibration +
+      hotWater * (shower ? 1 - c.showerRecoverySaving : 1) * (solarBoiler ? 1 - calc.measures.solarBoilerHotWaterSaving : 1);
     const heatNow = heatWith(building, building.showerRecovery);
     const heatKwh = (m3: number) => m3 * energy.gasKwhPerM3 * energy.boilerEfficiency;
     /** Gas burnt and heat pump kWh for a heat demand with a given heating system. */
-    const heatSplit = (heat: number, system: Building["heating"] | "hybridNew" | "fullNew") => {
+    const heatSplit = (heat: number, system: Building["heating"] | "hybridNew" | "fullNew", copBonus = 0) => {
       if (system === "hybrid" || system === "hybridNew") {
-        return { gas: heat * (1 - heatPump.hybridGasShare), kwh: heatKwh(heat * heatPump.hybridGasShare) / heatPump.hybridCop };
+        return { gas: heat * (1 - heatPump.hybridGasShare), kwh: heatKwh(heat * heatPump.hybridGasShare) / (heatPump.hybridCop + copBonus) };
       }
-      if (system === "heatPump" || system === "fullNew") return { gas: 0, kwh: heatKwh(heat) / heatPump.fullCop };
+      if (system === "heatPump" || system === "fullNew") return { gas: 0, kwh: heatKwh(heat) / (heatPump.fullCop + copBonus) };
       return { gas: heat, kwh: 0 };
     };
 
@@ -386,10 +417,10 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
 
     // Yearly cost and CO₂ with a given set of measures switched on.
     const scenario = (active: ReadonlySet<MeasureKey>, carKwh = evKwh) => {
-      const after = improved(building, active);
-      const heat = heatWith(after, after.showerRecovery);
+      const after = improved(building, active, variants);
+      const heat = heatWith(after, after.showerRecovery, active.has("airSealing"), active.has("solarBoiler"));
       const system = active.has("hp") ? (hp === "full" ? "fullNew" : "hybridNew") : building.heating;
-      const split = heatSplit(heat, system);
+      const split = heatSplit(heat, system, active.has("lowTemp") ? calc.measures.lowTempCopBonus : 0);
       const cookingGas = after.cooking === "gas" ? c.cookingM3 : 0;
       const gasLeft = (split.gas + cookingGas) * gasScale;
       const gasStanding = gasLeft > 0.5 ? energy.gasStandingCharge : 0;
@@ -449,14 +480,21 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
       (building.glassGround === "single" || building.glassGround === "double" ? areas.glassGround : 0) +
       (building.glassUpper === "single" || building.glassUpper === "double" ? areas.glassUpper : 0);
     const measureArea = { facade: areas.facade, floor: areas.floor, flatRoof: areas.flatRoof, pitchedRoof: areas.pitchedRoof, glazing: glazingArea };
-    const { costPerM2, cost: fixedCost, isdePerM2, isdeCombinationFactor, isdeLimits, isdeVentilation, cavityFromYear } = calc.measures;
+    const { costPerM2, cost: fixedCost, isdePerM2, isdeCombinationFactor, isdeLimits, isdeVentilation, isdeSolarBoiler } = calc.measures;
     const insulationCostPerM2 = {
-      facade: input.year >= cavityFromYear ? costPerM2.facadeCavity : costPerM2.facadeInner,
-      floor: costPerM2.floor,
-      flatRoof: costPerM2.flatRoof,
-      pitchedRoof: costPerM2.pitchedRoof,
-      glazing: costPerM2.glazing,
+      facade: { cavity: costPerM2.facadeCavity, inside: costPerM2.facadeInner, outside: costPerM2.facadeOuter }[variants.facade],
+      floor: { underside: costPerM2.floor, crawlspace: costPerM2.floorCrawlspace }[variants.floor],
+      flatRoof: { onTop: costPerM2.flatRoof, inside: costPerM2.flatRoofInside }[variants.flatRoof],
+      pitchedRoof: { inside: costPerM2.pitchedRoof, outside: costPerM2.pitchedRoof, atticFloor: costPerM2.atticFloor }[variants.pitchedRoof],
+      glazing: {
+        hrpp: costPerM2.glazing,
+        triple: costPerM2.glazingTriple,
+        hrppFrames: costPerM2.glazingHrppFrames,
+        tripleFrames: costPerM2.glazingTripleFrames,
+      }[variants.glazing],
     };
+    const ventilationCost = { demand: fixedCost.ventilation, balanced: fixedCost.ventilationBalanced, decentral: fixedCost.ventilationDecentral }[variants.ventilation];
+    const largeSolarBoiler = input.persons >= calc.measures.solarBoilerLargeFromPersons;
 
     const solarInvestment = input.solarOn ? solarCost(input.panels) : 0;
     const homeCharging = input.ev && input.home > 0;
@@ -465,30 +503,43 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     /** Purchase cost per measure. */
     const purchase = Object.fromEntries(measureKeys.map((k) => [k, 0])) as Record<MeasureKey, number>;
     const isde = Object.fromEntries(measureKeys.map((k) => [k, 0])) as Record<MeasureKey, number>;
-    const hasCavity = input.year >= cavityFromYear;
-    const isdeRate = { ...isdePerM2, facade: hasCavity ? isdePerM2.facadeCavity : isdePerM2.facadeOther };
-    // Flat and pitched roof share one minimum and maximum.
-    const roofM2 = (on.has("flatRoof") ? measureArea.flatRoof : 0) + (on.has("pitchedRoof") ? measureArea.pitchedRoof : 0);
+    const atticFloor = variants.pitchedRoof === "atticFloor";
+    const isdeRate = {
+      facade: variants.facade === "cavity" ? isdePerM2.facadeCavity : isdePerM2.facadeOther,
+      floor: variants.floor === "crawlspace" ? isdePerM2.floorCrawlspace : isdePerM2.floor,
+      flatRoof: isdePerM2.flatRoof,
+      pitchedRoof: atticFloor ? isdePerM2.atticFloor : isdePerM2.pitchedRoof,
+      glazing: variants.glazing === "tripleFrames" ? isdePerM2.glazingTripleFrames : isdePerM2.glazing,
+    };
+    // Flat and pitched roof share one minimum and maximum; an attic floor has its own.
+    const roofM2 = (on.has("flatRoof") ? measureArea.flatRoof : 0) + (on.has("pitchedRoof") && !atticFloor ? measureArea.pitchedRoof : 0);
     const subsidisedM2 = (key: (typeof insulationMeasures)[number]) => {
-      const isRoof = key === "flatRoof" || key === "pitchedRoof";
-      const limit = isRoof ? isdeLimits.roof : isdeLimits[key];
+      const isAttic = key === "pitchedRoof" && atticFloor;
+      const isRoof = !isAttic && (key === "flatRoof" || key === "pitchedRoof");
+      const limit = isAttic ? isdeLimits.atticFloor : isRoof ? isdeLimits.roof : isdeLimits[key as "facade" | "floor" | "glazing"];
       const total = isRoof ? roofM2 : measureArea[key];
       return total < limit.min ? 0 : measureArea[key] * Math.min(1, limit.max / total);
     };
     const eligibleInsulation = insulationMeasures.filter((k) => on.has(k) && subsidisedM2(k) > 0);
-    // ISDE doubles with two or more insulation measures, or insulation plus a heat pump. Ventilation doesn't count.
-    const isdeFactor = eligibleInsulation.length >= 2 || on.has("hp") ? isdeCombinationFactor : 1;
+    // ISDE doubles with two or more insulation measures, or insulation plus a heat pump or solar boiler. Ventilation doesn't count.
+    const isdeFactor = eligibleInsulation.length >= 2 || on.has("hp") || on.has("solarBoiler") ? isdeCombinationFactor : 1;
     for (const key of insulationMeasures) {
       if (!on.has(key)) continue;
       purchase[key] = measureArea[key] * insulationCostPerM2[key];
       isde[key] = Math.min(purchase[key], subsidisedM2(key) * isdeRate[key] * isdeFactor);
     }
     if (on.has("ventilation")) {
-      purchase.ventilation = fixedCost.ventilation;
+      purchase.ventilation = ventilationCost;
       if (eligibleInsulation.length > 0) isde.ventilation = Math.min(purchase.ventilation, isdeVentilation);
     }
     if (on.has("showerRecovery")) purchase.showerRecovery = fixedCost.showerRecovery;
     if (on.has("induction")) purchase.induction = fixedCost.induction;
+    if (on.has("airSealing")) purchase.airSealing = fixedCost.airSealing;
+    if (on.has("lowTemp")) purchase.lowTemp = fixedCost.lowTemp;
+    if (on.has("solarBoiler")) {
+      purchase.solarBoiler = largeSolarBoiler ? fixedCost.solarBoilerLarge : fixedCost.solarBoilerSmall;
+      if (input.year < isdeSolarBoiler.builtBefore) isde.solarBoiler = largeSolarBoiler ? isdeSolarBoiler.large : isdeSolarBoiler.small;
+    }
     purchase.solar = solarInvestment;
     purchase.battery = batteryCost(input.battery);
     purchase.hp = hp !== "none" ? heatPumpCost : 0;
@@ -528,7 +579,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
       if (key === "ev") parts.push(`${input.home}% van ${int(input.km)} km thuis geladen`);
       if (isde[key] > 0) parts.push(`${euro(isde[key])} ISDE`);
       if (localPerMeasure[key] > 0) parts.push(`${euro(localPerMeasure[key])} gemeentelijke subsidie`);
-      return parts.join(" · ") || measureInfo[key].sub;
+      return parts.join(" · ") || measureLabel(key, variants).sub;
     };
 
     const measures = measureOrder
@@ -538,7 +589,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
         const savings = savingsOf[key] ?? 0;
         return {
           key,
-          name: key === "hp" ? (hp === "full" ? "Volledig elektrische warmtepomp" : "Hybride warmtepomp") : measureInfo[key].name,
+          name: key === "hp" ? (hp === "full" ? "Volledig elektrische warmtepomp" : "Hybride warmtepomp") : measureLabel(key, variants).name,
           detail: detailOf(key),
           purchase: purchase[key],
           savings,
@@ -563,6 +614,9 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
       assumed,
       areas,
       selection,
+      /** How each measure is carried out, with defaults filled in. */
+      variants,
+      hasCavity,
       /** The form values as entered, including settings of measures that are not ticked. */
       input: rawInput,
       /** Input with the measure ticks applied; drives the 3D house. */

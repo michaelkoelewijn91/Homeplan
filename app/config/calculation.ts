@@ -102,6 +102,8 @@ export const defaultCalc = {
       mechanical: { heatFactor: 1, kwh: 250 },
       demand: { heatFactor: 0.75, kwh: 180 },
       balanced: { heatFactor: 0.3, kwh: 300 },
+      /** eigen schatting: wtw per ruimte, meestal niet in de hele woning */
+      decentral: { heatFactor: 0.5, kwh: 200 },
     },
   },
 
@@ -111,12 +113,59 @@ export const defaultCalc = {
    * ISDE: tarieven 2026 van RVO. Controleer ze jaarlijks; per 2027 wijzigt de regeling.
    */
   measures: {
-    costPerM2: { facadeCavity: 21, facadeInner: 130, floor: 46, flatRoof: 125, pitchedRoof: 117, glazing: 214 },
+    costPerM2: {
+      facadeCavity: 21,
+      facadeInner: 130,
+      floor: 46,
+      flatRoof: 125,
+      pitchedRoof: 117,
+      glazing: 214,
+      // Eigen schattingen, niet geverifieerd (Milieu Centraal publiceert hiervoor geen bedragen).
+      facadeOuter: 180,
+      floorCrawlspace: 30,
+      flatRoofInside: 95,
+      atticFloor: 50,
+      glazingTriple: 270,
+      glazingHrppFrames: 650,
+      glazingTripleFrames: 680,
+    },
     /** vóór dit bouwjaar is er meestal geen spouw */
     cavityFromYear: 1925,
-    cost: { ventilation: 3200, showerRecovery: 800, induction: 1600 },
+    cost: {
+      ventilation: 3200,
+      showerRecovery: 800,
+      induction: 1600,
+      // Zonneboiler: Milieu Centraal (2,5 m² / 120 l en 4 m² / 180 l). De rest: eigen schatting, niet geverifieerd.
+      solarBoilerSmall: 4100,
+      solarBoilerLarge: 5800,
+      ventilationBalanced: 7000,
+      ventilationDecentral: 4200,
+      airSealing: 500,
+      lowTemp: 3000,
+    },
+    /** vanaf dit aantal bewoners rekenen we met de grote zonneboiler */
+    solarBoilerLargeFromPersons: 4,
+    /** deel van het warm water dat een zonneboiler bespaart (Milieu Centraal) */
+    solarBoilerHotWaterSaving: 0.45,
+    /** ISDE zonneboiler (voorbeeldbedragen Milieu Centraal); alleen voor woningen van vóór dit bouwjaar */
+    isdeSolarBoiler: { small: 1200, large: 1800, builtBefore: 2019 },
+    /** eigen schatting: kierdichting verlaagt het ventilatieverlies met deze factor, voor woningen van vóór dit bouwjaar */
+    airSealingHeatFactor: 0.9,
+    airSealingBuiltBefore: 2006,
+    /** eigen schatting: hogere COP van een warmtepomp met lage-temperatuurafgifte */
+    lowTempCopBonus: 0.3,
     /** ISDE per m² bij één maatregel; `facadeOther` is gevelisolatie zonder spouw */
-    isdePerM2: { facadeCavity: 5.25, facadeOther: 20.25, floor: 5.5, flatRoof: 16.25, pitchedRoof: 16.25, glazing: 25 },
+    isdePerM2: {
+      facadeCavity: 5.25,
+      facadeOther: 20.25,
+      floor: 5.5,
+      floorCrawlspace: 3,
+      flatRoof: 16.25,
+      pitchedRoof: 16.25,
+      atticFloor: 4,
+      glazing: 25,
+      glazingTripleFrames: 111,
+    },
     /** factor op de isolatie-ISDE bij twee of meer isolatiemaatregelen, of isolatie met een warmtepomp */
     isdeCombinationFactor: 2,
     /** subsidiabele m² per maatregel; plat en schuin dak tellen samen */
@@ -124,6 +173,7 @@ export const defaultCalc = {
       facade: { min: 10, max: 170 },
       floor: { min: 20, max: 130 },
       roof: { min: 20, max: 200 },
+      atticFloor: { min: 20, max: 130 },
       glazing: { min: 3, max: 45 },
     },
     /** vast ISDE-bedrag voor ventilatie, alleen samen met minstens één isolatiemaatregel */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultCalc } from "~/config/calculation";
+import waddinxveen from "~/tenants/configs/waddinxveen";
 import { deepMerge } from "~/tenants/define";
 import { createPlanModel, optionalSteps, type LocalScheme } from "./home-plan";
 
@@ -191,5 +192,78 @@ describe("home scan", () => {
     };
     expect(Math.abs(saved("facade") / 400 - 1)).toBeLessThan(0.2);
     expect(Math.abs(saved("floor") / 130 - 1)).toBeLessThan(0.3);
+  });
+
+  describe("measure variants", () => {
+    const all = ["facade", "floor", "pitchedRoof", "glazing", "airSealing", "ventilation", "solarBoiler", "hp", "lowTemp"] as const;
+    const variantSets = [
+      { facade: "outside", floor: "crawlspace", pitchedRoof: "outside", glazing: "triple", ventilation: "balanced" },
+      { facade: "inside", pitchedRoof: "atticFloor", glazing: "tripleFrames", ventilation: "decentral" },
+      { glazing: "hrppFrames" },
+    ] as const;
+    const row = (p: ReturnType<typeof base.calculatePlan>, key: string) => p.measures.find((m) => m.key === key)!;
+
+    it("calculates the defaults exactly as without a choice", () => {
+      const selectedMeasures = ["facade", "floor", "pitchedRoof", "glazing", "ventilation"] as const;
+      const none = base.calculatePlan({ ...home, selectedMeasures: [...selectedMeasures], measureVariants: null });
+      const explicit = base.calculatePlan({
+        ...home,
+        selectedMeasures: [...selectedMeasures],
+        measureVariants: { facade: "cavity", floor: "underside", pitchedRoof: "inside", glazing: "hrpp", ventilation: "demand" },
+      });
+      expect(explicit.investment).toBe(none.investment);
+      expect(explicit.subsidy).toBe(none.subsidy);
+      expect(explicit.yearlySavings).toBe(none.yearlySavings);
+    });
+
+    it("keeps per-measure savings adding up with every variant", () => {
+      for (const measureVariants of variantSets) {
+        const plan = base.calculatePlan({ ...home, selectedMeasures: [...all], measureVariants });
+        expect(plan.measures.reduce((s, m) => s + m.savings, 0)).toBeCloseTo(plan.yearlySavings, 6);
+      }
+    });
+
+    it("uses the RVO rate of the chosen variant", () => {
+      const isde = (key: "floor" | "pitchedRoof" | "glazing", measureVariants: NonNullable<typeof home.measureVariants> | Record<string, string>) => {
+        const m = row(base.calculatePlan({ ...home, selectedMeasures: [key], measureVariants: measureVariants as never }), key);
+        return m.purchase - m.investment;
+      };
+      const area = base.calculatePlan({ ...home, selectedMeasures: [] }).areas;
+      expect(isde("floor", { floor: "crawlspace" })).toBeCloseTo(area.floor * 3, 6);
+      expect(isde("pitchedRoof", { pitchedRoof: "atticFloor" })).toBeCloseTo(area.pitchedRoof * 4, 6);
+      expect(isde("glazing", { glazing: "triple" })).toBeCloseTo(isde("glazing", { glazing: "hrpp" }), 6);
+      expect(isde("glazing", { glazing: "tripleFrames" })).toBeGreaterThan(isde("glazing", { glazing: "hrpp" }));
+    });
+
+    it("never offers cavity insulation without a cavity", () => {
+      const plan = base.calculatePlan({ ...home, year: 1910, selectedMeasures: ["facade"], measureVariants: { facade: "cavity" } });
+      expect(plan.variants.facade).toBe("inside");
+    });
+
+    it("only allows low-temperature heating with a heat pump", () => {
+      expect(base.selectionFor({ ...home, selectedMeasures: ["lowTemp"] }).selected).toEqual([]);
+      expect(base.selectionFor({ ...home, selectedMeasures: ["hp", "lowTemp"] }).selected).toContain("lowTemp");
+      expect(base.selectionFor({ ...home, heating: "hybrid", selectedMeasures: ["lowTemp"] }).selected).toEqual(["lowTemp"]);
+    });
+
+    it("drops a solar boiler next to a full heat pump", () => {
+      expect(base.selectionFor({ ...home, hp: "hybrid", selectedMeasures: ["hp", "solarBoiler"] }).selected).toContain("solarBoiler");
+      expect(base.selectionFor({ ...home, hp: "full", selectedMeasures: ["hp", "solarBoiler"] }).selected).toEqual(["hp"]);
+    });
+
+    it("doubles insulation ISDE with a solar boiler", () => {
+      const floorIsde = (selectedMeasures: ("floor" | "solarBoiler")[]) => {
+        const m = row(base.calculatePlan({ ...home, selectedMeasures }), "floor");
+        return m.purchase - m.investment;
+      };
+      expect(floorIsde(["floor", "solarBoiler"])).toBeCloseTo(floorIsde(["floor"]) * 2, 6);
+    });
+
+    it("recommends the heat network package only where a municipality has it", () => {
+      const model = createPlanModel({ calc: waddinxveen.calc, steps: waddinxveen.steps, schemes: [], packages: waddinxveen.packages });
+      const insulated = { ...model.defaults, year: 2000, label: "C" } as const;
+      expect(model.selectionFor(insulated).active.id).toBe("warmtenet");
+      expect(base.selectionFor({ ...base.defaults, year: 2000, label: "C" }).active.id).toBe("warmtepomp");
+    });
   });
 });

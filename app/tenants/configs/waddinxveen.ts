@@ -1,4 +1,8 @@
+import { defaultPackages } from "~/forms/building";
+
 import { defineTenant } from "../define";
+
+const [basis, warmtepomp] = defaultPackages;
 
 /**
  * Gemeente Waddinxveen. Huisstijl (blauw #107eae, geel #f9dc00, Open Sans),
@@ -67,6 +71,21 @@ export default defineTenant({
       ],
     },
   },
+
+  // Het warmtenet zelf zit niet in de berekening: aansluitkosten en tarieven zijn niet bekend.
+  packages: [
+    basis,
+    {
+      id: "warmtenet",
+      name: "Voorbereid op een warmtenet",
+      description:
+        "Waddinxveen onderzoekt waar een warmtenet mogelijk is, maar of het in jouw buurt komt is nog niet zeker. Met deze maatregelen staat je woning er goed voor, wat de uitkomst ook wordt. De kosten en besparing van een aansluiting zijn niet meegerekend.",
+      required: ["facade", "floor", "ventilation", "induction"],
+      optional: ["flatRoof", "pitchedRoof", "glazing", "airSealing", "showerRecovery", "solar", "battery", "ev"],
+      recommendWhen: { labelIn: ["A", "B", "C"] },
+    },
+    { ...warmtepomp, recommendWhen: null },
+  ],
 
   // Alleen informatie: een lening wordt niet van de investering afgetrokken.
   schemes: [

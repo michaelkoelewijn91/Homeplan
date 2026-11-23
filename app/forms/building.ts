@@ -44,6 +44,7 @@ export const ventilationTypes = {
   mechanical: { label: "Mechanische afzuiging", status: "fair" },
   demand: { label: "Vraaggestuurd (CO₂)", status: "good" },
   balanced: { label: "Balansventilatie met wtw", status: "good" },
+  decentral: { label: "Decentrale balansventilatie", status: "good" },
 } as const satisfies Record<string, { label: string; status: ScoreStatus }>;
 export type VentilationType = keyof typeof ventilationTypes;
 
@@ -202,10 +203,13 @@ export const measures = {
   flatRoof: { name: "Plat dak isoleren", sub: "Isolatie op de dakbedekking", group: "insulation" },
   pitchedRoof: { name: "Schuin dak isoleren", sub: "Isolatie aan de binnenkant", group: "insulation" },
   glazing: { name: "HR++ glas", sub: "Enkel en dubbel glas vervangen", group: "insulation" },
+  airSealing: { name: "Kieren dichten", sub: "Minder tocht langs ramen, deuren en naden", group: "insulation" },
   ventilation: { name: "Vraaggestuurde ventilatie", sub: "Ventileert op basis van CO₂", group: "installation" },
   showerRecovery: { name: "Douche-wtw", sub: "Hergebruikt warmte van douchewater", group: "installation" },
+  solarBoiler: { name: "Zonneboiler", sub: "Verwarmt je tapwater met de zon", group: "installation" },
   induction: { name: "Inductie koken", sub: "Koken zonder gas", group: "installation" },
   hp: { name: "Warmtepomp", sub: "Hybride of volledig elektrisch", group: "energy" },
+  lowTemp: { name: "Lage-temperatuurverwarming", sub: "Grotere radiatoren of vloerverwarming", group: "energy" },
   solar: { name: "Zonnepanelen", sub: "Wek je eigen stroom op", group: "energy" },
   battery: { name: "Thuisbatterij", sub: "Bewaar zonnestroom voor later", group: "energy" },
   ev: { name: "Laadpaal", sub: "Laad je elektrische auto thuis", group: "energy" },
@@ -220,16 +224,89 @@ export const measureOrder: readonly MeasureKey[] = [
   "flatRoof",
   "pitchedRoof",
   "glazing",
+  "airSealing",
   "ventilation",
   "showerRecovery",
+  "solarBoiler",
   "induction",
   "ev",
   "hp",
+  "lowTemp",
   "solar",
   "battery",
 ];
 
 export const insulationMeasures = ["facade", "floor", "flatRoof", "pitchedRoof", "glazing"] as const satisfies readonly MeasureKey[];
+
+// ------------------------------------------------------------------ variants
+
+/** Ways to carry out a measure. One building part gets one variant, so it can never be counted twice. */
+export const measureVariants = {
+  facade: {
+    cavity: { name: "Spouwmuurisolatie", sub: "De spouw van buitenaf vullen" },
+    inside: { name: "Gevelisolatie binnenzijde", sub: "Een geïsoleerde voorzetwand" },
+    outside: { name: "Gevelisolatie buitenzijde", sub: "Isolatie met nieuwe afwerking, vaak met vergunning" },
+  },
+  floor: {
+    underside: { name: "Vloerisolatie", sub: "Isolatie onder de begane grond" },
+    crawlspace: { name: "Bodemisolatie kruipruimte", sub: "Isolatie op de bodem, voor een lage kruipruimte" },
+  },
+  flatRoof: {
+    onTop: { name: "Plat dak isoleren", sub: "Isolatie op de dakbedekking" },
+    inside: { name: "Plat dak isoleren binnenzijde", sub: "Alleen als het van buitenaf niet kan: kans op vocht" },
+  },
+  pitchedRoof: {
+    inside: { name: "Schuin dak isoleren", sub: "Isolatie aan de binnenkant" },
+    outside: { name: "Schuin dak isoleren buitenzijde", sub: "Handig als de dakpannen toch vervangen worden" },
+    atticFloor: { name: "Zoldervloer isoleren", sub: "Alleen voor een onverwarmde zolder" },
+  },
+  glazing: {
+    hrpp: { name: "HR++ glas", sub: "In je bestaande kozijnen" },
+    triple: { name: "Triple glas", sub: "Als je kozijnen het gewicht aankunnen" },
+    hrppFrames: { name: "Nieuwe kozijnen met HR++", sub: "Kozijnen en glas samen vervangen" },
+    tripleFrames: { name: "Nieuwe kozijnen met triple glas", sub: "De beste isolatie voor je ramen" },
+  },
+  ventilation: {
+    demand: { name: "Vraaggestuurde ventilatie", sub: "Ventileert op basis van CO₂" },
+    balanced: { name: "Balansventilatie met wtw", sub: "Centraal systeem met kanalen door de woning" },
+    decentral: { name: "Decentrale balansventilatie", sub: "Wtw-units per ruimte, zonder kanalen" },
+  },
+} as const;
+
+export type VariantMeasure = keyof typeof measureVariants;
+export const variantMeasures = Object.keys(measureVariants) as VariantMeasure[];
+export type MeasureVariants = { [K in VariantMeasure]: keyof (typeof measureVariants)[K] & string };
+
+export const measureVariantsSchema = z
+  .object({
+    facade: z.enum(keys(measureVariants.facade)).optional(),
+    floor: z.enum(keys(measureVariants.floor)).optional(),
+    flatRoof: z.enum(keys(measureVariants.flatRoof)).optional(),
+    pitchedRoof: z.enum(keys(measureVariants.pitchedRoof)).optional(),
+    glazing: z.enum(keys(measureVariants.glazing)).optional(),
+    ventilation: z.enum(keys(measureVariants.ventilation)).optional(),
+  })
+  .nullable();
+
+/** The chosen variants, with defaults filled in. A home without a cavity can't get cavity insulation. */
+export function resolveVariants(chosen: z.infer<typeof measureVariantsSchema>, hasCavity: boolean): MeasureVariants {
+  const facade = chosen?.facade ?? (hasCavity ? "cavity" : "inside");
+  return {
+    facade: facade === "cavity" && !hasCavity ? "inside" : facade,
+    floor: chosen?.floor ?? "underside",
+    flatRoof: chosen?.flatRoof ?? "onTop",
+    pitchedRoof: chosen?.pitchedRoof ?? "inside",
+    glazing: chosen?.glazing ?? "hrpp",
+    ventilation: chosen?.ventilation ?? "demand",
+  };
+}
+
+/** Name and description of a measure in its chosen variant. */
+export function measureLabel(key: MeasureKey, variants: MeasureVariants): { name: string; sub: string } {
+  if (!(key in measureVariants)) return measures[key];
+  const measure = key as VariantMeasure;
+  return (measureVariants[measure] as Record<string, { name: string; sub: string }>)[variants[measure]];
+}
 
 export const belowGood = (level: RoofLevel) => level === "none" || level === "limited" || level === "fair";
 
@@ -253,6 +330,10 @@ export function measureApplies(key: MeasureKey, b: Building, existingPanels: num
       return b.heating === "boiler";
     case "solar":
       return existingPanels === 0;
+    case "solarBoiler":
+      return b.heating !== "heatPump";
+    case "airSealing":
+    case "lowTemp":
     case "battery":
     case "ev":
       return true;
@@ -285,7 +366,7 @@ export const defaultPackages: ImprovementPackage[] = [
     name: "Basis op orde",
     description: "Eerst de grootste warmtelekken dichten. Je woning wordt comfortabeler en je gasrekening daalt direct.",
     required: ["facade", "floor", "flatRoof", "pitchedRoof"],
-    optional: ["glazing", "ventilation", "showerRecovery", "induction", "solar", "battery", "ev"],
+    optional: ["glazing", "airSealing", "ventilation", "showerRecovery", "solarBoiler", "induction", "solar", "battery", "ev"],
     recommendWhen: null,
   },
   {
@@ -293,7 +374,7 @@ export const defaultPackages: ImprovementPackage[] = [
     name: "Klaar voor een warmtepomp",
     description: "Goed isoleren en ventileren, zodat je woning geschikt is om (grotendeels) van het gas af te gaan.",
     required: ["facade", "floor", "flatRoof", "pitchedRoof", "glazing", "ventilation", "hp"],
-    optional: ["induction", "showerRecovery", "solar", "battery", "ev"],
+    optional: ["airSealing", "lowTemp", "induction", "showerRecovery", "solarBoiler", "solar", "battery", "ev"],
     recommendWhen: { labelIn: ["A", "B", "C"] },
   },
 ];

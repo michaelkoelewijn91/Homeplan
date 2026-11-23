@@ -47,13 +47,24 @@ Out of scope so far: accounts, saving a scan, a server-generated report, a feedb
 
 The gas standing charge only disappears when no gas is left, so a full heat pump needs electric cooking to save it.
 
+## Measure variants
+
+A building part has one measure with one variant (`measureVariants` in `app/forms/building.ts`, form field `measureVariants`), so it can't be counted twice. `null` or a missing key means the default, which calculates like the measure without a choice. A variant changes cost and ISDE. Only glass and ventilation variants also change the heat demand; insulation variants all reach level `good`.
+
+- `lowTemp` needs a heat pump, existing or in the plan.
+- `solarBoiler` is dropped next to a full heat pump.
+- `airSealing` is offered for homes built before `calc.measures.airSealingBuiltBefore`.
+- The `warmtenet` package exists only in the Waddinxveen tenant. The heat network itself is not in the calculation.
+
 ## ISDE rules (RVO, 2026)
 
 Rates and limits are in `calc.measures` and `calc.heatPump`.
 
-- Insulation doubles with two or more insulation measures, or insulation plus a heat pump. Ventilation does not trigger it.
-- Limits in m²: facade 10–170, floor 20–130, roof 20–200 (flat and pitched together), glass 3–45.
-- Ventilation gets a fixed € 400, only together with at least one insulation measure.
+- Insulation doubles with two or more insulation measures, or insulation plus a heat pump or solar boiler. Ventilation does not trigger it. The heat network trigger is not modelled.
+- Limits in m²: facade 10–170, floor and crawl space 20–130, attic floor 20–130, roof 20–200 (flat and pitched together), glass 3–45.
+- Per m²: crawl space € 3, attic floor € 4, triple glass in existing frames € 25 (the HR++ rate), triple glass in new frames € 111. HR++ in new frames uses the HR++ rate of € 25, which RVO doesn't state explicitly.
+- Ventilation gets a fixed € 400, only together with at least one insulation measure. Demand-controlled, central balanced and decentral balanced all qualify if they meet RVO's product requirements.
+- Solar boiler uses Milieu Centraal's example amounts (€ 1.200 and € 1.800). The real amount depends on the product.
 - Not modelled: the biobased bonus, the € 400 for electric cooking (needs the gas meter removed, in practice with a heat network), and exact heat pump amounts per product (we use a typical hybrid of 4 kW and full heat pump of 8 kW).
 
 ## Sources and status (checked November 2026)
@@ -64,13 +75,16 @@ Rates and limits are in `calc.measures` and `calc.heatPump`.
 | ISDE heat pump | Typical example | [RVO wijzigingen 2026](https://www.rvo.nl/subsidies-financiering/isde/isde-wat-wijzigt-er-2026), Milieu Centraal |
 | Cavity wall, floor, pitched roof, glass | Derived from a corner house | Milieu Centraal: [spouwmuur](https://www.milieucentraal.nl/energie-besparen/isoleren-en-besparen/spouwmuurisolatie/), [vloer](https://www.milieucentraal.nl/energie-besparen/isoleren-en-besparen/vloerisolatie/), [dak](https://www.milieucentraal.nl/energie-besparen/isoleren-en-besparen/dakisolatie/), [glas](https://www.milieucentraal.nl/energie-besparen/isoleren-en-besparen/dubbelglas-hr-glas-tripleglas/) |
 | Heat pumps, induction, shower heat recovery, gas standing charge | Published averages | Milieu Centraal: [hybride](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/hybride-warmtepomp/), [volledig](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/volledig-elektrische-warmtepomp/), [inductie](https://www.milieucentraal.nl/energie-besparen/apparaten-en-verlichting/huishoudelijke-apparaten/inductie-kookplaat/), [douche-wtw](https://www.milieucentraal.nl/energie-besparen/duurzaam-warm-water/douche-wtw/) |
+| Solar boiler cost, subsidy example, 45% hot water saving | Published averages | [Milieu Centraal zonneboiler](https://www.milieucentraal.nl/energie-besparen/duurzaam-warm-water/zonneboiler/) |
 | Flat roof, facade without cavity, ventilation cost | **Own estimate, unverified** | None |
+| Facade outside, crawl space, flat roof inside, attic floor, triple glass, new frames, balanced and decentral ventilation (cost and effect), air sealing, low-temperature heating | **Own estimate, unverified** | None |
+| Pitched roof outside | Same price as inside, Milieu Centraal publishes one price | [dak](https://www.milieucentraal.nl/energie-besparen/isoleren-en-besparen/dakisolatie/) |
 | Solar, battery, charger cost | **Not checked** | None |
 | Insulation thickness in the score dialog (display only, from `rc`, `bareConstructionRc`, `insulationLambda`) | **Own estimate, unverified** | None |
 
 ## Yearly and known work
 
-- **ISDE changes on 1 January 2027.** Check `https://www.rvo.nl/subsidies-financiering/isde/isde-wat-wijzigt-er-2026` and its 2027 page, then update `calc.measures` and `calc.heatPump`.
+- **ISDE changes on 1 January 2027.** Check `https://www.rvo.nl/subsidies-financiering/isde/isde-wat-wijzigt-er-2027`, then update `calc.measures` and `calc.heatPump`. Proposed as of November 2026: HR++ € 25 → € 30 per m², triple glass in new frames € 111 → € 55 per m², air-water heat pumps € 225 → € 120 per kW.
 - Without `EP_ONLINE_API_KEY` the official label is missing and the label is estimated from the build year (2742CG 16 shows E instead of D).
 - With a registered label D, our gas estimate for 2742CG 16 is about 1.450 m³; SmartTwin shows 2.110 m³.
 
