@@ -31,9 +31,9 @@
       "name": "kaag-en-braassem",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" }
     },
-    "amstelveen": {
-      "name": "amstelveen",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "amstelveen" }
+    "waddinxveen": {
+      "name": "waddinxveen",
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" }
     }
   }
 }

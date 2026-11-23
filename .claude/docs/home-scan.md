@@ -70,7 +70,6 @@ Rates and limits are in `calc.measures` and `calc.heatPump`.
 ## Yearly and known work
 
 - **ISDE changes on 1 January 2027.** Check `https://www.rvo.nl/subsidies-financiering/isde/isde-wat-wijzigt-er-2026` and its 2027 page, then update `calc.measures` and `calc.heatPump`.
-- Amstelveen's subsidy also covers insulation, but is only modelled on the heat pump because its € 5.000 cap applies to all measures together.
 - Without `EP_ONLINE_API_KEY` the official label is missing and the label is estimated from the build year (2742CG 16 shows E instead of D).
 - With a registered label D, our gas estimate for 2742CG 16 is about 1.450 m³; SmartTwin shows 2.110 m³.
 
