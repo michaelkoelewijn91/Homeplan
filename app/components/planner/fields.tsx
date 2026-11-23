@@ -20,7 +20,7 @@ export const hintClass = "text-[13px] leading-normal text-muted";
 const valueClass = "font-display text-[28px] leading-none font-semibold tracking-[-0.02em] text-ink";
 const unitClass = "ml-1 font-sans text-sm font-medium tracking-normal text-muted";
 
-type Option<V extends string> = { value: V; label: string; sub?: string; price?: string };
+type Option<V extends string> = { value: V; label: string; sub?: string; price?: string; badge?: string };
 
 export function OptionCards<V extends string>({
   legend,
@@ -57,7 +57,8 @@ export function OptionCards<V extends string>({
             className="flex min-h-11 flex-col items-start gap-1.5 rounded-2xl border-[1.5px] border-line bg-white p-[18px] text-left transition hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-ink data-[state=checked]:shadow-[0_0_0_1px_var(--color-ink),0_8px_24px_-12px_var(--color-shadow)]"
           >
             <span className={`font-semibold text-ink ${large ? "text-[17px]" : "text-[15px]"}`}>{option.label}</span>
-            {option.sub && <span className="text-[13px] leading-snug text-muted">{option.sub}</span>}
+            {option.badge && <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-muted-strong">{option.badge}</span>}
+            {option.sub &&<span className="text-[13px] leading-snug text-muted">{option.sub}</span>}
             {option.price && <span className="mt-2 text-[13px] font-semibold text-brand">{option.price}</span>}
           </RadioGroup.Item>
         ))}

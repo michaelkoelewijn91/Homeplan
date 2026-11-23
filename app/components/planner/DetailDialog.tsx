@@ -2,6 +2,9 @@ import { memo } from "react";
 import { Dialog } from "radix-ui";
 import { useSheetSwipe } from "./useSheetSwipe";
 
+const primaryButtonClass =
+  "inline-flex h-12 items-center justify-center rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
 type BodyProps = {
   open: boolean;
   title: string;
@@ -33,12 +36,15 @@ export function DetailDialog({
   onOpenChange,
   title,
   description,
+  onConfirm,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  /** Turns the footer into Annuleren / Wijzig; without it, changes apply directly and the footer is Klaar. */
+  onConfirm?: () => void;
   children: React.ReactNode;
 }) {
   const { sheetRef, backdropRef } = useSheetSwipe(() => onOpenChange(false));
@@ -59,14 +65,29 @@ export function DetailDialog({
           <DetailDialogBody open={open} title={title} description={description}>
             {children}
           </DetailDialogBody>
-          <Dialog.Close asChild>
-            <button
-              type="button"
-              className="inline-flex h-12 items-center justify-center self-end rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              Klaar
-            </button>
-          </Dialog.Close>
+          {onConfirm ? (
+            <div className="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-white px-6 py-4 sm:-bottom-8 sm:-mx-8 sm:-mb-8 sm:px-8">
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-12 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white px-7 text-[15px] font-semibold text-ink transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  Annuleren
+                </button>
+              </Dialog.Close>
+              <Dialog.Close asChild>
+                <button type="button" onClick={onConfirm} className={primaryButtonClass}>
+                  Wijzig
+                </button>
+              </Dialog.Close>
+            </div>
+          ) : (
+            <Dialog.Close asChild>
+              <button type="button" className={`${primaryButtonClass} self-end`}>
+                Klaar
+              </button>
+            </Dialog.Close>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

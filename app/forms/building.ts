@@ -187,6 +187,13 @@ export function buildingAreas(input: { type: keyof CalcConfig["building"]["expos
   };
 }
 
+/** Indicative insulation thickness in mm for a level, rounded to 5 mm. Display only; the calculation uses Rc. */
+export function insulationThicknessMm(level: InsulationLevel, calc: CalcConfig["building"]) {
+  if (level === "none") return 0;
+  const metres = Math.max(0, calc.rc[level] - calc.bareConstructionRc) * calc.insulationLambda;
+  return Math.round((metres * 1000) / 5) * 5;
+}
+
 // ------------------------------------------------------------------ measures
 
 export const measures = {

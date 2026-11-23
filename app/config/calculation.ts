@@ -72,6 +72,10 @@ export const defaultCalc = {
     showerRecoverySaving: 0.3,
     /** effectieve Rc-waarde per isolatieniveau (m²K/W); "geen" ligt boven de theoretische waarde omdat slecht geïsoleerde woningen in de praktijk minder stoken */
     rc: { none: 0.7, limited: 1.3, fair: 2.5, good: 3.5, excellent: 5 },
+    /** warmtegeleiding van gangbaar isolatiemateriaal (W/mK), alleen om een indicatieve dikte te tonen */
+    insulationLambda: 0.035,
+    /** theoretische Rc van een ongeïsoleerde constructie (m²K/W), alleen om een indicatieve dikte te tonen */
+    bareConstructionRc: 0.35,
     /** U-waarde per glassoort (W/m²K) */
     glassU: { single: 5.2, double: 2.8, hrpp: 1.2, triple: 0.8 },
     /** deel van de gevelomtrek dat aan buitenlucht grenst */
