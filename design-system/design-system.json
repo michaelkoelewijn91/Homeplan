@@ -1,0 +1,131 @@
+{
+  "v": 3,
+  "assetGroups": {
+    "Icons": {
+      "files": {
+        "check.svg": {
+          "blob": "6052c167ea8c659a27fd2112c4d143cf",
+          "name": "check.svg",
+          "size": 214,
+          "type": "image/svg+xml"
+        },
+        "chevron-left.svg": {
+          "blob": "44285f02955853f3e2ec8921c4169ba9",
+          "name": "chevron-left.svg",
+          "size": 214,
+          "type": "image/svg+xml"
+        },
+        "chevron-right.svg": {
+          "blob": "deee9b51646dc280987dff967aa17358",
+          "name": "chevron-right.svg",
+          "size": 212,
+          "type": "image/svg+xml"
+        },
+        "info.svg": {
+          "blob": "ddcf4325406880ad9911f1a0c16bb4fe",
+          "name": "info.svg",
+          "size": 256,
+          "type": "image/svg+xml"
+        },
+        "logo.svg": {
+          "blob": "d820f527d2c66f3141b18ad7b833f6e7",
+          "name": "logo.svg",
+          "size": 286,
+          "type": "image/svg+xml"
+        },
+        "minus.svg": {
+          "blob": "907dcbf79a7ea1f2633201ca045e175c",
+          "name": "minus.svg",
+          "size": 208,
+          "type": "image/svg+xml"
+        },
+        "plus.svg": {
+          "blob": "455d5fbf109a65806cacea1bc4fb7707",
+          "name": "plus.svg",
+          "size": 216,
+          "type": "image/svg+xml"
+        },
+        "search.svg": {
+          "blob": "e0d8bec6b7596ce7d338c50939582831",
+          "name": "search.svg",
+          "size": 254,
+          "type": "image/svg+xml"
+        },
+        "spinner.svg": {
+          "blob": "7ef3be33cc2d3b6e07045f9de44683cf",
+          "name": "spinner.svg",
+          "size": 224,
+          "type": "image/svg+xml"
+        },
+        "warning.svg": {
+          "blob": "9bf1bbb54a0ddcbff4b6608a4aa534b0",
+          "name": "warning.svg",
+          "size": 253,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Icons",
+      "order": [
+        "logo.svg",
+        "check.svg",
+        "chevron-left.svg",
+        "chevron-right.svg",
+        "info.svg",
+        "warning.svg",
+        "minus.svg",
+        "plus.svg",
+        "search.svg",
+        "spinner.svg"
+      ],
+      "tile": "xs"
+    },
+    "Logos": {
+      "files": {
+        "homeplan-mark.svg": {
+          "blob": "02c619fe792dabf61ebfecc0e5c40d6a",
+          "name": "homeplan-mark.svg",
+          "size": 393,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Logos",
+      "order": [
+        "homeplan-mark.svg"
+      ],
+      "tile": "l"
+    }
+  },
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-11-21T18:37:46Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "groups": [
+    "Logos",
+    "Icons"
+  ],
+  "lastChange": {
+    "by": "Michael Koelewijn",
+    "at": "2026-11-21T18:45:59Z",
+    "via": "Claude Code · sustainability@45d0556",
+    "note": "Live previews: real planner components bundled as window.Homeplan"
+  },
+  "layout": "files",
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18"
+    },
+    {
+      "name": "react-dom",
+      "version": "18"
+    }
+  ],
+  "namespace": "Homeplan",
+  "sections": {},
+  "title": "Homeplan"
+}

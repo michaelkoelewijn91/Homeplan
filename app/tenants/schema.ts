@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { CalcConfig } from "~/config/calculation";
+import { packageSchema } from "~/forms/building";
 import { homePlanSchema, measureKeys, optionalSteps } from "~/forms/home-plan";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Gebruik een 6-cijferige hexkleur, bijv. #1e5b44");
@@ -94,8 +95,11 @@ export const tenantSchema = z
       footer: z.object({ text: z.string().nullable(), links: z.array(link) }),
     }),
 
-    /** optional steps that are shown; home, usage and overview are always on */
+    /** energy measures that are available (solar, battery, heatPump, ev); the scan steps are always on */
     steps: z.array(z.enum(optionalSteps)),
+
+    /** improvement packages; arrays replace the default, so a municipality lists all packages it wants */
+    packages: z.array(packageSchema).min(1),
 
     /** full calc config after merging; numbers are checked in define.ts */
     calc: z.custom<CalcConfig>((v) => typeof v === "object" && v !== null),
@@ -114,6 +118,19 @@ export const tenantSchema = z
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: "custom", path: ["schemes"], message: "Regeling-id's moeten uniek zijn." });
     }
+    const packageIds = t.packages.map((p) => p.id);
+    if (new Set(packageIds).size !== packageIds.length) {
+      ctx.addIssue({ code: "custom", path: ["packages"], message: "Pakket-id's moeten uniek zijn." });
+    }
+    const stepOf = { solar: "solar", battery: "battery", hp: "heatPump", ev: "ev" } as const;
+    t.packages.forEach((p, index) => {
+      for (const key of [...p.required, ...p.optional]) {
+        const step = stepOf[key as keyof typeof stepOf];
+        if (step && !t.steps.includes(step)) {
+          ctx.addIssue({ code: "custom", path: ["packages", index], message: `Pakket "${p.id}" noemt "${key}", maar die maatregel staat uit in steps.` });
+        }
+      }
+    });
   });
 
 export type Tenant = z.infer<typeof tenantSchema>;

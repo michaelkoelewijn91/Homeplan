@@ -76,7 +76,7 @@ pnpm wrangler rollback --name <slug>        # to the previous version; pass a ve
 2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "name": "<slug>", "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
 3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` and append it to `deploy:all`.
 4. `pnpm cf-typegen`, `pnpm deploy:<slug>`, then `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
-5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek woning".
+5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek mijn woning".
 
 **Remove a Worker** (municipality moved to its subdomain, or gone)
 

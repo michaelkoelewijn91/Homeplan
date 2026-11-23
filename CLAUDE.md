@@ -13,9 +13,10 @@ Read the relevant file before working in that area:
 - [Routing and data loading](.claude/docs/routing.md) — read before adding or changing routes, loaders, or actions (also points to the React Router skill)
 - [Styling and UI](.claude/docs/styling-and-ui.md) — read before touching Tailwind theme or Radix components
 - [Forms](.claude/docs/forms.md) — read before building or changing a form or its action
+- [Home scan](.claude/docs/home-scan.md) — read before changing the flow, steps, building score, measures, packages, calculation, ISDE or cost values
 - [Tenants / whitelabel](.claude/docs/tenants.md) — the app is whitelabel (one deployment, many municipalities); read before any UI, copy, colour, calc or step change, and to add a municipality
 - [Deploy](.claude/docs/deploy.md) — read before deploying, managing the Cloudflare Workers (envs, secrets, vars, logs, rollback), or touching `wrangler.jsonc`, `workers/` or tenant subdomains
-- [Address lookup](.claude/docs/address-lookup.md) — read before touching "Zoek woning", `/api/address`, the Kadaster/PDOK (BAG) integration, the WOZ-waarde lookup (LV WOZ), roof/solar data (3DBAG) or the energielabel (EP-Online)
+- [Address lookup](.claude/docs/address-lookup.md) — read before touching "Zoek mijn woning", `/api/address`, the Kadaster/PDOK (BAG) integration, the WOZ-waarde lookup (LV WOZ), roof/solar data (3DBAG) or the energielabel (EP-Online)
 - [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
 - [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`
 - [Publish as Artifact](.claude/skills/publish-artifact/SKILL.md) — read before building and publishing the app as a claude.ai Artifact

@@ -1,0 +1,22 @@
+<!-- @dsCard group="Inputs" height=190 -->
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body class="bg-surface text-ink font-sans antialiased">
+<div id="root" class="p-6"></div>
+<script>
+(function () {
+  var h = React.createElement, useState = React.useState, H = window.Homeplan;
+  var options = [
+    { value: "apartment", label: "Appartement", sub: "Boven- of benedenwoning" },
+    { value: "terraced", label: "Tussenwoning", sub: "Buren aan twee kanten" },
+    { value: "corner", label: "Hoekwoning", sub: "Eén kant vrij", price: "vanaf € 6.200" },
+    { value: "detached", label: "Vrijstaand", sub: "Geen buren aan de muur" }
+  ];
+  function Demo() {
+    var s = useState("terraced");
+    return h(H.OptionCards, { legend: "Wat voor woning heb je?", value: s[0], onChange: s[1], options: options });
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(h(Demo));
+})();
+</script>
+</body></html>

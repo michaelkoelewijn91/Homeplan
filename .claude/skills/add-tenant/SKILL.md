@@ -5,7 +5,7 @@ description: Add a new municipality (gemeente / tenant) to the whitelabel planne
 
 # Add a municipality (tenant)
 
-Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules. Reference example: `app/tenants/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
+Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
 
 Input: municipality name + website URL. Slug = kebab-case name (`kaag-en-braassem`).
 
@@ -47,8 +47,8 @@ Create `app/tenants/<slug>.ts` with `defineTenant`. Only set what differs from d
 - `meta`: title + description.
 - `theme.colors`: `ink` (very dark, tinted to brand), `brand`, `brandContrast`, `accent`, `accentContrast`, `surface` (very light brand tint), `line`, `muted`. Leave danger/notice at default. `fonts`: sans, display, stylesheet.
 - `copy`: `homeIntro`, `help` (energieloket, link to the municipality's energieloket page), `footer` (text + Privacy/Cookies/Toegankelijkheid links that exist). Write in **je/jouw** (the generic UI does), not u/uw.
-- `schemes`: only real, current municipal regelingen that match a planner measure (`solar`, `battery`, `hp`, `ev`, or `any`). Loans: `kind: "loan"`, amount `{ type: "fixed", value: 0 }` (info only). Skip schemes for measures the planner doesn't have (e.g. isolatie) and say so in a code comment. Never invent amounts; national ISDE is already in `calc`.
-- `steps`, `calc`, `inputDefaults`: leave at default unless the site gives a reason.
+- `schemes`: only real, current municipal regelingen that match a measure in `app/forms/building.ts` (insulation, installations, `solar`, `battery`, `hp`, `ev`), or `any`. A cap shared by several measures must not be modelled per measure, because that overstates the amount. Loans: `kind: "loan"`, amount `{ type: "fixed", value: 0 }` (info only). Skip schemes for measures the planner doesn't have (e.g. groene daken) and say so in a code comment. Never invent amounts; national ISDE is already in `calc`.
+- `steps`, `packages`, `calc`, `inputDefaults`: leave at default unless the site gives a reason. If a measure is switched off in `steps`, list `packages` without it. A municipality with a heat network plan can add its own package.
 
 Then add it to the `tenants` array in `app/tenants/registry.ts`.
 
@@ -85,7 +85,7 @@ pnpm tenants:check && pnpm typecheck && pnpm lint
 
 `tenants:check` fails on WCAG AA contrast: darken `brand`/`muted` or switch `*Contrast` until it passes.
 
-Preview: `preview_start` `dev`, open `/?tenant=<slug>`, screenshot. Check logo size, colours, intro text, and the help/footer on the last step.
+Preview: `preview_start` `dev`, open `/?tenant=<slug>`, screenshot. Check logo size, colours, intro text, and the help, schemes and footer on the last step (`actions`).
 
 ## 6. Report
 

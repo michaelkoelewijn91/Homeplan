@@ -5,16 +5,16 @@ description: Build or extend the procedural Three.js 3D house shown next to the 
 
 # Procedural 3D house (Three.js)
 
-The planner shows a house built entirely in code (no `.glb`) in a soft clay-model style: the user's home in a pastel tenant colour, everything around it matte white, low rounded hedges, a street with lamps and white neighbours fading into a light haze. Each planner step flies the camera to the relevant part of the house, and form values switch parts (panels, battery, car, heat pump) on and off live.
+The planner shows a house built entirely in code (no `.glb`) in a soft clay-model style: the user's home in a pastel tenant colour, everything around it matte white, low rounded hedges, a street with lamps and white neighbours fading into a light haze. Each scan step flies the camera to a fitting view, and the ticked measures switch parts (panels, battery, car, heat pump) on and off live. The flow is described in [home-scan.md](../../docs/home-scan.md).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `app/components/house/house-world.ts` | `HouseWorld` class: renderer, scene, camera presets, all `build*()` methods, animation loop, `setStep` / `setState` / `dispose` |
+| `app/components/house/house-world.ts` | `HouseWorld` class: renderer, scene, camera presets, all `build*()` methods, animation loop, `setStep` / `setState` / `setFocus` / `dispose` |
 | `app/components/house/textures.ts` | Canvas-drawn textures (sky gradient, pale pavers, solar cells), seeded PRNG so they look the same every load |
 | `app/components/house/HouseViewer.tsx` | React wrapper: lazy-loads `house-world` in `useEffect`, passes form state and step, renders caption chip overlay |
-| `app/routes/home.tsx` | Renders `<HouseViewer step={step} input={coercePlanInput(values)} />` in the right grid column |
+| `app/routes/home.tsx` | Builds `houseInput` (today's home, or the ticked measures from `package` on) and renders `<HouseViewer step={…} input={houseInput} focus={focusPart} />` in the right grid column |
 
 Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 
@@ -49,16 +49,16 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 2. Build in a `THREE.Group` with its origin at the base/centre, using the helpers:
    - `this.box(w, h, d, material, parent, [x, y, z])`, `this.rbox(w, h, d, radius, …)` (rounded edges, the default for small parts) and `this.mesh(geometry, material, parent)` all enable cast/receive shadow. `hedgeBlock()`, `plot()`, `paving()` and `chimney()` cover the recurring garden and roof parts.
    - `this.pop(obj, list?)` → a `Pop` that scales in/out smoothly; set `pop.target = 1 | 0` in `setState`.
-   - `this.highlight(stepIndex, material)` → that material pulses in the tenant accent colour while the step is active. `step` is the fixed index in `allSteps` (`app/forms/home-plan.ts`), not the position in the (possibly filtered) step list. Give it its **own** material instance so other objects don't pulse.
+   - `this.highlight(stepIndex, material)` → that material pulses in the tenant accent colour while the step is active. `step` is the fixed index in `allSteps` (`app/forms/home-plan.ts`); measures use the package step (index 4). Give it its **own** material instance so other objects don't pulse.
 3. Toggle it from `setState` based on the new `HouseState` fields.
-4. If it gets its own step, add a camera preset `{ pos, target, orbit? }` at that step's index and a caption in `HouseViewer.tsx`.
+4. If a new step is added to `allSteps`, add a camera preset `{ pos, target, orbit? }` at that index, shift the later presets and overrides, and update the caption in `HouseViewer.tsx`.
 
 ## Camera presets
 
 - Tuned for a viewer about 420 × 340 px (aspect ≈ 1.25). `presetPosition()` pushes the camera back by `max(1, 1.7 / aspect)` so narrow viewports still fit; if a new preset looks cropped, move `pos` further from `target` rather than changing that factor.
 - Tweens take 1.6 s with ease-in-out and arc up by up to 3 m mid-flight so the camera never cuts through the house. Grabbing the model cancels the tween; the next step change takes over again.
-- `orbit: true` turns on `controls.autoRotate` (used by the overview step).
-- `preset()` picks the preset: on the solar step, once panels spill onto the back slope (more than half of `panelPops`), it returns `backSolarPreset`. `setState` re-frames whenever the preset changes (house type or panel side) and holds newly shown panels back by `SWING_DELAY` so they land after the camera has turned.
+- `orbit: true` turns on `controls.autoRotate` (used by the `actions` step).
+- `preset()` picks the preset: on the package step (`SOLAR_STEP = 4`), once panels spill onto the back slope (more than half of `panelPops`), it returns `backSolarPreset`. `setState` re-frames whenever the preset changes (house type or panel side) and holds newly shown panels back by `SWING_DELAY` so they land after the camera has turned.
 - Panels drop in (`pop.lift`, linear progress with ease-out) staggered by `PANEL_STAGGER` instead of scaling.
 
 ## Look and feel
@@ -67,6 +67,12 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 - Soft edges: use `rbox` for small parts (sills, hedges, appliances, chimney); keep plain boxes for walls and roof slabs, where rounding shows seams.
 - Lighting: hemisphere light, warm sun from front-right `(9, 16, 13)` with soft 2048 shadows, and a strong cool fill from the back-left so shaded walls stay pastel instead of muddy. `RoomEnvironment` at `environmentIntensity 0.5`, `NeutralToneMapping` (ACES muddies the pastels). The background is a sky gradient texture (`skyTexture()`), with `THREE.Fog(FOG, 30, 78)` washing distant neighbours into haze.
 - Keep the highlight pulse subtle (`0.09 ± 0.09` emissive). Stronger values wash out textured materials like the solar cells.
+
+## Scan steps and focus
+
+- Camera presets follow the six scan steps in `allSteps`: address, confirm, household, score, package, actions. Solar, battery, heat pump and charger highlight on the package step (index 4).
+- Before the package step the house shows today's situation; from there it follows the ticked measures (`houseInput` in `app/routes/home.tsx`).
+- `setFocus(part)` pulses the facade, roof or glass, or shows the floor slab, while that part is edited on the score step.
 
 ## Verifying changes
 

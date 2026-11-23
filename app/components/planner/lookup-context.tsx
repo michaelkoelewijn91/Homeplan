@@ -10,8 +10,6 @@ type Stored = { query: string; home: FoundHome };
 type LookupState = {
   stored: Stored | null;
   setStored: (value: Stored | null) => void;
-  revealed: boolean;
-  reveal: () => void;
 };
 
 const LookupContext = createContext<LookupState | null>(null);
@@ -22,10 +20,7 @@ const queryKey = ({ postcode, houseNumber, houseNumberAddition }: AddressQuery) 
 /** Keeps the last found home for the whole planner, so later steps (solar) can show what the lookup found. */
 export function LookupProvider({ children }: { children: React.ReactNode }) {
   const [stored, setStored] = useState<Stored | null>(null);
-  const [revealed, setRevealed] = useState(false);
-  return (
-    <LookupContext value={{ stored, setStored, revealed, reveal: () => setRevealed(true) }}>{children}</LookupContext>
-  );
+  return <LookupContext value={{ stored, setStored }}>{children}</LookupContext>;
 }
 
 function useLookupContext() {
@@ -50,13 +45,4 @@ export function useFoundHome(): FoundHome | null {
   });
   if (!stored || stored.query !== queryKey({ postcode, houseNumber, houseNumberAddition })) return null;
   return stored.home;
-}
-
-/**
- * Whether the rest of the home step is shown: only after the address check has answered (or can't run).
- * Stays on once set, so editing the address later doesn't make the form jump.
- */
-export function useAddressRevealed() {
-  const { revealed, reveal } = useLookupContext();
-  return [revealed, reveal] as const;
 }

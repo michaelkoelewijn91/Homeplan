@@ -1,7 +1,11 @@
-import type { HomePlan } from "~/forms/home-plan";
+import type { HomePlan, StepId } from "~/forms/home-plan";
 import { euro, int, percent, years } from "~/lib/format";
 
-export function LiveEstimate({ plan }: { plan: HomePlan }) {
+export function LiveEstimate({ plan, stepId }: { plan: HomePlan; stepId: StepId }) {
+  // Nothing to estimate until we know the home.
+  if (stepId === "address" || stepId === "confirm" || stepId === "household") return null;
+  if (stepId === "score") return <CurrentEstimate plan={plan} />;
+
   const tiles = [
     { label: "Netto investering", value: euro(plan.netInvestment) },
     { label: "Terugverdientijd", value: years(plan.paybackYears) },
@@ -12,7 +16,7 @@ export function LiveEstimate({ plan }: { plan: HomePlan }) {
   return (
     <aside
       aria-label="Live schatting"
-      className="flex max-w-full flex-col gap-7 lg:col-start-2 lg:row-start-2 rounded-[28px] bg-ink p-8 text-surface"
+      className="flex max-w-full flex-col gap-7 rounded-[28px] bg-ink p-8 text-surface lg:col-start-2 lg:row-start-2 print:hidden"
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold tracking-[0.12em] text-panel-muted uppercase">Live schatting</span>
@@ -64,6 +68,34 @@ export function LiveEstimate({ plan }: { plan: HomePlan }) {
           ))}
         </ul>
       </div>
+    </aside>
+  );
+}
+
+/** The home as it is now, before choosing a package. */
+function CurrentEstimate({ plan }: { plan: HomePlan }) {
+  const tiles = [
+    { label: "Gas per jaar", value: `${int(plan.current.gas)} m³` },
+    { label: "Stroom per jaar", value: `${int(plan.current.elec)} kWh` },
+    { label: "Opwek", value: `${int(plan.current.production)} kWh` },
+    { label: "CO₂-uitstoot", value: `${int(plan.current.co2)} kg` },
+  ];
+  return (
+    <aside aria-label="Huidige situatie" className="flex max-w-full flex-col gap-7 rounded-[28px] bg-ink p-8 text-surface lg:col-start-2 lg:row-start-2 print:hidden">
+      <span className="text-xs font-semibold tracking-[0.12em] text-panel-muted uppercase">Jouw woning nu</span>
+      <div aria-live="polite" className="flex flex-col gap-1.5">
+        <span className="text-sm text-panel-muted">Energiekosten per jaar</span>
+        <span className="font-display text-[56px] leading-none font-semibold tracking-[-0.02em] text-accent">{euro(plan.current.cost)}</span>
+        <span className="text-sm text-panel-muted">{euro(plan.current.cost / 12)} per maand</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-panel-line">
+        {tiles.map((tile) => (
+          <div key={tile.label} className="flex flex-col gap-1.5 bg-panel p-4">
+            <dt className="text-xs text-panel-muted">{tile.label}</dt>
+            <dd className="font-display text-xl font-semibold">{tile.value}</dd>
+          </div>
+        ))}
+      </dl>
     </aside>
   );
 }

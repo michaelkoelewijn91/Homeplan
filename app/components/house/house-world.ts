@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
+import type { HousePart } from "~/components/planner/steps/types";
 import type { HomePlanInput } from "~/forms/home-plan";
 import { paverTexture, skyTexture, solarCellTexture } from "./textures";
 
@@ -52,39 +53,45 @@ type Preset = { pos: Vec; target: Vec; orbit?: boolean };
 
 /** Camera framing per planner step (same order as `steps`). */
 const presets: Preset[] = [
-  { pos: [-13, 8.5, 16], target: [0, 3, 1.5] }, // Woning
-  { pos: [-2.5, 3.6, 15.5], target: [0, 2.9, 3] }, // Verbruik
-  { pos: [-3, 14.5, 11], target: [0, 6.9, 0] }, // Zonnepanelen
-  { pos: [3.6, 2.3, -8.8], target: [1, 1.2, -4] }, // Batterij
-  { pos: [6.3, 2.6, -8.4], target: [2.3, 0.7, -4.3] }, // Warmtepomp
-  { pos: [-8.8, 3.8, 12.8], target: [-1.8, 1, 6] }, // Laadpaal
-  { pos: [18, 12.5, 24.5], target: [0, 2, 4.5], orbit: true }, // Overzicht
+  { pos: [-13, 8.5, 16], target: [0, 3, 1.5] }, // Adres
+  { pos: [-10, 6.5, 17], target: [0, 3, 2] }, // Woning
+  { pos: [-2.5, 3.6, 15.5], target: [0, 2.9, 3] }, // Huishouden
+  { pos: [-11, 9, 15], target: [0, 3.4, 0.5] }, // Woningscore
+  { pos: [-13, 13, 15], target: [0, 3.8, 0.5] }, // Verbeterpakket
+  { pos: [18, 12.5, 24.5], target: [0, 2, 4.5], orbit: true }, // Vervolgstappen
 ];
 
 /** Overrides for the twee-onder-een-kap, framing both halves under the shared roof. */
 const semiPresets: Partial<Record<number, Preset>> = {
   0: { pos: [-11, 10, 21], target: [3, 3.2, 1.5] },
-  6: { pos: [20, 12, 19], target: [3, 3, 1.5], orbit: true },
+  1: { pos: [-11, 10, 21], target: [3, 3.2, 1.5] },
+  3: { pos: [-11, 10, 21], target: [3, 3.2, 1.5] },
+  5: { pos: [20, 12, 19], target: [3, 3, 1.5], orbit: true },
 };
 
 /** Overrides for the detached house, framing the garage and the wider plot. */
 const detachedPresets: Partial<Record<number, Preset>> = {
   0: { pos: [-12, 9.5, 19.5], target: [1.9, 3, 1] },
-  6: { pos: [21, 12, 18], target: [1.9, 3, 0], orbit: true },
+  1: { pos: [-12, 9.5, 19.5], target: [1.9, 3, 1] },
+  3: { pos: [-12, 9.5, 19.5], target: [1.9, 3, 1] },
+  5: { pos: [21, 12, 18], target: [1.9, 3, 0], orbit: true },
 };
 
 /** Solar step once panels spill onto the back slope: swing round to look at the back of the roof. */
 // Turns around the house like dragging it, zooming out and framing lower so the first-floor windows show too.
 const backSolarPreset: Preset = { pos: [4, 13, -17], target: [0, 5.2, 0] };
-const SOLAR_STEP = 2;
+const SOLAR_STEP = 4;
 /** Delay before panels drop while the camera swings round, so you see them land. */
 const SWING_DELAY = 0.9;
 
 /** Overrides for the taller apartment block. */
 const apartmentPresets: Partial<Record<number, Preset>> = {
   0: { pos: [-19, 12.5, 24], target: [0, 5.4, 1.5] },
-  1: { pos: [-3, 8.2, 17], target: [0, 6.8, 3] },
-  6: { pos: [20, 14, 21], target: [0, 5.4, 1.5], orbit: true },
+  1: { pos: [-19, 12.5, 24], target: [0, 5.4, 1.5] },
+  2: { pos: [-3, 8.2, 17], target: [0, 6.8, 3] },
+  3: { pos: [-19, 12.5, 24], target: [0, 5.4, 1.5] },
+  4: { pos: [18, 15, 22], target: [0, 5.4, 1.5] },
+  5: { pos: [20, 14, 21], target: [0, 5.4, 1.5], orbit: true },
 };
 
 type Opening = {
@@ -124,6 +131,9 @@ export class HouseWorld {
   private aspect = 1;
 
   private step = 0;
+  /** Building part that pulses while the user edits it on the score step. */
+  private focus: HousePart | null = null;
+  private floorSlabPop!: Pop;
   /** `turn`: swing horizontally around the target instead of flying in a straight line. */
   private tween: { fromPos: THREE.Vector3; fromTarget: THREE.Vector3; t: number; duration: number; turn: boolean } | null = null;
 
@@ -218,6 +228,7 @@ export class HouseWorld {
     this.buildBattery();
     this.buildEv();
     this.buildHeatPumps();
+    this.buildFloorSlab();
     this.housePop = this.pop(this.houseRoot);
     this.apartmentPop = this.pop(this.apartmentRoot);
     this.twinPop = this.pop(this.twinRoot);
@@ -243,6 +254,11 @@ export class HouseWorld {
     if (step === this.step) return;
     this.step = step;
     this.applyPreset(step, this.reducedMotion);
+  }
+
+  setFocus(part: HousePart | null) {
+    this.focus = part;
+    this.floorSlabPop.target = part === "floor" ? 1 : 0;
   }
 
   setState(state: HouseState) {
@@ -426,8 +442,8 @@ export class HouseWorld {
       }
     }
 
-    // Lights go on inside while the usage step is active.
-    const glow = this.step === 1 ? 1.1 : 0;
+    // Lights go on inside on the household step, and the windows glow while glass is being edited.
+    const glow = this.step === 2 || this.focus === "glass" ? 1.1 : 0;
     this.glass.emissiveIntensity += (glow - this.glass.emissiveIntensity) * ease;
 
     const pulse = 0.09 + 0.09 * Math.sin(time * 3.2);
@@ -437,6 +453,13 @@ export class HouseWorld {
         material.emissive.copy(this.accent);
         material.emissiveIntensity += ((active ? pulse : 0) - material.emissiveIntensity) * ease;
       }
+    }
+
+    const focusPulse = 0.12 + 0.1 * Math.sin(time * 3.2);
+    for (const [part, material] of [["facade", this.look.wall], ["roof", this.look.roof]] as const) {
+      const standard = material as THREE.MeshStandardMaterial;
+      standard.emissive.copy(this.accent);
+      standard.emissiveIntensity += ((this.focus === part ? focusPulse : 0) - standard.emissiveIntensity) * ease;
     }
 
     for (const fan of this.fans) fan.rotation.z -= dt * 9;
@@ -1057,7 +1080,7 @@ export class HouseWorld {
     const cellMap = solarCellTexture();
     cellMap.wrapS = cellMap.wrapT = THREE.ClampToEdgeWrapping;
     const cells = this.highlight(
-      2,
+      4,
       new THREE.MeshPhysicalMaterial({ map: cellMap, roughness: 0.25, metalness: 0.1, clearcoat: 1, envMapIntensity: 1.1 }),
     );
     const alu = new THREE.MeshStandardMaterial({ color: "#eef1f4", roughness: 0.4, metalness: 0.2 });
@@ -1083,8 +1106,16 @@ export class HouseWorld {
     }
   }
 
+  /** Ground-floor slab that slides out from under the house while the floor is being edited. */
+  private buildFloorSlab() {
+    const material = new THREE.MeshStandardMaterial({ color: this.accent, roughness: 0.6 });
+    const slab = this.box(W + 0.5, 0.16, D + 0.5, material, this.houseRoot, [0, 0.09, 0]);
+    slab.castShadow = false;
+    this.floorSlabPop = this.pop(slab);
+  }
+
   private buildBattery() {
-    const body = this.highlight(3, new THREE.MeshStandardMaterial({ color: "#f1f1ed", roughness: 0.35 }));
+    const body = this.highlight(4, new THREE.MeshStandardMaterial({ color: "#f1f1ed", roughness: 0.35 }));
     const led = new THREE.MeshStandardMaterial({ color: this.accent, emissive: this.accent.clone().multiplyScalar(0.8), emissiveIntensity: 1.2 });
     for (let i = 0; i < 3; i++) {
       const module = new THREE.Group();
@@ -1163,7 +1194,7 @@ export class HouseWorld {
 
     // Wall box on the front facade, left of the window.
     const charger = new THREE.Group();
-    const chargerBody = this.highlight(5, new THREE.MeshStandardMaterial({ color: "#f3f3ef", roughness: 0.3 }));
+    const chargerBody = this.highlight(4, new THREE.MeshStandardMaterial({ color: "#f3f3ef", roughness: 0.3 }));
     const ring = new THREE.MeshStandardMaterial({ color: this.accent, emissive: this.accent.clone().multiplyScalar(0.8), emissiveIntensity: 1.4 });
     this.rbox(0.3, 0.42, 0.14, 0.04, chargerBody, charger, [0, 0, 0]);
     const light = this.mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24), ring, charger);

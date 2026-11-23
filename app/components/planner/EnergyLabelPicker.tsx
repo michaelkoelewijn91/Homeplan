@@ -18,6 +18,28 @@ const swatches: Record<EnergyLabel, string> = {
 };
 /* eslint-enable no-restricted-syntax */
 
+/** Traffic-light dots on the same official scale as the label colours. */
+/* eslint-disable no-restricted-syntax */
+export const statusDots = {
+  poor: "bg-[#ED1C24]",
+  fair: "bg-[#FDB913]",
+  good: "bg-[#00963F]",
+  none: "bg-line-strong",
+} as const;
+/* eslint-enable no-restricted-syntax */
+
+export function LabelBadge({ label, size = "md" }: { label: EnergyLabel; size?: "md" | "lg" }) {
+  return (
+    <span
+      role="img"
+      aria-label={`Energielabel ${label}`}
+      className={`inline-grid place-items-center rounded-lg font-display font-bold ${size === "lg" ? "size-14 text-2xl" : "size-9 text-base"} ${swatches[label]}`}
+    >
+      {label}
+    </span>
+  );
+}
+
 export function EnergyLabelPicker({
   value,
   onChange,
