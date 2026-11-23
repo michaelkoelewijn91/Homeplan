@@ -2,7 +2,7 @@ import { Checkbox } from "radix-ui";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 
-import { measures as measureInfo } from "~/forms/building";
+import { measureLabel } from "~/forms/building";
 import type { HomePlan, HomePlanInput, MeasureKey } from "~/forms/home-plan";
 import { euro, int, years } from "~/lib/format";
 import { usePlanModel } from "~/tenants/context";
@@ -17,7 +17,12 @@ export function PackageStep({ plan }: StepProps) {
   const model = usePlanModel();
   const { setValue } = useFormContext<HomePlanInput>();
   const [settings, setSettings] = useState<MeasureKey | null>(null);
-  const { active, recommended, required, optional, selected, batteryPossible } = plan.selection;
+  const { active, recommended, required, optional, selected, batteryPossible, lowTempPossible, solarBoilerPossible } = plan.selection;
+  const blockedBy: Partial<Record<MeasureKey, string>> = {
+    ...(!batteryPossible && { battery: "Kies eerst zonnepanelen" }),
+    ...(!lowTempPossible && { lowTemp: "Kies eerst een warmtepomp" }),
+    ...(!solarBoilerPossible && { solarBoiler: "Levert weinig op naast een volledige warmtepomp" }),
+  };
 
   const set = { shouldDirty: true, shouldValidate: true } as const;
   const toggle = (key: MeasureKey, on: boolean) =>
@@ -29,6 +34,8 @@ export function PackageStep({ plan }: StepProps) {
     if (row) return row.purchase;
     const withIt = new Set<MeasureKey>([...selected, key]);
     if (key === "battery") withIt.add("solar");
+    if (key === "lowTemp") withIt.add("hp");
+    if (key === "solarBoiler") withIt.delete("hp");
     const preview = model.calculatePlan({ ...plan.input, selectedMeasures: [...withIt] });
     return preview.measures.find((m) => m.key === key)?.purchase ?? 0;
   };
@@ -40,7 +47,7 @@ export function PackageStep({ plan }: StepProps) {
       plan={plan}
       price={priceOf(key)}
       checked={selected.includes(key)}
-      disabled={key === "battery" && !batteryPossible}
+      blockedBy={blockedBy[key]}
       onToggle={(on) => toggle(key, on)}
       onSettings={configurableMeasures.includes(key) ? () => setSettings(key) : undefined}
     />
@@ -102,7 +109,7 @@ export function PackageStep({ plan }: StepProps) {
         af van je woning en de offertes van vakmensen.
       </p>
 
-      <DetailDialog open={!!settings} onOpenChange={(v) => !v && setSettings(null)} title={settings ? measureInfo[settings].name : ""}>
+      <DetailDialog open={!!settings} onOpenChange={(v) => !v && setSettings(null)} title={settings ? measureLabel(settings, plan.variants).name : ""}>
         {settings && <MeasureSettings measure={settings} plan={plan} />}
       </DetailDialog>
     </div>
@@ -114,7 +121,7 @@ function MeasureRow({
   plan,
   price,
   checked,
-  disabled,
+  blockedBy,
   onToggle,
   onSettings,
 }: {
@@ -122,13 +129,15 @@ function MeasureRow({
   plan: HomePlan;
   price: number;
   checked: boolean;
-  disabled: boolean;
+  /** Why this measure can't be ticked right now. */
+  blockedBy?: string;
   onToggle: (on: boolean) => void;
   onSettings?: () => void;
 }) {
   const row = plan.measures.find((m) => m.key === measure);
-  const info = measureInfo[measure];
+  const info = measureLabel(measure, plan.variants);
   const id = `measure-${measure}`;
+  const disabled = !!blockedBy;
   return (
     <li className={`flex items-center gap-4 rounded-2xl border-[1.5px] bg-white px-[18px] py-3.5 ${checked ? "border-ink" : "border-line"} ${disabled ? "opacity-60" : ""}`}>
       <Checkbox.Root
@@ -144,7 +153,7 @@ function MeasureRow({
       </Checkbox.Root>
       <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5">
         <span className="text-[15px] font-semibold text-ink">{row?.name ?? info.name}</span>
-        <span className={hintClass}>{disabled ? "Kies eerst zonnepanelen" : (row?.detail ?? info.sub)}</span>
+        <span className={hintClass}>{blockedBy ?? row?.detail ?? info.sub}</span>
         {onSettings && checked && (
           <button type="button" onClick={onSettings} className="mt-1 min-h-8 self-start text-[13px] font-semibold text-brand underline underline-offset-[3px] hover:text-ink">
             Instellen

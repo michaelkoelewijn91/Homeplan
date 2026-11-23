@@ -2,6 +2,7 @@ import { Label, Switch } from "radix-ui";
 import { useEffect } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
+import { measureVariants, variantMeasures, type VariantMeasure } from "~/forms/building";
 import { batteryOptions, orientations, type HomePlan, type HomePlanInput, type MeasureKey } from "~/forms/home-plan";
 import { decimal1, euro, int, percent } from "~/lib/format";
 import { maxPanelsFor } from "~/lib/roof";
@@ -10,7 +11,7 @@ import { Card, hintClass, Note, OptionCards, questionClass, RangeField, Stat, St
 import { RoofFacts } from "./HouseFacts";
 import { useFoundHome } from "./lookup-context";
 
-export const configurableMeasures: readonly MeasureKey[] = ["solar", "battery", "hp", "ev"];
+export const configurableMeasures: readonly MeasureKey[] = [...variantMeasures, "solar", "battery", "hp", "ev"];
 
 const orientOptions = Object.entries(orientations).map(([value, o]) => ({
   value: value as keyof typeof orientations,
@@ -32,9 +33,42 @@ export function MeasureSettings({ measure, plan }: { measure: MeasureKey; plan: 
       return <HeatPumpSettings plan={plan} />;
     case "ev":
       return <EvSettings plan={plan} />;
+    case "facade":
+    case "floor":
+    case "flatRoof":
+    case "pitchedRoof":
+    case "glazing":
+    case "ventilation":
+      return <VariantSettings measure={measure} plan={plan} />;
     default:
       return null;
   }
+}
+
+/** Choice of how a measure is carried out, with the purchase price of each option. */
+function VariantSettings({ measure, plan }: { measure: VariantMeasure; plan: HomePlan }) {
+  const model = usePlanModel();
+  const { setValue } = useFormContext<HomePlanInput>();
+  const variantsOf = (variant: string) => ({ ...plan.input.measureVariants, [measure]: variant }) as HomePlanInput["measureVariants"];
+  const priceOf = (variant: string) => {
+    const selectedMeasures = [...new Set<MeasureKey>([...plan.selection.selected, measure])];
+    const preview = model.calculatePlan({ ...plan.input, selectedMeasures, measureVariants: variantsOf(variant) });
+    return preview.measures.find((m) => m.key === measure)?.purchase ?? 0;
+  };
+  const options = Object.entries(measureVariants[measure] as Record<string, { name: string; sub: string }>)
+    .filter(([value]) => plan.hasCavity || measure !== "facade" || value !== "cavity")
+    .map(([value, variant]) => ({ value, label: variant.name, sub: variant.sub, price: `≈ ${euro(priceOf(value))}` }));
+
+  return (
+    <OptionCards
+      legend="Kies een uitvoering"
+      value={plan.variants[measure]}
+      onChange={(value) => setValue("measureVariants", variantsOf(value), { shouldDirty: true, shouldValidate: true })}
+      options={options}
+      minWidth={220}
+      large
+    />
+  );
 }
 
 function SolarSettings({ plan }: { plan: HomePlan }) {

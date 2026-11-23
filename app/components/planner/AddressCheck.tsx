@@ -47,6 +47,7 @@ export function AddressCheck({ onFound }: { onFound?: () => void }) {
     }
     setValue("packageId", null, fillOptions);
     setValue("selectedMeasures", null, fillOptions);
+    setValue("measureVariants", null, fillOptions);
     setValue("roofKind", data.roofType === "flat" || data.roofType === "multiple flat" ? "flat" : "pitched", fillOptions);
     if (data.type) setValue("type", data.type, fillOptions);
     if (data.year) setValue("year", data.year, fillOptions);
