@@ -46,6 +46,46 @@
   --color-danger-soft: color-mix(in oklab, var(--color-danger) 40%, white);
   --color-shadow: color-mix(in srgb, var(--color-ink) 35%, transparent);
   --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
+
+  /* iOS-style bottom sheet */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-sheet-in: sheet-in 500ms var(--ease-sheet) both;
+  --animate-sheet-out: sheet-out 320ms var(--ease-sheet) both;
+  --animate-backdrop-in: backdrop-in 500ms var(--ease-sheet) both;
+  --animate-backdrop-out: backdrop-out 320ms var(--ease-sheet) both;
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes sheet-out {
+    from {
+      transform: translateY(var(--sheet-y, 0));
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes backdrop-out {
+    from {
+      opacity: var(--backdrop-opacity, 1);
+    }
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 html,

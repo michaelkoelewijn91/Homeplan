@@ -147,6 +147,7 @@ export function RangeField({
         step={step}
         value={[value]}
         onValueChange={([v]) => onChange(v)}
+        data-no-sheet-swipe
         className="relative flex h-7 w-full touch-none items-center select-none"
       >
         <Slider.Track className="relative h-1.5 grow rounded-full bg-line">
