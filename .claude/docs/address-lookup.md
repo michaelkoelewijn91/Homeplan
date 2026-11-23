@@ -1,6 +1,6 @@
 # Address lookup (Kadaster BAG via PDOK + LV WOZ + 3DBAG + EP-Online)
 
-"Zoek woning" on the home step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, and prefills `type`, `year`, `area`, `woz`, `label`, `orient` and `panels`. The solar step shows bouwlagen, daktype and a zon-op-dak indicatie (`RoofFacts`). Every source is free; only EP-Online needs a (free) key.
+"Zoek mijn woning" on the `address` step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, prefills `type`, `year`, `area`, `woz`, `label`, `roofKind`, `orient` and `panels`, and moves on to the `confirm` step. The solar settings on the `package` step show bouwlagen, daktype and a zon-op-dak indicatie (`RoofFacts`). Every source is free; only EP-Online needs a (free) key. The full flow is in [home-scan.md](home-scan.md).
 
 The same data as huizenchecker.nl / the duurzame.tools Huischeck API, taken from the open sources directly (that API is paid and rate-limited).
 
@@ -36,10 +36,10 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
 | `app/lib/home-type.ts` (+ `.test.ts`) | Pure geometry: `touches()`, `classifyHomeType()` |
 | `app/lib/roof.ts` (+ `.test.ts`) | Pure geometry: `faceOf()` (Newell normal → area, tilt, azimuth), `solarRoof()`, `maxPanelsFor()`. Safe on the client |
 | `app/lib/build-period.ts` (+ `.test.ts`) | Static bouwperiode table + verbeterpunten by build year (our own copy) |
-| `app/components/planner/HouseFacts.tsx` | `RoofFacts` (bouwlagen, daktype, zon-op-dak; top of the **solar step**) and `BuildPeriodCard` (home step, follows the `year` field, so it also works without a lookup or in the static export) |
-| `app/components/planner/lookup-context.tsx` | `LookupProvider` (in `routes/home.tsx`, around the form) keeps the last found home across steps; the fetcher lives in `AddressCheck` and dies when the home step unmounts. `useFoundHome()` returns it only while postcode/huisnummer/toevoeging still match the address it was found for. Used by the solar step (`RoofFacts`) and the home step (EP-Online "geldig tot" hint under the label picker) |
+| `app/components/planner/HouseFacts.tsx` | `RoofFacts` (bouwlagen, daktype, zon-op-dak; top of the **solar settings** in `MeasureSettings`) and `BuildPeriodCard` (`confirm` step, follows the `year` field, so it also works without a lookup or in the static export) |
+| `app/components/planner/lookup-context.tsx` | `LookupProvider` (in `routes/home.tsx`, around the form) keeps the last found home across steps; the fetcher lives in `AddressCheck` and dies when the `address` step unmounts. `useFoundHome()` returns it only while postcode/huisnummer/toevoeging still match the address it was found for. Used by the solar settings (`RoofFacts`) and the `confirm` step (found facts and EP-Online "geldig tot") |
 | `app/routes/api.address.ts` | Resource route (GET, no component). Validates with `homePlanSchema.pick(...)` and returns `data<AddressResult>()`. 400 = invalid, 502 = PDOK failure |
-| `app/components/planner/AddressCheck.tsx` | `useFetcher`. An effect on `fetcher.data` calls `setValue` for the fields it found (`type`, `year`, `area`, `woz`, `label`, `orient`, `panels`). `LookupNote` shows the result, incl. WOZ as `€ 420.000 (peildatum 1-1-2025)` |
+| `app/components/planner/AddressCheck.tsx` | `useFetcher`. An effect on `fetcher.data` handles a `found` result: it resets the scan answers and package, calls `setValue` for the fields it found (`type`, `year`, `area`, `woz`, `orient`, `panels`), derives `roofKind`, sets `label` to the registered label or `"unknown"`, and calls `onFound` to go to the next step. `LookupNote` shows the result, incl. WOZ as `€ 420.000 (peildatum 1-1-2025)` |
 | `app/root.tsx` | `addressLookup` flag (`false` when `STATIC_EXPORT=1`) |
 
 PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never from the browser.
@@ -59,7 +59,7 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
 
 | Status | When |
 | --- | --- |
-| `found` | `address`, plus `year?`, `area?`, `type?`, `woz?` + `wozPeildatum?`, `label?` + `labelValidUntil?`, `floors?`, `roofType?`, `roofPitchMax?`, `height?`, `solar?`. A field the BAG cannot supply is left out, and the form keeps the user's value |
+| `found` | `address`, plus `year?`, `area?`, `type?`, `woz?` + `wozPeildatum?`, `label?` + `labelValidUntil?`, `floors?`, `roofType?`, `roofPitchMax?`, `height?`, `solar?`. A field the BAG cannot supply is left out, and the form keeps its value. The exception is `label`: without one the form switches to `"unknown"` |
 | `not-found` | No address matches. Includes up to 12 `additions` that do exist on that number |
 | `not-residential` | `gebruiksdoel` has no `woonfunctie`, or the object is a ligplaats/standplaats |
 | `invalid` | The query failed validation |
@@ -78,7 +78,7 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
 - **`woz`**: the `vastgesteldeWaarde` with the latest `peildatum`, clamped to 50.000–5.000.000. `wozPeildatum` (YYYY-MM-DD) is shown in the note.
 - **`label`**: EP-Online `Energieklasse` of the newest `Registratiedatum`; `A+` … `A+++++` become `A`. `labelValidUntil` = `Geldig_tot` (date part).
 - **`floors`**: 3DBAG `b3_bouwlagen` (an estimate). **`height`**: `b3_h_dak_max − b3_h_maaiveld`.
-- **`roofType`**: `b3_dak_type` `slanted` → `slanted`, `horizontal`/`single horizontal` → `flat`, `multiple horizontal` → `multiple flat`; others (`no points`, `could not detect`) are left out. Labels in `roofTypes` (`address-lookup.ts`). `roofPitchMax` = steepest roof face, only for `slanted`.
+- **`roofType`**: `b3_dak_type` `slanted` → `slanted`, `horizontal`/`single horizontal` → `flat`, `multiple horizontal` → `multiple flat`; others (`no points`, `could not detect`) are left out. Labels in `roofTypes` (`address-lookup.ts`). `roofPitchMax` = steepest roof face, only for `slanted`. The client maps both flat types to `roofKind: "flat"` and everything else to `"pitched"`.
 - **`solar`** `{ orient, flatM2, pitchedM2 }` from the LoD 2.2 roof faces (`roof.ts`):
   - A face suits panels when it is flat (tilt < 10°), or tilts ≤ 60° and faces 90–270° (east–south–west). 135–225° = `south`, the rest `eastwest`.
   - `orient` = the class with the most area; nothing suitable → `north` with 0 m².

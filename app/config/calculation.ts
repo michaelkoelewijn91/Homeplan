@@ -23,8 +23,8 @@ export const defaultCalc = {
     gasKwhPerM3: 9.77,
     /** rendement van een cv-ketel */
     boilerEfficiency: 0.9,
-    /** € per jaar vastrecht voor de gasaansluiting */
-    gasStandingCharge: 290,
+    /** € per jaar vastrecht voor de gasaansluiting (Milieu Centraal, nov. 2026) */
+    gasStandingCharge: 360,
     /** € per kWh terugleververgoeding na het einde van de saldering (2027) */
     feedInTariff: 0.07,
     /** € per kWh bij publieke laadpalen */
@@ -56,6 +56,74 @@ export const defaultCalc = {
       { before: 2015, label: "B" },
     ] as { before: number; label: EnergyLabel }[],
     labelNewest: "A" as EnergyLabel,
+  },
+
+  /** Warmteverlies per bouwdeel; het energielabel kalibreert de uitkomst. */
+  building: {
+    /** effectieve graaduren per jaar (kKh), na aftrek van zon en interne warmte */
+    heatingKkh: 60,
+    /** m³ gas per persoon per jaar voor warm water */
+    hotWaterM3PerPerson: 60,
+    /** m³ gas per jaar om te koken */
+    cookingM3: 40,
+    /** kWh per jaar om elektrisch te koken */
+    electricCookingKwh: 180,
+    /** deel van het warm water dat een douche-wtw bespaart */
+    showerRecoverySaving: 0.3,
+    /** effectieve Rc-waarde per isolatieniveau (m²K/W); "geen" ligt boven de theoretische waarde omdat slecht geïsoleerde woningen in de praktijk minder stoken */
+    rc: { none: 0.7, limited: 1.3, fair: 2.5, good: 3.5, excellent: 5 },
+    /** U-waarde per glassoort (W/m²K) */
+    glassU: { single: 5.2, double: 2.8, hrpp: 1.2, triple: 0.8 },
+    /** deel van de gevelomtrek dat aan buitenlucht grenst */
+    exposure: { apartment: 0.5, terraced: 0.5, corner: 0.75, semi: 0.75, detached: 1 },
+    storeyHeight: 2.7,
+    /** m² glas per m² woonoppervlak */
+    glassShareOfFloor: 0.18,
+    groundGlassShare: 0.55,
+    /** deel van de bruto gevel dat echt geïsoleerd wordt */
+    wallNetFactor: 0.8,
+    /** een vloer grenst aan de kruipruimte, die warmer is dan buiten: zoveel van het verlies blijft over */
+    floorLossFactor: 0.5,
+    /** deel van het grondvlak met een te isoleren vloer */
+    floorShareOfFootprint: 0.8,
+    /** m² te isoleren schuin dak per m² grondvlak (de woonlaag onder het dak is vaak kleiner dan de begane grond) */
+    roofPitchFactor: 0.9,
+    /** deel van het dak dat schuin is als er ook een plat deel is */
+    pitchedShareWhenBoth: 0.7,
+    /** kWh warmte per m² woonoppervlak per jaar voor ventilatie bij factor 1 */
+    ventilationHeatKwhPerM2: 26,
+    /** warmtefactor en stroomverbruik (kWh/jaar) per ventilatiesysteem */
+    ventilation: {
+      natural: { heatFactor: 1, kwh: 0 },
+      mechanical: { heatFactor: 1, kwh: 250 },
+      demand: { heatFactor: 0.75, kwh: 180 },
+      balanced: { heatFactor: 0.3, kwh: 300 },
+    },
+  },
+
+  /**
+   * Kosten: afgeleid van Milieu Centraal (hoekwoning, nov. 2026), behalve plat dak, gevel aan binnen-/buitenzijde en
+   * ventilatie: dat zijn eigen schattingen.
+   * ISDE: tarieven 2026 van RVO. Controleer ze jaarlijks; per 2027 wijzigt de regeling.
+   */
+  measures: {
+    costPerM2: { facadeCavity: 21, facadeInner: 130, floor: 46, flatRoof: 125, pitchedRoof: 117, glazing: 214 },
+    /** vóór dit bouwjaar is er meestal geen spouw */
+    cavityFromYear: 1925,
+    cost: { ventilation: 3200, showerRecovery: 800, induction: 1600 },
+    /** ISDE per m² bij één maatregel; `facadeOther` is gevelisolatie zonder spouw */
+    isdePerM2: { facadeCavity: 5.25, facadeOther: 20.25, floor: 5.5, flatRoof: 16.25, pitchedRoof: 16.25, glazing: 25 },
+    /** factor op de isolatie-ISDE bij twee of meer isolatiemaatregelen, of isolatie met een warmtepomp */
+    isdeCombinationFactor: 2,
+    /** subsidiabele m² per maatregel; plat en schuin dak tellen samen */
+    isdeLimits: {
+      facade: { min: 10, max: 170 },
+      floor: { min: 20, max: 130 },
+      roof: { min: 20, max: 200 },
+      glazing: { min: 3, max: 45 },
+    },
+    /** vast ISDE-bedrag voor ventilatie, alleen samen met minstens één isolatiemaatregel */
+    isdeVentilation: 400,
   },
 
   solar: {
@@ -94,8 +162,8 @@ export const defaultCalc = {
     fullCop: 3.5,
     /** aanschafkosten en subsidie per type */
     none: { cost: 0, subsidy: 0 },
-    hybrid: { cost: 4800, subsidy: 2100 },
-    full: { cost: 14500, subsidy: 3500 },
+    hybrid: { cost: 6200, subsidy: 2125 },
+    full: { cost: 12000, subsidy: 3025 },
   },
 
   ev: {

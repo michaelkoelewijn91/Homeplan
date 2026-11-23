@@ -1,23 +1,21 @@
 import { useEffect, useRef } from "react";
 
-import { batteryOptions, heatPumps, homeTypes, type HomePlanInput } from "~/forms/home-plan";
+import type { HousePart } from "~/components/planner/steps/types";
+import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
 import { useTenant } from "~/tenants/context";
 import type { HouseWorld } from "./house-world";
 
 function caption(step: number, input: HomePlanInput) {
   switch (step) {
     case 0:
-      return homeTypes[input.type].label;
     case 1:
-      return "Je huidige verbruik";
+      return homeTypes[input.type].label;
     case 2:
-      return input.solarOn ? `${input.panels} zonnepanelen` : "Geen zonnepanelen";
+      return `${input.persons} ${input.persons === 1 ? "bewoner" : "bewoners"}`;
     case 3:
-      return input.battery > 0 ? `${batteryOptions.find((o) => o.value === input.battery)?.label} thuisbatterij` : "Geen batterij";
+      return "Zo staat je woning ervoor";
     case 4:
-      return heatPumps[input.hp].label;
-    case 5:
-      return !input.ev ? "Geen elektrische auto" : input.home > 0 ? "Laadpaal aan huis" : "Laden onderweg";
+      return "Na je verbeteringen";
     default:
       return "Jouw plan";
   }
@@ -29,19 +27,21 @@ export function HouseViewer({
   position,
   label,
   input,
+  focus = null,
 }: {
   step: number;
   position: number;
   label: string;
   input: HomePlanInput;
+  focus?: HousePart | null;
 }) {
   const { colors: themeColors, houseColor } = useTenant().theme;
   const colors = { accent: themeColors.accent, brand: themeColors.brand, house: houseColor };
   const containerRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HouseWorld | null>(null);
-  const latest = useRef({ step, input, colors });
+  const latest = useRef({ step, input, colors, focus });
   useEffect(() => {
-    latest.current = { step, input, colors };
+    latest.current = { step, input, colors, focus };
   });
 
   // Three.js only runs in the browser, so load it after hydration.
@@ -52,6 +52,7 @@ export function HouseViewer({
       const world = new HouseWorld(containerRef.current, latest.current.colors);
       world.setState(latest.current.input);
       world.setStep(latest.current.step);
+      world.setFocus(latest.current.focus);
       worldRef.current = world;
     });
     return () => {
@@ -69,6 +70,10 @@ export function HouseViewer({
   useEffect(() => {
     worldRef.current?.setStep(step);
   }, [step]);
+
+  useEffect(() => {
+    worldRef.current?.setFocus(focus);
+  }, [focus]);
 
   return (
     <div className="relative h-[300px] overflow-hidden rounded-[28px] border border-line-soft bg-[radial-gradient(120%_90%_at_50%_10%,white_0%,var(--color-surface)_70%)] sm:h-[340px]">

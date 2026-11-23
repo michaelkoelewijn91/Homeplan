@@ -1,4 +1,5 @@
 import { defaultCalc } from "~/config/calculation";
+import { defaultPackages } from "~/forms/building";
 import { optionalSteps } from "~/forms/home-plan";
 import { tenantSchema, type Tenant } from "./schema";
 
@@ -59,6 +60,7 @@ export const defaultTenant: Tenant = tenantSchema.parse({
   },
 
   steps: [...optionalSteps],
+  packages: defaultPackages,
   calc: defaultCalc,
   inputDefaults: {},
   schemes: [],

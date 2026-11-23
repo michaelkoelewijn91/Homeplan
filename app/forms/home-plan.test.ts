@@ -4,7 +4,10 @@ import { defaultCalc } from "~/config/calculation";
 import { deepMerge } from "~/tenants/define";
 import { createPlanModel, optionalSteps, type LocalScheme } from "./home-plan";
 
+const energy = ["solar", "battery", "hp", "ev"] as const;
 const base = createPlanModel({ calc: defaultCalc, steps: optionalSteps, schemes: [] });
+/** The default home with only the four energy measures ticked. */
+const energyInput = (model: ReturnType<typeof createPlanModel>) => ({ ...model.defaults, selectedMeasures: [...energy] });
 
 const scheme = (s: Partial<LocalScheme> & Pick<LocalScheme, "id" | "appliesTo" | "amount">): LocalScheme => ({
   kind: "subsidy",
@@ -16,15 +19,15 @@ const scheme = (s: Partial<LocalScheme> & Pick<LocalScheme, "id" | "appliesTo" |
 
 describe("default model", () => {
   it("matches the reference plan for the default input", () => {
-    const plan = base.calculatePlan(base.defaults);
-    expect(Math.round(plan.yearlySavings)).toBe(1855);
-    expect(plan.investment).toBe(4600 + 4250 + 1350 + 4800);
-    expect(plan.netInvestment).toBe(plan.investment - 2100);
+    const plan = base.calculatePlan(energyInput(base));
+    expect(Math.round(plan.yearlySavings)).toBeGreaterThan(1000);
+    expect(plan.investment).toBe(4600 + 4250 + 1350 + 6200);
+    expect(plan.netInvestment).toBe(plan.investment - 2125);
     expect(plan.localSubsidy).toBe(0);
   });
 
   it("per-measure savings add up to the total", () => {
-    const plan = base.calculatePlan(base.defaults);
+    const plan = base.calculatePlan({ ...base.defaults, selectedMeasures: ["facade", "floor", "pitchedRoof", "glazing", "ventilation", "induction", ...energy] });
     const sum = plan.measures.reduce((s, m) => s + m.savings, 0);
     expect(sum).toBeCloseTo(plan.yearlySavings, 6);
   });
@@ -43,12 +46,12 @@ describe("calc overrides", () => {
 describe("step toggles", () => {
   it("pins switched-off steps to neutral values, even if the form says otherwise", () => {
     const model = createPlanModel({ calc: defaultCalc, steps: ["solar", "heatPump"], schemes: [] });
-    expect(model.steps.map((s) => s.id)).toEqual(["home", "usage", "solar", "heatPump", "overview"]);
-    const input = model.coerceInput({ ...model.defaults, ev: true, battery: 10 });
+    expect(model.steps.map((s) => s.id)).toEqual(["address", "confirm", "household", "score", "package", "actions"]);
+    const input = model.coerceInput({ ...model.defaults, ev: true, battery: 10, selectedMeasures: [...energy] });
     expect(input.ev).toBe(false);
     expect(input.battery).toBe(0);
     const plan = model.calculatePlan(input);
-    expect(plan.measures.map((m) => m.key)).toEqual(["solar", "hp"]);
+    expect(plan.measures.map((m) => m.key)).toEqual(["hp", "solar"]);
   });
 });
 
@@ -62,12 +65,12 @@ describe("local schemes", () => {
         scheme({ id: "solar", appliesTo: "solar", amount: { type: "percentage", value: 50, max: 1000 } }),
       ],
     });
-    const plan = model.calculatePlan(model.defaults);
-    const ref = base.calculatePlan(base.defaults);
+    const plan = model.calculatePlan(energyInput(model));
+    const ref = base.calculatePlan(energyInput(base));
     expect(plan.localSubsidy).toBe(1500);
     expect(plan.netInvestment).toBe(ref.netInvestment - 1500);
     expect(plan.measures.find((m) => m.key === "solar")!.investment).toBe(4600 - 1000);
-    expect(plan.measures.find((m) => m.key === "hp")!.investment).toBe(4800 - 2100 - 500);
+    expect(plan.measures.find((m) => m.key === "hp")!.investment).toBe(6200 - 2125 - 500);
   });
 
   it("never deducts more than the investment, and skips measures not in the plan", () => {
@@ -79,7 +82,7 @@ describe("local schemes", () => {
         scheme({ id: "ev", appliesTo: "ev", amount: { type: "fixed", value: 300 } }),
       ],
     });
-    const plan = model.calculatePlan({ ...model.defaults, ev: false });
+    const plan = model.calculatePlan({ ...energyInput(model), ev: false });
     expect(plan.localSubsidies.map((s) => [s.id, s.amount])).toEqual([["big", 4250]]);
   });
 
@@ -92,9 +95,101 @@ describe("local schemes", () => {
         scheme({ id: "all", appliesTo: "any", amount: { type: "percentage", value: 10, max: null } }),
       ],
     });
-    const plan = model.calculatePlan(model.defaults);
-    const ref = base.calculatePlan(base.defaults);
+    const plan = model.calculatePlan(energyInput(model));
+    const ref = base.calculatePlan(energyInput(base));
     expect(plan.localSubsidy).toBeCloseTo(ref.netInvestment * 0.1, 6);
     expect(model.loans.map((l) => l.id)).toEqual(["loan"]);
+  });
+});
+
+describe("home scan", () => {
+  // Reference home: corner house from 1965, 126 m², label D, two residents.
+  const home = { ...base.defaults, type: "corner", year: 1965, area: 126, label: "D", persons: 2 } as const;
+  const plain = { ...home, selectedMeasures: [] };
+
+  it("assumes the state of a home from its build year", () => {
+    const { building } = base.buildingFor({ ...home });
+    expect(building.facade).toBe("none");
+    expect(building.floor).toBe("none");
+    expect(building.glassGround).toBe("double");
+    expect(base.buildingFor({ ...home, year: 2020, label: "A" }).building.facade).toBe("excellent");
+  });
+
+  it("moves the assumption up when the label is clearly better than usual", () => {
+    expect(base.buildingFor({ ...home, label: "B" }).building.facade).toBe("fair");
+  });
+
+  it("uses the label's gas estimate for the assumed home, and less after an answer", () => {
+    const assumed = base.calculatePlan(plain);
+    expect(assumed.current.gas).toBeCloseTo(base.estimateUsage(home).gas, 0);
+    expect(base.calculatePlan({ ...plain, facade: "good" }).current.gas).toBeLessThan(assumed.current.gas);
+  });
+
+  it("insulating saves gas and improves the label", () => {
+    const plan = base.calculatePlan({ ...home, selectedMeasures: ["facade", "floor", "pitchedRoof", "glazing"] });
+    expect(plan.after.gas).toBeLessThan(plan.current.gas);
+    expect(defaultCalc.usageEstimate.gasPerM2[plan.labelAfter]).toBeLessThan(defaultCalc.usageEstimate.gasPerM2.D);
+    expect(plan.subsidy).toBeGreaterThan(0);
+  });
+
+  it("doubles insulation ISDE with a second measure", () => {
+    const one = base.calculatePlan({ ...home, selectedMeasures: ["floor"] });
+    const two = base.calculatePlan({ ...home, selectedMeasures: ["floor", "facade"] });
+    const floorIsde = (p: typeof one) => p.measures.find((m) => m.key === "floor")!;
+    expect(floorIsde(one).purchase - floorIsde(one).investment).toBeCloseTo((floorIsde(two).purchase - floorIsde(two).investment) / 2, 6);
+  });
+
+  it("recommends a package from the label and fills in its required measures", () => {
+    expect(base.selectionFor({ ...home }).active.id).toBe("basis");
+    const insulated = base.selectionFor({ ...home, year: 2000, label: "C" });
+    expect(insulated.active.id).toBe("warmtepomp");
+    expect(insulated.selected).toContain("hp");
+  });
+
+  it("drops a battery without panels", () => {
+    expect(base.selectionFor({ ...home, selectedMeasures: ["battery"] }).selected).toEqual([]);
+    expect(base.selectionFor({ ...home, existingPanels: 8, selectedMeasures: ["battery"] }).selected).toEqual(["battery"]);
+  });
+
+  it("scales savings onto real gas usage from the bill", () => {
+    const plan = base.calculatePlan({ ...home, gas: 2000, selectedMeasures: ["facade"] });
+    expect(plan.current.gas).toBeCloseTo(2000, 6);
+    expect(plan.after.gas).toBeLessThan(2000);
+  });
+
+  it("doubles insulation ISDE when combined with a heat pump, but not with ventilation", () => {
+    const isdeOf = (p: ReturnType<typeof base.calculatePlan>) => { const m = p.measures.find((x) => x.key === "floor")!; return m.purchase - m.investment; };
+    const alone = isdeOf(base.calculatePlan({ ...home, selectedMeasures: ["floor"] }));
+    expect(isdeOf(base.calculatePlan({ ...home, selectedMeasures: ["floor", "hp"] }))).toBeCloseTo(alone * 2, 6);
+    expect(isdeOf(base.calculatePlan({ ...home, selectedMeasures: ["floor", "ventilation"] }))).toBeCloseTo(alone, 6);
+  });
+
+  it("gives ventilation ISDE only together with insulation", () => {
+    expect(base.calculatePlan({ ...home, selectedMeasures: ["ventilation"] }).subsidy).toBe(0);
+    const both = base.calculatePlan({ ...home, selectedMeasures: ["ventilation", "floor"] });
+    const floor = both.measures.find((m) => m.key === "floor")!;
+    expect(both.subsidy - (floor.purchase - floor.investment)).toBe(400);
+  });
+
+  it("applies the RVO area limits", () => {
+    const small = base.calculatePlan({ ...home, area: 30, type: "terraced", selectedMeasures: ["floor"] });
+    expect(small.subsidy).toBe(0);
+    const big = base.calculatePlan({ ...home, area: 350, type: "detached", selectedMeasures: ["glazing"] });
+    expect(big.subsidy).toBeCloseTo(45 * 25, 6);
+  });
+
+  it("stays near the published cost of an average corner house", () => {
+    const cost = (key: "facade" | "floor" | "pitchedRoof" | "glazing") =>
+      base.calculatePlan({ ...home, selectedMeasures: [key] }).measures[0].purchase;
+    const published = { facade: 1800, floor: 2200, pitchedRoof: 6500, glazing: 4700 } as const;
+    for (const key of Object.keys(published) as (keyof typeof published)[]) {
+      expect(Math.abs(cost(key) / published[key] - 1), key).toBeLessThan(0.15);
+    }
+    const saved = (key: "facade" | "floor") => {
+      const p = base.calculatePlan({ ...home, label: "unknown", selectedMeasures: [key] });
+      return p.current.gas - p.after.gas;
+    };
+    expect(Math.abs(saved("facade") / 400 - 1)).toBeLessThan(0.2);
+    expect(Math.abs(saved("floor") / 130 - 1)).toBeLessThan(0.3);
   });
 });

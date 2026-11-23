@@ -72,6 +72,18 @@ describe("defineTenant", () => {
     );
   });
 
+  it("rejects packages with measures that are switched off", () => {
+    expect(() => defineTenant({ slug: "x", hosts: [], brand: { name: "X" }, steps: ["solar"] })).toThrow(/staat uit in steps/);
+    const t = defineTenant({
+      slug: "x",
+      hosts: [],
+      brand: { name: "X" },
+      steps: ["solar"],
+      packages: [{ id: "isoleren", name: "Isoleren", description: "Alleen isoleren.", required: ["facade"], optional: ["solar"], recommendWhen: null }],
+    });
+    expect(t.packages).toHaveLength(1);
+  });
+
   it("merges deeply over the default tenant", () => {
     const t = defineTenant({ slug: "x", hosts: [], brand: { name: "X" }, calc: { solar: { costFixed: 1 } } });
     expect(t.calc.solar.costFixed).toBe(1);

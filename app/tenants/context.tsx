@@ -20,6 +20,7 @@ export function planModelFor(tenant: Tenant): PlanModel {
       steps: tenant.steps,
       schemes: tenant.schemes,
       inputDefaults: tenant.inputDefaults,
+      packages: tenant.packages,
     });
     models.set(tenant, model);
   }

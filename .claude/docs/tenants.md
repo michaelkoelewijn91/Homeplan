@@ -6,7 +6,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 
 | File | Role |
 | --- | --- |
-| `app/tenants/schema.ts` | Zod `tenantSchema` + `Tenant` / `TenantOverride` types: brand, meta, theme, copy, steps, calc, inputDefaults, schemes |
+| `app/tenants/schema.ts` | Zod `tenantSchema` + `Tenant` / `TenantOverride` types: brand, meta, theme, copy, steps, packages, calc, inputDefaults, schemes |
 | `app/tenants/default.ts` | The base product. New config keys get their default here |
 | `app/tenants/define.ts` | `defineTenant(override)`: deep merge over default (arrays replace) + validation |
 | `app/tenants/<slug>.ts` | One file per municipality (`kaag-en-braassem.ts` is the reference example) |
@@ -38,16 +38,17 @@ Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [a
 - **Brand**: name, logo (`null` = built-in house mark), favicon, "Mogelijk gemaakt door Homeplan".
 - **Theme**: 12 base colours + font families + font stylesheet + `houseColor` (the user's home in the 3D scene; a soft pastel). Shades (hover, borders, dark panel) are derived in `app/app.css` with `color-mix()`, so a tenant never supplies them. `ink` must stay dark (white text and the live-estimate panel sit on it).
 - **Copy**: first-step intro, WOZ hint, extra disclaimer, help CTA (e.g. energy desk), footer text and links. Generic UI text stays in the components; there is no i18n.
-- **Steps**: `steps` lists the optional steps that are on (`solar`, `battery`, `heatPump`, `ev`). Battery needs solar. A switched-off step's inputs are pinned to "not in plan" (`createPlanModel` in `app/forms/home-plan.ts`).
+- **Energy measures**: `steps` lists the energy measures that are on (`solar`, `battery`, `heatPump`, `ev`). The six scan steps (`address`, `confirm`, `household`, `score`, `package`, `actions`) are always shown. Battery needs solar. A switched-off measure is pinned to "not in plan" (`createPlanModel` in `app/forms/home-plan.ts`).
+- **Packages**: `packages` lists the improvement packages (`required`, `optional`, declarative `recommendWhen`; see `app/forms/building.ts`). The array replaces the default, and a package may not name a measure that is off in `steps`. The first package whose rule matches is recommended, otherwise the first package.
 - **Calc**: any number in `app/config/calculation.ts` (`defaultCalc`), including starting energy prices.
 - **inputDefaults**: starting form values (home type, WOZ…).
-- **Schemes**: municipal subsidies (fixed or capped percentage, per measure or on the total) are deducted from the investment and payback; loans are shown as information only. National ISDE stays in `calc.heatPump`.
+- **Schemes**: municipal subsidies (fixed or capped percentage, per measure or on the total) are deducted from the investment and payback; loans are shown as information only. `appliesTo` is any measure key from `app/forms/building.ts`, or `any`. National ISDE is in `calc.heatPump` and `calc.measures`; its rules are in [home-scan.md](home-scan.md).
 
 ## Rules when changing code
 
 - Colours: use theme tokens only (`bg-brand`, `text-muted-strong`, …). ESLint fails on `[#hex]` / `rgba(` in `.tsx`. The EU energy-label colours are the one deliberate exception.
 - Numbers used in the calculation belong in `defaultCalc`, read through `usePlanModel().calc`, never imported statically in components.
-- Components never branch on the tenant (`if (tenant.slug === …)` is forbidden). They read `useTenant()` (brand, copy, theme) and `usePlanModel()` (calc, steps, defaults, calculation, schemes). Anything that must differ per municipality becomes a field in `schema.ts` with its default in `default.ts`; tenant-specific text goes in `copy`.
-- Steps have fixed ids (`allSteps` in `app/forms/home-plan.ts`). The 3D scene uses the fixed step index, not the position in the filtered list.
+- Components never branch on the tenant (`if (tenant.slug === …)` is forbidden). They read `useTenant()` (brand, copy, theme) and `usePlanModel()` (calc, steps, defaults, calculation, packages, schemes). Anything that must differ per municipality becomes a field in `schema.ts` with its default in `default.ts`; tenant-specific text goes in `copy`.
+- Steps have fixed ids and positions (`allSteps` in `app/forms/home-plan.ts`), and the 3D scene uses that index. See [home-scan.md](home-scan.md) for the flow.
 - Everything in a tenant must stay serializable: it travels from the root loader to the client.
 - After changing tenants or the schema: `pnpm tenants:check`, `pnpm test`, `pnpm typecheck`, `pnpm lint`. Human-facing docs: [README](../../README.md).

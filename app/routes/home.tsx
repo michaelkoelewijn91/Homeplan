@@ -8,14 +8,14 @@ import { ChevronLeftIcon, ChevronRightIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
 import { LookupProvider } from "~/components/planner/lookup-context";
 import { StepNav } from "~/components/planner/StepNav";
-import { BatteryStep } from "~/components/planner/steps/BatteryStep";
-import { EvStep } from "~/components/planner/steps/EvStep";
-import { HeatPumpStep } from "~/components/planner/steps/HeatPumpStep";
-import { HomeStep } from "~/components/planner/steps/HomeStep";
-import { OverviewStep } from "~/components/planner/steps/OverviewStep";
-import { SolarStep } from "~/components/planner/steps/SolarStep";
-import { UsageStep } from "~/components/planner/steps/UsageStep";
-import { allSteps, homePlanSchema, type HomePlan, type HomePlanInput, type StepId } from "~/forms/home-plan";
+import { ActionsStep } from "~/components/planner/steps/ActionsStep";
+import { AddressStep } from "~/components/planner/steps/AddressStep";
+import { ConfirmStep } from "~/components/planner/steps/ConfirmStep";
+import { HouseholdStep } from "~/components/planner/steps/HouseholdStep";
+import { PackageStep } from "~/components/planner/steps/PackageStep";
+import { ScoreStep } from "~/components/planner/steps/ScoreStep";
+import type { HousePart, StepProps } from "~/components/planner/steps/types";
+import { allSteps, homePlanSchema, type HomePlanInput, type StepId } from "~/forms/home-plan";
 import { usePlanModel, useTenant } from "~/tenants/context";
 import { defaultTenant } from "~/tenants/default";
 import type { Tenant } from "~/tenants/schema";
@@ -33,14 +33,13 @@ export function meta({ matches }: Route.MetaArgs) {
   ];
 }
 
-const stepComponents: Record<StepId, (props: { plan: HomePlan }) => React.ReactNode> = {
-  home: HomeStep,
-  usage: UsageStep,
-  solar: SolarStep,
-  battery: BatteryStep,
-  heatPump: HeatPumpStep,
-  ev: EvStep,
-  overview: OverviewStep,
+const stepComponents: Record<StepId, (props: StepProps) => React.ReactNode> = {
+  address: AddressStep,
+  confirm: ConfirmStep,
+  household: HouseholdStep,
+  score: ScoreStep,
+  package: PackageStep,
+  actions: ActionsStep,
 };
 
 export default function Home() {
@@ -56,6 +55,7 @@ export default function Home() {
   });
   const [step, setStep] = useState(0);
   const [maxReached, setMaxReached] = useState(0);
+  const [focusPart, setFocusPart] = useState<HousePart | null>(null);
 
   // Recompute on every change; invalid fields fall back to their defaults while typing.
   const values = useWatch({ control: form.control });
@@ -68,6 +68,7 @@ export default function Home() {
   const stepValid = parsed.success || !parsed.error.issues.some((issue) => stepFields.includes(String(issue.path[0])));
 
   const goTo = (next: number) => {
+    setFocusPart(null);
     setStep(next);
     setMaxReached((max) => Math.max(max, next));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -84,10 +85,15 @@ export default function Home() {
   };
 
   const StepComponent = stepComponents[current.id];
+  // Before the package step the house shows today's situation; from there on it follows the ticked measures.
+  const showsPlan = current.id === "package" || current.id === "actions";
+  const houseInput: HomePlanInput = showsPlan
+    ? { ...plan.effectiveInput, solarOn: plan.effectiveInput.solarOn || input.existingPanels > 0, panels: plan.effectiveInput.solarOn ? plan.effectiveInput.panels + input.existingPanels : input.existingPanels }
+    : { ...input, solarOn: input.existingPanels > 0, panels: input.existingPanels, battery: 0, ev: false, hp: "none" };
 
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-[clamp(16px,4vw,48px)]">
+      <header className="flex flex-wrap print:hidden items-center justify-between gap-4 px-4 py-5 sm:px-[clamp(16px,4vw,48px)]">
         <BrandLogo brand={tenant.brand} />
         <div className="flex items-center gap-4">
           <span className="text-sm text-muted-strong">
@@ -109,15 +115,18 @@ export default function Home() {
         </div>
       </header>
 
-      <StepNav steps={steps} current={step} maxReached={maxReached} onSelect={goTo} />
+      <div className="print:hidden">
+        <StepNav steps={steps} current={step} maxReached={maxReached} onSelect={goTo} />
+      </div>
 
       <main className="grid w-full flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)] lg:grid-rows-[auto_1fr] px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
-        <div className="lg:col-start-2 lg:row-start-1">
+        <div className="lg:col-start-2 lg:row-start-1 print:hidden">
           <HouseViewer
             step={allSteps.findIndex((s) => s.id === current.id)}
             position={step + 1}
             label={current.label}
-            input={input}
+            input={houseInput}
+            focus={focusPart}
           />
         </div>
 
@@ -131,9 +140,9 @@ export default function Home() {
               }}
               className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1 rounded-[28px] border border-line-soft bg-white p-6 sm:p-[clamp(24px,4vw,56px)]"
             >
-              <StepComponent plan={plan} />
+              <StepComponent plan={plan} onNext={() => void next()} onFocusPart={setFocusPart} />
 
-              <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-4 rounded-b-[28px] border-t border-line-soft bg-white px-6 py-6 sm:-mx-[clamp(24px,4vw,56px)] sm:-mb-[clamp(24px,4vw,56px)] sm:px-[clamp(24px,4vw,56px)] sm:py-[clamp(20px,2.5vw,32px)]">
+              <div className="print:hidden sticky bottom-0 z-10 -mx-6 -mb-6 flex items-center justify-between gap-4 rounded-b-[28px] border-t border-line-soft bg-white px-6 py-6 sm:-mx-[clamp(24px,4vw,56px)] sm:-mb-[clamp(24px,4vw,56px)] sm:px-[clamp(24px,4vw,56px)] sm:py-[clamp(20px,2.5vw,32px)]">
                 <div>
                   {step > 0 && (
                     <button
@@ -151,7 +160,14 @@ export default function Home() {
                   disabled={step < lastStep && !stepValid}
                   className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
-                  {step < lastStep ? `Verder naar ${steps[step + 1].label.toLowerCase()}` : "Opnieuw beginnen"}
+                  {step < lastStep ? (
+                    <>
+                      <span className="sm:hidden">Verder</span>
+                      <span className="hidden sm:inline">Verder naar {steps[step + 1].label.toLowerCase()}</span>
+                    </>
+                  ) : (
+                    "Opnieuw beginnen"
+                  )}
                   <ChevronRightIcon />
                 </button>
               </div>
@@ -159,7 +175,7 @@ export default function Home() {
           </LookupProvider>
         </FormProvider>
 
-        <LiveEstimate plan={plan} />
+        <LiveEstimate plan={plan} stepId={current.id} />
       </main>
 
       <SiteFooter />

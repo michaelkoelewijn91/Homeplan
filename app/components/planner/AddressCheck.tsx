@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useFetcher, useRouteLoaderData } from "react-router";
 
+import { buildingFields } from "~/forms/building";
 import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
 import { addressLookupPath, type AddressQuery, type AddressResult } from "~/lib/address-lookup";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import type { loader as rootLoader } from "~/root";
 import { hintClass, Note, questionClass, TextInput } from "./fields";
-import { useAddressRevealed, useRememberLookup } from "./lookup-context";
+import { useRememberLookup } from "./lookup-context";
 import { SearchIcon, SpinnerIcon } from "./icons";
 
 const formatPostcode = (value: string) =>
@@ -19,13 +20,12 @@ const addressFields = ["postcode", "houseNumber", "houseNumberAddition"] as cons
 const fillOptions = { shouldValidate: true, shouldDirty: true } as const;
 
 /** Postcode + huisnummer check: looks the home up in the Kadaster BAG (via /api/address) and fills in the home details. */
-export function AddressCheck() {
+export function AddressCheck({ onFound }: { onFound?: () => void }) {
   const { register, trigger, getValues, setValue, formState } = useFormContext<HomePlanInput>();
   const lookupAvailable = useRouteLoaderData<typeof rootLoader>("root")?.addressLookup ?? false;
   const { calc } = usePlanModel();
   const fetcher = useFetcher<AddressResult>();
   const remember = useRememberLookup();
-  const [, reveal] = useAddressRevealed();
   // The address the last lookup was sent for, so the planner can tell when the result no longer applies.
   const sentQuery = useRef<AddressQuery | null>(null);
   // Hidden again once the address is edited, so an old answer never sits next to a new address.
@@ -38,19 +38,28 @@ export function AddressCheck() {
   useEffect(() => {
     const data = fetcher.data;
     if (!data || !sentQuery.current) return;
-    reveal();
     remember(sentQuery.current, data.status === "found" ? data : null);
     if (data.status !== "found") return;
+    // A new home: forget answers about the previous one.
+    for (const field of buildingFields) {
+      if (field === "roofKind") continue;
+      setValue(field, field === "existingPanels" ? 0 : null, fillOptions);
+    }
+    setValue("packageId", null, fillOptions);
+    setValue("selectedMeasures", null, fillOptions);
+    setValue("roofKind", data.roofType === "flat" || data.roofType === "multiple flat" ? "flat" : "pitched", fillOptions);
     if (data.type) setValue("type", data.type, fillOptions);
     if (data.year) setValue("year", data.year, fillOptions);
     if (data.area) setValue("area", data.area, fillOptions);
     if (data.woz) setValue("woz", data.woz, fillOptions);
-    if (data.label) setValue("label", data.label, fillOptions);
+    // No registered label: estimate it from the build year instead of keeping the form's starting value.
+    setValue("label", data.label ?? "unknown", fillOptions);
     if (data.solar) {
       setValue("orient", data.solar.orient, fillOptions);
       const panels = maxPanelsFor(data.solar, calc.solar);
       if (panels >= 4) setValue("panels", Math.min(panels, 40), fillOptions);
     }
+    onFound?.();
     // Only on a new answer; `remember` and the calc don't change while the lookup is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.data]);
@@ -59,7 +68,6 @@ export function AddressCheck() {
     if (!(await trigger([...addressFields], { shouldFocus: true }))) return;
     if (!lookupAvailable) {
       setUnavailable(true);
-      reveal();
       return;
     }
     const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
@@ -86,8 +94,8 @@ export function AddressCheck() {
         void check();
       }}
     >
-      <legend className={`${questionClass} mb-3.5`}>Wat is je adres?</legend>
-      <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_11rem]">
+      <legend className={`${questionClass} mb-3.5`}>Waar woon je?</legend>
+      <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_13rem]">
         <TextInput
           label="Postcode"
           labelClassName={`${hintClass} mb-1.5 block font-medium`}
@@ -139,7 +147,7 @@ export function AddressCheck() {
           ) : (
             <>
               <SearchIcon size={16} />
-              Zoek woning
+              Zoek mijn woning
             </>
           )}
         </button>
@@ -147,7 +155,7 @@ export function AddressCheck() {
       <div aria-live="polite">
         {unavailable && (
           <Note>
-            Automatisch ophalen van woninggegevens is hier niet beschikbaar. Vul de gegevens hieronder zelf in.
+            Automatisch ophalen van woninggegevens is hier niet beschikbaar. Ga verder en vul de gegevens zelf in.
           </Note>
         )}
         {result && <LookupNote result={result} />}
@@ -192,13 +200,13 @@ function LookupNote({ result }: { result: AddressResult }) {
           We vinden dit adres niet in het Kadaster.{" "}
           {result.additions.length
             ? `Op dit huisnummer bestaan toevoegingen zoals ${listFormat.format(result.additions)}. Controleer je toevoeging.`
-            : "Controleer je postcode en huisnummer, of vul de gegevens hieronder zelf in."}
+            : "Controleer je postcode en huisnummer, of ga verder en vul de gegevens zelf in."}
         </Note>
       );
     case "not-residential":
       return (
         <Note kind="warning">
-          {result.address} is volgens het Kadaster geen woning. Controleer je adres of vul de gegevens hieronder zelf in.
+          {result.address} is volgens het Kadaster geen woning. Controleer je adres of ga verder en vul de gegevens zelf in.
         </Note>
       );
     default:

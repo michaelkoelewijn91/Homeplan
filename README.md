@@ -1,6 +1,8 @@
 # Homeplan — whitelabel rekentool
 
-Rekentool waarmee bewoners in een paar stappen zien wat zonnepanelen, een thuisbatterij, een warmtepomp en thuis laden opleveren. De tool is whitelabel: één deployment bedient meerdere gemeenten, elk met een eigen huisstijl, eigen teksten, eigen regelingen en eigen rekenwaarden.
+Woningscan waarmee bewoners in zes stappen zien hoe hun woning ervoor staat, welk verbeterpakket past en wat dat kost en oplevert: adres, woning, huishouden, woningscore, verbeterpakket en vervolgstappen. Isolatie, installaties, zonnepanelen, batterij, warmtepomp en thuis laden zijn maatregelen binnen een pakket. De tool is whitelabel: één deployment bedient meerdere gemeenten, elk met een eigen huisstijl, eigen teksten, eigen pakketten, eigen regelingen en eigen rekenwaarden.
+
+Flow, rekenmodel, ISDE-regels en bronnen: [.claude/docs/home-scan.md](.claude/docs/home-scan.md).
 
 ## Aan de slag
 
@@ -71,7 +73,7 @@ export default defineTenant({
 });
 ```
 
-Bij het samenvoegen worden objecten diep gemerged. Lijsten (`hosts`, `steps`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
+Bij het samenvoegen worden objecten diep gemerged. Lijsten (`hosts`, `steps`, `packages`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
 
 ## Wat je per gemeente kunt instellen
 
@@ -81,8 +83,9 @@ Bij het samenvoegen worden objecten diep gemerged. Lijsten (`hosts`, `steps`, `s
 | **Meta** | `meta.title`, `description`, `ogImage` | Paginatitel en deelafbeelding. |
 | **Kleuren** | `theme.colors` | 12 basiskleuren, zie hieronder. |
 | **Fonts** | `theme.fonts.sans`, `display`, `stylesheet` | `stylesheet` is een Google Fonts-URL, een zelf-gehost CSS-bestand onder `/tenants/<slug>/`, of `null` voor systeemfonts. |
-| **Teksten** | `copy.homeIntro`, `wozHint`, `disclaimer`, `help`, `footer` | `help` is een kaart op het overzicht, bijv. voor het Energieloket. `disclaimer` wordt achter de standaardtekst gezet. |
-| **Stappen** | `steps` | Welke optionele stappen aan staan: `solar`, `battery`, `heatPump`, `ev`. Woning, Verbruik en Overzicht staan altijd aan. De batterij vereist zonnepanelen. |
+| **Teksten** | `copy.homeIntro`, `wozHint`, `disclaimer`, `help`, `footer` | `help` is een kaart bij de vervolgstappen, bijv. voor het Energieloket. `disclaimer` wordt achter de standaardtekst gezet. |
+| **Energiemaatregelen** | `steps` | Welke energiemaatregelen beschikbaar zijn: `solar`, `battery`, `heatPump`, `ev`. De zes scanstappen staan altijd aan. De batterij vereist zonnepanelen. |
+| **Pakketten** | `packages` | Verbeterpakketten met `required`, `optional` en `recommendWhen`. De lijst vervangt de standaard en mag geen maatregel noemen die in `steps` uit staat. |
 | **Rekenwaarden** | `calc` | Elk getal uit [app/config/calculation.ts](app/config/calculation.ts) kan overschreven worden, ook de startprijzen voor stroom en gas (`calc.prices`). |
 | **Startwaarden** | `inputDefaults` | Waarmee het formulier begint, bijv. `{ type: "corner", woz: 350_000 }`. |
 | **Regelingen** | `schemes` | Gemeentelijke subsidies en leningen, zie hieronder. |
@@ -111,7 +114,7 @@ schemes: [
     name: "Subsidie warmtepomp",
     description: "Aanvulling op de ISDE.",
     url: "https://…",
-    appliesTo: "hp",                 // "solar" | "battery" | "hp" | "ev" | "any"
+    appliesTo: "hp",                 // een maatregel uit app/forms/building.ts, of "any"
     amount: { type: "fixed", value: 750 },
     // of: { type: "percentage", value: 15, max: 600 }   (max: null = geen plafond)
   },
@@ -123,7 +126,7 @@ schemes: [
   - Een subsidie is nooit hoger dan de investering.
   - Een subsidie telt alleen mee als de maatregel in het plan zit.
 - Een **loan** wordt alleen als informatie getoond en verandert de berekening niet.
-- De landelijke ISDE-subsidie blijft in `calc.heatPump`.
+- De landelijke ISDE-subsidie staat in `calc.heatPump` en `calc.measures`.
 
 ## Regels voor ontwikkelaars
 
