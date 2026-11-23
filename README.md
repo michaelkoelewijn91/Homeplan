@@ -29,10 +29,11 @@ app/tenants/
   schema.ts            alle instelbare velden + validatie (Zod)
   default.ts           de basis (Homeplan)
   define.ts            defineTenant(): voegt een override samen met de basis en valideert
-  kaag-en-braassem.ts  echte gemeente, gebruik als voorbeeld
   registry.ts          lijst van alle tenants
   resolve.server.ts    kiest de tenant per request
   context.tsx          useTenant(), usePlanModel()
+  configs/             één bestand per gemeente
+    kaag-en-braassem.ts  echte gemeente, gebruik als voorbeeld
 public/tenants/<slug>/ logo, favicon, og-image, eventueel fonts
 ```
 
@@ -50,7 +51,7 @@ De server kijkt in deze volgorde:
 
 ## Een gemeente toevoegen
 
-1. Kopieer [app/tenants/kaag-en-braassem.ts](app/tenants/kaag-en-braassem.ts) naar `app/tenants/<slug>.ts`. Vul `slug`, `hosts` en `brand.name` in, en daarnaast alleen wat afwijkt van de standaard.
+1. Kopieer [app/tenants/configs/kaag-en-braassem.ts](app/tenants/configs/kaag-en-braassem.ts) naar `app/tenants/configs/<slug>.ts`. Vul `slug`, `hosts` en `brand.name` in, en daarnaast alleen wat afwijkt van de standaard.
 2. Zet logo, favicon en eventueel een og-image in `public/tenants/<slug>/`. Verwijs ernaar als `/tenants/<slug>/logo.svg`.
 3. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts).
 4. Draai `pnpm tenants:check`.

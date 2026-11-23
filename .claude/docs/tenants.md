@@ -9,7 +9,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 | `app/tenants/schema.ts` | Zod `tenantSchema` + `Tenant` / `TenantOverride` types: brand, meta, theme, copy, steps, packages, calc, inputDefaults, schemes |
 | `app/tenants/default.ts` | The base product. New config keys get their default here |
 | `app/tenants/define.ts` | `defineTenant(override)`: deep merge over default (arrays replace) + validation |
-| `app/tenants/<slug>.ts` | One file per municipality (`kaag-en-braassem.ts` is the reference example) |
+| `app/tenants/configs/<slug>.ts` | One file per municipality (`kaag-en-braassem.ts` is the reference example) |
 | `app/tenants/registry.ts` | List of all tenants; host → tenant lookup |
 | `app/tenants/resolve.server.ts` | Picks the tenant per request (used by the `root.tsx` loader) |
 | `app/tenants/context.tsx` | `useTenant()`, `usePlanModel()`, `themeCss()` |
@@ -26,7 +26,7 @@ The app is one deployment serving many municipalities. "Homeplan" is just the **
 
 Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [add-tenant skill](../skills/add-tenant/SKILL.md).
 
-1. Copy `app/tenants/kaag-en-braassem.ts` to `app/tenants/<slug>.ts`; set `slug`, `hosts`, `brand.name`. Only specify what differs from the default.
+1. Copy `app/tenants/configs/kaag-en-braassem.ts` to `app/tenants/configs/<slug>.ts`; set `slug`, `hosts`, `brand.name`. Only specify what differs from the default.
 2. Put assets in `public/tenants/<slug>/` and reference them as `/tenants/<slug>/…`.
 3. Add it to the `tenants` array in `app/tenants/registry.ts`.
 4. Run `pnpm tenants:check`: schema, calc numbers ≥ 0, assets exist, unique hosts/slugs, WCAG AA contrast of the colour pairs.

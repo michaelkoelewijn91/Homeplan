@@ -5,7 +5,7 @@ description: Add a new municipality (gemeente / tenant) to the whitelabel planne
 
 # Add a municipality (tenant)
 
-Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
+Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/configs/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
 
 Input: municipality name + website URL. Slug = kebab-case name (`kaag-en-braassem`).
 
@@ -40,7 +40,7 @@ file public/tenants/<slug>/*.bin   # then rename to the real extension (.svg/.pn
 
 ## 3. Tenant file
 
-Create `app/tenants/<slug>.ts` with `defineTenant`. Only set what differs from default:
+Create `app/tenants/configs/<slug>.ts` with `defineTenant`. Only set what differs from default:
 
 - `slug`, `hosts: ["<slug>.localhost"]` (+ real domain if the user gives one).
 - `brand`: `name: "Energiecheck <Gemeente>"`, logo (`height` ~36–40), favicon, `poweredBy: true`. `showName: false` when the logo already contains the municipality name.

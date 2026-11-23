@@ -1,4 +1,4 @@
-import { defineTenant } from "./define";
+import { defineTenant } from "../define";
 
 /**
  * Gemeente Waddinxveen. Huisstijl (blauw #107eae, geel #f9dc00, Open Sans),
