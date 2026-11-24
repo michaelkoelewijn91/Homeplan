@@ -26,6 +26,7 @@
   --color-line: #e1dfd8;
   --color-muted: #5b655f;
   --color-danger: #c81e1e;
+  --color-success: #1f7a4a;
   --color-notice: #fbf7e8;
   --color-notice-line: #efe4bc;
   --color-notice-ink: #4a4322;
@@ -44,6 +45,9 @@
   --color-line-strong: color-mix(in oklab, var(--color-line) 60%, var(--color-muted));
   --color-brand-soft: color-mix(in oklab, var(--color-brand) 12%, white);
   --color-danger-soft: color-mix(in oklab, var(--color-danger) 40%, white);
+  --color-success-soft: color-mix(in oklab, var(--color-success) 9%, white);
+  --color-success-line: color-mix(in oklab, var(--color-success) 28%, white);
+  --color-success-ink: color-mix(in oklab, var(--color-success) 70%, var(--color-ink));
   --color-shadow: color-mix(in srgb, var(--color-ink) 35%, transparent);
   --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
 

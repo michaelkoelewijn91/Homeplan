@@ -1,7 +1,7 @@
 import { Label, RadioGroup, Slider } from "radix-ui";
 import { useId } from "react";
 
-import { InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
+import { CheckIcon, InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 
 export function StepHeading({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -263,10 +263,16 @@ export function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function Note({ kind = "info", children }: { kind?: "info" | "warning"; children: React.ReactNode }) {
-  const Icon = kind === "info" ? InfoIcon : WarningIcon;
+const noteStyles = {
+  info: { Icon: InfoIcon, className: "border-notice-line bg-notice text-notice-ink" },
+  warning: { Icon: WarningIcon, className: "border-notice-line bg-notice text-notice-ink" },
+  success: { Icon: CheckIcon, className: "border-success-line bg-success-soft text-success-ink" },
+};
+
+export function Note({ kind = "info", children }: { kind?: keyof typeof noteStyles; children: React.ReactNode }) {
+  const { Icon, className } = noteStyles[kind];
   return (
-    <div className="flex items-start gap-3 rounded-[14px] border border-notice-line bg-notice px-4 py-3.5 text-sm leading-normal text-notice-ink">
+    <div className={`flex items-start gap-3 rounded-[14px] border px-4 py-3.5 text-sm leading-normal ${className}`}>
       <Icon size={20} className="mt-px flex-none" />
       <span>{children}</span>
     </div>
