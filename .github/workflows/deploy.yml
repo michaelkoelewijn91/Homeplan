@@ -5,6 +5,8 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+  # Manual run (Actions → Deploy → Run workflow), e.g. to retry after a Cloudflare hiccup.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,14 +17,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: github.event.pull_request.merged == true
+  # Reads the Worker list from wrangler.jsonc, so a new env is deployed without touching this file.
+  plan:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      workers: ${{ steps.list.outputs.workers }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - uses: pnpm/action-setup@v6
         with:
@@ -35,8 +40,42 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Deploy all Workers
-        run: pnpm deploy:all
+      - id: list
+        run: echo "workers=$(node scripts/workers.mjs)" >> "$GITHUB_OUTPUT"
+
+  # One job per Worker, in parallel. A failing Worker does not stop the others; re-run only the failed jobs.
+  deploy:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Keeps Cloudflare API calls under the rate limit as the list grows.
+      max-parallel: 10
+      matrix:
+        worker: ${{ fromJSON(needs.plan.outputs.workers) }}
+    name: deploy (${{ matrix.worker.name }})
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.21.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Deploy ${{ matrix.worker.name }}
+        run: |
+          if [ -n "$WORKER_ENV" ]; then export CLOUDFLARE_ENV="$WORKER_ENV"; fi
+          pnpm run deploy
         env:
+          WORKER_ENV: ${{ matrix.worker.env }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

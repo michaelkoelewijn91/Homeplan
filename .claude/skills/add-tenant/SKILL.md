@@ -64,7 +64,7 @@ Until the app runs on its own domain, every municipality has its own Worker at `
    }
    ```
    `name` is required: without it wrangler names the Worker `homeplan-<slug>` and the URL changes. Vars are not inherited, so keep all three.
-2. `package.json`: add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` and append `&& pnpm deploy:<slug>` to `deploy:all`.
+2. `package.json`: add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI pick up the env from `wrangler.jsonc` automatically).
 3. `pnpm cf-typegen` (updates `worker-configuration.d.ts`, which is committed).
 
 Deploying is outward-facing: only when the user asks.

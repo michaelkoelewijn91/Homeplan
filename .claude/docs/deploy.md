@@ -18,19 +18,24 @@ Until there is a domain, every municipality gets its own Worker on the free work
 | `homeplan` (default tenant) | `homeplan.<account>.workers.dev`                  | `pnpm run deploy`              |
 | `kaag-en-braassem` | `kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
 
-`pnpm deploy:all` deploys all of them. `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
+`pnpm deploy:all` deploys all of them, one by one (`scripts/workers.mjs --deploy` reads the list from `wrangler.jsonc`). `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
 
 - Each env is a block under `env` in `wrangler.jsonc` with `"name": "<slug>"` (so the URL is `<slug>.<account>.workers.dev`, not wrangler's default `homeplan-<slug>`) and `TENANT=<slug>`. Vars are **not** inherited, so every env repeats `BASE_DOMAIN`/`DEFAULT_TENANT`.
 - With the Vite plugin the env is chosen **at build time**: `CLOUDFLARE_ENV=<slug> pnpm build` writes the flattened config to `build/server/wrangler.json`, and `wrangler deploy` uses that. `wrangler deploy --env` does not work on the built output; use the `deploy:<slug>` scripts.
 - Secrets are per Worker: `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>` for every env.
 - The top-level Worker has `DEFAULT_TENANT=default` because the workers.dev host matches no tenant. Clear it when the domain routes go live (unknown subdomains must 404 again).
-- New municipality: add an `env.<slug>` block, a `deploy:<slug>` script and extend `deploy:all`. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name <slug>`).
+- New municipality: add an `env.<slug>` block and a `deploy:<slug>` script; `deploy:all` and CI pick up the env automatically. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name <slug>`).
 
 ## Automatic deploy (GitHub Actions)
 
-`.github/workflows/deploy.yml` runs `pnpm deploy:all` when a PR is merged into `main`. Direct pushes to `main` do not deploy. A new municipality is included once it is in `deploy:all`.
+`.github/workflows/deploy.yml` runs when a PR is merged into `main` (or by hand: Actions → Deploy → Run workflow). Direct pushes to `main` do not deploy.
 
-Needs two GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`. Workers deploy one by one and the run stops at the first failure, so later Workers stay on their previous version. Fix forward with a new PR, or re-run the failed job.
+- Job `plan` runs `node scripts/workers.mjs`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
+- Job `deploy` is a matrix over that list: one job per Worker, in parallel (`max-parallel: 10` against Cloudflare API rate limits). Total time stays ~one build, however many municipalities.
+- `fail-fast: false`: a failing Worker does not stop the others; that one stays on its previous version. Re-run only the failed jobs, or fix forward with a new PR.
+- A new env in `wrangler.jsonc` is deployed automatically; no workflow change. GitHub caps a matrix at 256 jobs.
+
+Needs two GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Managing the Workers (how-to)
 
@@ -80,13 +85,13 @@ pnpm wrangler rollback --name <slug>        # to the previous version; pass a ve
 
 1. Add the tenant as usual (add-tenant skill).
 2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "name": "<slug>", "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
-3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` and append it to `deploy:all`.
+3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI read the env list from `wrangler.jsonc`).
 4. `pnpm cf-typegen`, `pnpm deploy:<slug>`, then `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
 5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek mijn woning".
 
 **Remove a Worker** (municipality moved to its subdomain, or gone)
 
-Remove its env block and `deploy:<slug>` script (and from `deploy:all`), then `pnpm wrangler delete --name <slug>`. This deletes the Worker and its secrets and cannot be undone.
+Remove its env block and `deploy:<slug>` script, then `pnpm wrangler delete --name <slug>`. This deletes the Worker and its secrets and cannot be undone.
 
 ## Tenants on subdomains
 
