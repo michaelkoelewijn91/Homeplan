@@ -6,7 +6,7 @@ import { HouseViewer } from "~/components/house/HouseViewer";
 import { BrandLogo } from "~/components/planner/BrandLogo";
 import { ChevronLeftIcon, ChevronRightIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
-import { LookupProvider } from "~/components/planner/lookup-context";
+import { LookupProvider, useAddressChecked } from "~/components/planner/lookup-context";
 import { StepNav } from "~/components/planner/StepNav";
 import { ActionsStep } from "~/components/planner/steps/ActionsStep";
 import { AddressStep } from "~/components/planner/steps/AddressStep";
@@ -155,21 +155,11 @@ export default function Home() {
                     </button>
                   )}
                 </div>
-                <button
-                  type="submit"
+                <NextButton
                   disabled={step < lastStep && !stepValid}
-                  className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                >
-                  {step < lastStep ? (
-                    <>
-                      <span className="sm:hidden">Verder</span>
-                      <span className="hidden sm:inline">Verder naar {steps[step + 1].label.toLowerCase()}</span>
-                    </>
-                  ) : (
-                    "Opnieuw beginnen"
-                  )}
-                  <ChevronRightIcon />
-                </button>
+                  needsLookup={current.id === "address"}
+                  nextLabel={step < lastStep ? steps[step + 1].label : null}
+                />
               </div>
             </form>
           </LookupProvider>
@@ -180,6 +170,28 @@ export default function Home() {
 
       <SiteFooter />
     </div>
+  );
+}
+
+/** "Verder" button; on the address step it waits until "Zoek mijn woning" finished for the current address. */
+function NextButton({ disabled, needsLookup, nextLabel }: { disabled: boolean; needsLookup: boolean; nextLabel: string | null }) {
+  const addressChecked = useAddressChecked();
+  return (
+    <button
+      type="submit"
+      disabled={disabled || (needsLookup && !addressChecked)}
+      className="inline-flex h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-white transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+    >
+      {nextLabel ? (
+        <>
+          <span className="sm:hidden">Verder</span>
+          <span className="hidden sm:inline">Verder naar {nextLabel.toLowerCase()}</span>
+        </>
+      ) : (
+        "Opnieuw beginnen"
+      )}
+      <ChevronRightIcon />
+    </button>
   );
 }
 

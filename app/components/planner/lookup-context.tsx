@@ -10,6 +10,9 @@ type Stored = { query: string; home: FoundHome };
 type LookupState = {
   stored: Stored | null;
   setStored: (value: Stored | null) => void;
+  /** Address key of the last finished lookup, whatever its outcome. */
+  checked: string | null;
+  setChecked: (value: string | null) => void;
 };
 
 const LookupContext = createContext<LookupState | null>(null);
@@ -20,7 +23,8 @@ const queryKey = ({ postcode, houseNumber, houseNumberAddition }: AddressQuery) 
 /** Keeps the last found home for the whole planner, so later steps (solar) can show what the lookup found. */
 export function LookupProvider({ children }: { children: React.ReactNode }) {
   const [stored, setStored] = useState<Stored | null>(null);
-  return <LookupContext value={{ stored, setStored }}>{children}</LookupContext>;
+  const [checked, setChecked] = useState<string | null>(null);
+  return <LookupContext value={{ stored, setStored, checked, setChecked }}>{children}</LookupContext>;
 }
 
 function useLookupContext() {
@@ -29,20 +33,34 @@ function useLookupContext() {
   return context;
 }
 
-/** Remembers a found home for the address it was looked up with. */
+/** Remembers a finished lookup (and the home, when found) for the address it was looked up with. */
 export function useRememberLookup() {
-  const { setStored } = useLookupContext();
-  return (query: AddressQuery, home: FoundHome | null) => setStored(home && { query: queryKey(query), home });
+  const { setStored, setChecked } = useLookupContext();
+  return (query: AddressQuery, home: FoundHome | null) => {
+    setChecked(queryKey(query));
+    setStored(home && { query: queryKey(query), home });
+  };
 }
 
-/** The last found home, but only while the form still holds the address it was found for. */
-export function useFoundHome(): FoundHome | null {
-  const { stored } = useLookupContext();
+function useAddressKey() {
   const { control } = useFormContext<HomePlanInput>();
   const [postcode, houseNumber, houseNumberAddition] = useWatch({
     control,
     name: ["postcode", "houseNumber", "houseNumberAddition"],
   });
-  if (!stored || stored.query !== queryKey({ postcode, houseNumber, houseNumberAddition })) return null;
+  return queryKey({ postcode, houseNumber, houseNumberAddition });
+}
+
+/** True once "Zoek mijn woning" finished for the address the form holds now (found or not). */
+export function useAddressChecked(): boolean {
+  const { checked } = useLookupContext();
+  return checked === useAddressKey();
+}
+
+/** The last found home, but only while the form still holds the address it was found for. */
+export function useFoundHome(): FoundHome | null {
+  const { stored } = useLookupContext();
+  const key = useAddressKey();
+  if (!stored || stored.query !== key) return null;
   return stored.home;
 }

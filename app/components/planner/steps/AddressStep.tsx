@@ -1,9 +1,8 @@
 import { useTenant } from "~/tenants/context";
 import { AddressCheck } from "../AddressCheck";
 import { StepHeading } from "../fields";
-import type { StepProps } from "./types";
 
-export function AddressStep({ onNext }: StepProps) {
+export function AddressStep() {
   const { copy } = useTenant();
   return (
     <div className="flex flex-col gap-10">
@@ -11,7 +10,7 @@ export function AddressStep({ onNext }: StepProps) {
         {copy.homeIntro ??
           "Vul je adres in. Wij zoeken je woning op en laten in een paar minuten zien wat je kunt verbeteren, wat het kost en wat het oplevert."}
       </StepHeading>
-      <AddressCheck onFound={onNext} />
+      <AddressCheck />
     </div>
   );
 }

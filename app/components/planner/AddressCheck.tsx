@@ -20,7 +20,7 @@ const addressFields = ["postcode", "houseNumber", "houseNumberAddition"] as cons
 const fillOptions = { shouldValidate: true, shouldDirty: true } as const;
 
 /** Postcode + huisnummer check: looks the home up in the Kadaster BAG (via /api/address) and fills in the home details. */
-export function AddressCheck({ onFound }: { onFound?: () => void }) {
+export function AddressCheck() {
   const { register, trigger, getValues, setValue, formState } = useFormContext<HomePlanInput>();
   const lookupAvailable = useRouteLoaderData<typeof rootLoader>("root")?.addressLookup ?? false;
   const { calc } = usePlanModel();
@@ -60,18 +60,18 @@ export function AddressCheck({ onFound }: { onFound?: () => void }) {
       const panels = maxPanelsFor(data.solar, calc.solar);
       if (panels >= 4) setValue("panels", Math.min(panels, 40), fillOptions);
     }
-    onFound?.();
     // Only on a new answer; `remember` and the calc don't change while the lookup is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.data]);
 
   const check = async () => {
     if (!(await trigger([...addressFields], { shouldFocus: true }))) return;
+    const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
     if (!lookupAvailable) {
       setUnavailable(true);
+      remember({ postcode, houseNumber, houseNumberAddition }, null);
       return;
     }
-    const [postcode, houseNumber, houseNumberAddition] = getValues([...addressFields]);
     setShowResult(true);
     sentQuery.current = { postcode, houseNumber, houseNumberAddition };
     void fetcher.load(addressLookupPath({ postcode, houseNumber, houseNumberAddition }));
@@ -156,7 +156,8 @@ export function AddressCheck({ onFound }: { onFound?: () => void }) {
       <div aria-live="polite">
         {unavailable && (
           <Note>
-            Automatisch ophalen van woninggegevens is hier niet beschikbaar. Ga verder en vul de gegevens zelf in.
+            Automatisch ophalen van woninggegevens is hier niet beschikbaar. Ga verder en vul de woninggegevens in de
+            volgende stap handmatig in.
           </Note>
         )}
         {result && <LookupNote result={result} />}
@@ -187,11 +188,11 @@ function LookupNote({ result }: { result: AddressResult }) {
         ),
       );
       return (
-        <Note>
+        <Note kind={filled.length ? "success" : "warning"}>
           <strong className="font-semibold">{result.address}</strong> gevonden in {sources}.{" "}
           {filled.length
-            ? `We hebben ${listFormat.format(filled)} ingevuld. Klopt iets niet? Pas het hieronder aan.`
-            : "Vul de woninggegevens hieronder zelf in."}
+            ? `We hebben ${listFormat.format(filled)} ingevuld. Klopt iets niet? Pas het in de volgende stap aan.`
+            : "We konden geen woninggegevens ophalen. Vul ze in de volgende stap handmatig in."}
         </Note>
       );
     }
@@ -200,19 +201,23 @@ function LookupNote({ result }: { result: AddressResult }) {
         <Note kind="warning">
           We vinden dit adres niet in het Kadaster.{" "}
           {result.additions.length
-            ? `Op dit huisnummer bestaan toevoegingen zoals ${listFormat.format(result.additions)}. Controleer je toevoeging.`
-            : "Controleer je postcode en huisnummer, of ga verder en vul de gegevens zelf in."}
+            ? `Op dit huisnummer bestaan toevoegingen zoals ${listFormat.format(result.additions)}. Controleer je toevoeging, of ga verder en vul de woninggegevens in de volgende stap handmatig in.`
+            : "We konden je woninggegevens niet ophalen. Controleer je postcode en huisnummer, of ga verder en vul de gegevens in de volgende stap handmatig in."}
         </Note>
       );
     case "not-residential":
       return (
         <Note kind="warning">
-          {result.address} is volgens het Kadaster geen woning. Controleer je adres of ga verder en vul de gegevens zelf in.
+          {result.address} is volgens het Kadaster geen woning, dus we konden geen woninggegevens ophalen. Controleer je
+          adres of ga verder en vul de gegevens in de volgende stap handmatig in.
         </Note>
       );
     default:
       return (
-        <Note kind="warning">We konden je adres niet opzoeken. Probeer het later opnieuw of vul de gegevens zelf in.</Note>
+        <Note kind="warning">
+          We konden je woninggegevens niet ophalen. Probeer het later opnieuw, of ga verder en vul de gegevens in de
+          volgende stap handmatig in.
+        </Note>
       );
   }
 }
