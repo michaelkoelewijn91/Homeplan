@@ -1,7 +1,7 @@
 // Renders the production build of the home route to a static folder that works as an Artifact.
 // Usage (from the project root, after `pnpm build`):
-//   node .claude/skills/publish-artifact/scripts/export-static.mjs <outDir> [--tenant <slug>]
-// Without --tenant the default tenant (Homeplan) is exported.
+//   node .claude/skills/publish-artifact/scripts/export-static.mjs <outDir> [--tenant <slug>] [--locale <nl|en>]
+// Without --tenant the default tenant (Homeplan) is exported; without --locale, Dutch.
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,13 +10,17 @@ import { createRequestHandler } from "react-router";
 const args = process.argv.slice(2);
 const tenantFlag = args.indexOf("--tenant");
 const tenant = tenantFlag >= 0 ? args.splice(tenantFlag, 2)[1] : "default";
+const localeFlag = args.indexOf("--locale");
+const locale = localeFlag >= 0 ? args.splice(localeFlag, 2)[1] : "nl";
 const outDir = args[0];
-if (!outDir || !tenant) {
-  console.error("Usage: export-static.mjs <outDir> [--tenant <slug>]");
+if (!outDir || !tenant || !locale) {
+  console.error("Usage: export-static.mjs <outDir> [--tenant <slug>] [--locale <nl|en>]");
   process.exit(1);
 }
 // The server resolves the tenant per request; TENANT forces one (see app/tenants/resolve.server.ts).
 process.env.TENANT = tenant;
+// Rendered at "/", so LOCALE forces the language (see app/i18n/resolve.server.ts). The page has one language.
+process.env.LOCALE = locale;
 // No server behind an Artifact: the root loader turns off features that need one (address lookup).
 process.env.STATIC_EXPORT = "1";
 
@@ -49,4 +53,4 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "index.html"), html);
 cpSync(join(root, "build/client"), outDir, { recursive: true });
-console.log(`Exported tenant "${tenant}" to ${outDir}`);
+console.log(`Exported tenant "${tenant}" (${locale}) to ${outDir}`);

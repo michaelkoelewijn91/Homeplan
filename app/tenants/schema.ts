@@ -3,10 +3,14 @@ import { z } from "zod";
 import type { CalcConfig } from "~/config/calculation";
 import { packageSchema } from "~/forms/building";
 import { homePlanSchema, measureKeys, optionalSteps } from "~/forms/home-plan";
+import { defaultLocale, locales } from "~/i18n/config";
+import { localized } from "~/i18n/localized";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Gebruik een 6-cijferige hexkleur, bijv. #1e5b44");
 const url = z.string().refine((v) => v.startsWith("/") || /^https?:\/\//.test(v), "Absolute URL of pad vanaf /");
-const link = z.object({ label: z.string().min(1), url });
+const text = localized(z.string());
+const requiredText = localized(z.string().min(1));
+const link = z.object({ label: requiredText, url });
 
 /** Base colour tokens; derived shades (hover, borders, panels) are computed in app/app.css. */
 const themeColorsSchema = z.object({
@@ -33,8 +37,8 @@ const themeColorsSchema = z.object({
 const schemeSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["subsidy", "loan"]),
-  name: z.string().min(1),
-  description: z.string(),
+  name: requiredText,
+  description: text,
   url: url.nullable(),
   appliesTo: z.enum([...measureKeys, "any"]),
   amount: z.discriminatedUnion("type", [
@@ -49,13 +53,14 @@ export const tenantSchema = z
     slug: z.string().regex(/^[a-z0-9-]+$/),
     /** hostnames (without port) that serve this tenant */
     hosts: z.array(z.string().min(1)),
-    lang: z.string().min(2),
+    /** languages offered (Dutch at `/`, others at `/<locale>`); Dutch is always on */
+    locales: z.array(z.enum(locales)).min(1).refine((l) => l.includes(defaultLocale), "Nederlands (nl) moet aan staan."),
 
     brand: z.object({
       /** name of the tool as shown in the header and title, e.g. "Verduurzamingscheck Utrecht" */
-      name: z.string().min(1),
+      name: requiredText,
       /** image logo; null shows the built-in house mark */
-      logo: z.object({ src: url, alt: z.string().min(1), height: z.number().positive() }).nullable(),
+      logo: z.object({ src: url, alt: requiredText, height: z.number().positive() }).nullable(),
       /** show `name` next to the logo */
       showName: z.boolean(),
       favicon: url,
@@ -64,8 +69,8 @@ export const tenantSchema = z
     }),
 
     meta: z.object({
-      title: z.string().min(1),
-      description: z.string().min(1),
+      title: requiredText,
+      description: requiredText,
       ogImage: url.nullable(),
     }),
 
@@ -85,13 +90,13 @@ export const tenantSchema = z
 
     copy: z.object({
       /** replaces the intro on the first step; null = standard text */
-      homeIntro: z.string().nullable(),
-      wozHint: z.string(),
+      homeIntro: text.nullable(),
+      wozHint: text,
       /** extra sentence after the standard disclaimer on the overview */
-      disclaimer: z.string().nullable(),
+      disclaimer: text.nullable(),
       /** call-to-action card on the overview, e.g. the municipal energy desk */
-      help: z.object({ title: z.string(), text: z.string(), link }).nullable(),
-      footer: z.object({ text: z.string().nullable(), links: z.array(link) }),
+      help: z.object({ title: text, text, link }).nullable(),
+      footer: z.object({ text: text.nullable(), links: z.array(link) }),
     }),
 
     /** energy measures that are available (solar, battery, heatPump, ev); the scan steps are always on */
@@ -141,6 +146,9 @@ type DeepPartial<T> = T extends readonly unknown[]
     : T;
 
 /**
+ * Every text field (brand, meta, copy, schemes, packages) is a plain string (Dutch) or `{ nl, en }`;
+ * a missing English text falls back to Dutch.
+ *
  * What a municipality file provides: only what differs from the default tenant.
  * Objects are merged deeply; arrays (hosts, steps, schemes, footer links) replace the default.
  */

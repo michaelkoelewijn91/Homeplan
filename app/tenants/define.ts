@@ -1,12 +1,16 @@
+import { isLocalizedObject } from "~/i18n/localized";
 import { defaultTenant } from "./default";
 import { tenantSchema, type Tenant, type TenantOverride } from "./schema";
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Deep merge: objects merge key by key, arrays and primitives from `override` replace `base`. */
+/**
+ * Deep merge: objects merge key by key, arrays and primitives from `override` replace `base`.
+ * A text per locale (`{ nl, en }`) replaces as a whole, so a tenant's Dutch text never gets the default's English.
+ */
 export function deepMerge<T>(base: T, override: unknown): T {
-  if (!isPlainObject(base) || !isPlainObject(override)) return (override === undefined ? base : override) as T;
+  if (!isPlainObject(base) || !isPlainObject(override) || isLocalizedObject(override)) return (override === undefined ? base : override) as T;
   const out: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(override)) {
     if (value === undefined) continue;

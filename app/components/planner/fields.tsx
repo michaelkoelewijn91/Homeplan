@@ -1,6 +1,8 @@
 import { Label, RadioGroup, Slider } from "radix-ui";
 import { useId } from "react";
 
+import type { FormError } from "~/forms/home-plan";
+import { useT } from "~/i18n/context";
 import { CheckIcon, InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 
 export function StepHeading({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
@@ -180,6 +182,9 @@ export function TextInput({
   ...props
 }: React.ComponentProps<"input"> & { label: string; hint?: string; error?: string; prefix?: string; labelClassName?: string }) {
   const id = useId();
+  const t = useT();
+  // Schema messages are keys (see formErrors in home-plan.ts).
+  const errorText = error && (t.errors[error as FormError] ?? error);
   return (
     <div className={className}>
       <Label.Root htmlFor={id} className={labelClassName}>
@@ -199,7 +204,7 @@ export function TextInput({
       </div>
       {error ? (
         <p id={`${id}-error`} className="mt-2 text-[13px] font-medium text-danger">
-          {error}
+          {errorText}
         </p>
       ) : (
         hint && <p className={`${hintClass} mt-2`}>{hint}</p>

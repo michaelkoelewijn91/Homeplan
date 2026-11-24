@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { energyLabels, type CalcConfig, type EnergyLabel } from "~/config/calculation";
+import { localized } from "~/i18n/localized";
 
 // Static metadata for the home scan: building parts, installations, measures and packages.
 // Every number lives in the tenant's CalcConfig.
@@ -10,57 +11,41 @@ const keys = <T extends object>(record: T) => Object.keys(record) as [keyof T & 
 export type ScoreStatus = "poor" | "fair" | "good" | "none";
 
 export const insulationLevels = {
-  none: { label: "Geen isolatie", status: "poor" },
-  limited: { label: "Beperkte isolatie", status: "poor" },
-  fair: { label: "Redelijke isolatie", status: "fair" },
-  good: { label: "Goede isolatie", status: "good" },
-  excellent: { label: "Zeer goede isolatie", status: "good" },
-} as const satisfies Record<string, { label: string; status: ScoreStatus }>;
+  none: "poor",
+  limited: "poor",
+  fair: "fair",
+  good: "good",
+  excellent: "good",
+} as const satisfies Record<string, ScoreStatus>;
 export type InsulationLevel = keyof typeof insulationLevels;
 
-export const roofLevels = {
-  ...insulationLevels,
-  absent: { label: "Niet aanwezig", status: "none" },
-} as const satisfies Record<string, { label: string; status: ScoreStatus }>;
+export const roofLevels = { ...insulationLevels, absent: "none" } as const satisfies Record<string, ScoreStatus>;
 type RoofLevel = keyof typeof roofLevels;
 
-export const glassTypes = {
-  single: { label: "Enkel glas", status: "poor" },
-  double: { label: "Dubbel glas", status: "fair" },
-  hrpp: { label: "HR++ glas", status: "good" },
-  triple: { label: "Triple glas", status: "good" },
-} as const satisfies Record<string, { label: string; status: ScoreStatus }>;
+export const glassTypes = { single: "poor", double: "fair", hrpp: "good", triple: "good" } as const satisfies Record<string, ScoreStatus>;
 export type GlassType = keyof typeof glassTypes;
 
-export const heatingTypes = {
-  boiler: { label: "Cv-ketel op gas", status: "fair" },
-  hybrid: { label: "Hybride warmtepomp", status: "good" },
-  heatPump: { label: "Volledige warmtepomp", status: "good" },
-} as const satisfies Record<string, { label: string; status: ScoreStatus }>;
+export const heatingTypes = { boiler: "fair", hybrid: "good", heatPump: "good" } as const satisfies Record<string, ScoreStatus>;
 type HeatingType = keyof typeof heatingTypes;
 
 export const ventilationTypes = {
-  natural: { label: "Natuurlijke ventilatie", status: "poor" },
-  mechanical: { label: "Mechanische afzuiging", status: "fair" },
-  demand: { label: "Vraaggestuurd (CO₂)", status: "good" },
-  balanced: { label: "Balansventilatie met wtw", status: "good" },
-  decentral: { label: "Decentrale balansventilatie", status: "good" },
-} as const satisfies Record<string, { label: string; status: ScoreStatus }>;
+  natural: "poor",
+  mechanical: "fair",
+  demand: "good",
+  balanced: "good",
+  decentral: "good",
+} as const satisfies Record<string, ScoreStatus>;
 type VentilationType = keyof typeof ventilationTypes;
 
-export const cookingTypes = {
-  gas: { label: "Koken op gas", status: "poor" },
-  electric: { label: "Elektrisch of keramisch", status: "fair" },
-  induction: { label: "Inductie", status: "good" },
-} as const satisfies Record<string, { label: string; status: ScoreStatus }>;
+export const cookingTypes = { gas: "poor", electric: "fair", induction: "good" } as const satisfies Record<string, ScoreStatus>;
 type CookingType = keyof typeof cookingTypes;
 
-const roofKinds = { pitched: "Schuin dak", flat: "Plat dak", mixed: "Schuin en plat" } as const;
-type RoofKind = keyof typeof roofKinds;
+const roofKinds = ["pitched", "flat", "mixed"] as const;
+type RoofKind = (typeof roofKinds)[number];
 
 /** Scan fields; `null` means "use our assumption", so assumptions keep following the build year and label. */
 export const buildingShape = {
-  roofKind: z.enum(keys(roofKinds)),
+  roofKind: z.enum(roofKinds),
   facade: z.enum(keys(insulationLevels)).nullable(),
   floor: z.enum(keys(roofLevels)).nullable(),
   flatRoof: z.enum(keys(roofLevels)).nullable(),
@@ -197,25 +182,24 @@ export function insulationThicknessMm(level: InsulationLevel, calc: CalcConfig["
 
 // ------------------------------------------------------------------ measures
 
-export const measures = {
-  facade: { name: "Gevelisolatie", sub: "Spouw vullen of gevel isoleren", group: "insulation" },
-  floor: { name: "Vloerisolatie", sub: "Isolatie onder de begane grond", group: "insulation" },
-  flatRoof: { name: "Plat dak isoleren", sub: "Isolatie op de dakbedekking", group: "insulation" },
-  pitchedRoof: { name: "Schuin dak isoleren", sub: "Isolatie aan de binnenkant", group: "insulation" },
-  glazing: { name: "HR++ glas", sub: "Enkel en dubbel glas vervangen", group: "insulation" },
-  airSealing: { name: "Kieren dichten", sub: "Minder tocht langs ramen, deuren en naden", group: "insulation" },
-  ventilation: { name: "Vraaggestuurde ventilatie", sub: "Ventileert op basis van CO₂", group: "installation" },
-  showerRecovery: { name: "Douche-wtw", sub: "Hergebruikt warmte van douchewater", group: "installation" },
-  solarBoiler: { name: "Zonneboiler", sub: "Verwarmt je tapwater met de zon", group: "installation" },
-  induction: { name: "Inductie koken", sub: "Koken zonder gas", group: "installation" },
-  hp: { name: "Warmtepomp", sub: "Hybride of volledig elektrisch", group: "energy" },
-  lowTemp: { name: "Lage-temperatuurverwarming", sub: "Grotere radiatoren of vloerverwarming", group: "energy" },
-  solar: { name: "Zonnepanelen", sub: "Wek je eigen stroom op", group: "energy" },
-  battery: { name: "Thuisbatterij", sub: "Bewaar zonnestroom voor later", group: "energy" },
-  ev: { name: "Laadpaal", sub: "Laad je elektrische auto thuis", group: "energy" },
-} as const;
-export type MeasureKey = keyof typeof measures;
-export const measureKeys = Object.keys(measures) as [MeasureKey, ...MeasureKey[]];
+export const measureKeys = [
+  "facade",
+  "floor",
+  "flatRoof",
+  "pitchedRoof",
+  "glazing",
+  "airSealing",
+  "ventilation",
+  "showerRecovery",
+  "solarBoiler",
+  "induction",
+  "hp",
+  "lowTemp",
+  "solar",
+  "battery",
+  "ev",
+] as const;
+export type MeasureKey = (typeof measureKeys)[number];
 
 /** Order in which measures are stacked: insulate first, then installations, then generate. */
 export const measureOrder: readonly MeasureKey[] = [
@@ -242,49 +226,26 @@ export const insulationMeasures = ["facade", "floor", "flatRoof", "pitchedRoof",
 
 /** Ways to carry out a measure. One building part gets one variant, so it can never be counted twice. */
 export const measureVariants = {
-  facade: {
-    cavity: { name: "Spouwmuurisolatie", sub: "De spouw van buitenaf vullen" },
-    inside: { name: "Gevelisolatie binnenzijde", sub: "Een geïsoleerde voorzetwand" },
-    outside: { name: "Gevelisolatie buitenzijde", sub: "Isolatie met nieuwe afwerking, vaak met vergunning" },
-  },
-  floor: {
-    underside: { name: "Vloerisolatie", sub: "Isolatie onder de begane grond" },
-    crawlspace: { name: "Bodemisolatie kruipruimte", sub: "Isolatie op de bodem, voor een lage kruipruimte" },
-  },
-  flatRoof: {
-    onTop: { name: "Plat dak isoleren", sub: "Isolatie op de dakbedekking" },
-    inside: { name: "Plat dak isoleren binnenzijde", sub: "Alleen als het van buitenaf niet kan: kans op vocht" },
-  },
-  pitchedRoof: {
-    inside: { name: "Schuin dak isoleren", sub: "Isolatie aan de binnenkant" },
-    outside: { name: "Schuin dak isoleren buitenzijde", sub: "Handig als de dakpannen toch vervangen worden" },
-    atticFloor: { name: "Zoldervloer isoleren", sub: "Alleen voor een onverwarmde zolder" },
-  },
-  glazing: {
-    hrpp: { name: "HR++ glas", sub: "In je bestaande kozijnen" },
-    triple: { name: "Triple glas", sub: "Als je kozijnen het gewicht aankunnen" },
-    hrppFrames: { name: "Nieuwe kozijnen met HR++", sub: "Kozijnen en glas samen vervangen" },
-    tripleFrames: { name: "Nieuwe kozijnen met triple glas", sub: "De beste isolatie voor je ramen" },
-  },
-  ventilation: {
-    demand: { name: "Vraaggestuurde ventilatie", sub: "Ventileert op basis van CO₂" },
-    balanced: { name: "Balansventilatie met wtw", sub: "Centraal systeem met kanalen door de woning" },
-    decentral: { name: "Decentrale balansventilatie", sub: "Wtw-units per ruimte, zonder kanalen" },
-  },
+  facade: ["cavity", "inside", "outside"],
+  floor: ["underside", "crawlspace"],
+  flatRoof: ["onTop", "inside"],
+  pitchedRoof: ["inside", "outside", "atticFloor"],
+  glazing: ["hrpp", "triple", "hrppFrames", "tripleFrames"],
+  ventilation: ["demand", "balanced", "decentral"],
 } as const;
 
 export type VariantMeasure = keyof typeof measureVariants;
 export const variantMeasures = Object.keys(measureVariants) as VariantMeasure[];
-export type MeasureVariants = { [K in VariantMeasure]: keyof (typeof measureVariants)[K] & string };
+export type MeasureVariants = { [K in VariantMeasure]: (typeof measureVariants)[K][number] };
 
 export const measureVariantsSchema = z
   .object({
-    facade: z.enum(keys(measureVariants.facade)).optional(),
-    floor: z.enum(keys(measureVariants.floor)).optional(),
-    flatRoof: z.enum(keys(measureVariants.flatRoof)).optional(),
-    pitchedRoof: z.enum(keys(measureVariants.pitchedRoof)).optional(),
-    glazing: z.enum(keys(measureVariants.glazing)).optional(),
-    ventilation: z.enum(keys(measureVariants.ventilation)).optional(),
+    facade: z.enum(measureVariants.facade).optional(),
+    floor: z.enum(measureVariants.floor).optional(),
+    flatRoof: z.enum(measureVariants.flatRoof).optional(),
+    pitchedRoof: z.enum(measureVariants.pitchedRoof).optional(),
+    glazing: z.enum(measureVariants.glazing).optional(),
+    ventilation: z.enum(measureVariants.ventilation).optional(),
   })
   .nullable();
 
@@ -299,13 +260,6 @@ export function resolveVariants(chosen: z.infer<typeof measureVariantsSchema>, h
     glazing: chosen?.glazing ?? "hrpp",
     ventilation: chosen?.ventilation ?? "demand",
   };
-}
-
-/** Name and description of a measure in its chosen variant. */
-export function measureLabel(key: MeasureKey, variants: MeasureVariants): { name: string; sub: string } {
-  if (!(key in measureVariants)) return measures[key];
-  const measure = key as VariantMeasure;
-  return (measureVariants[measure] as Record<string, { name: string; sub: string }>)[variants[measure]];
 }
 
 const belowGood = (level: RoofLevel) => level === "none" || level === "limited" || level === "fair";
@@ -344,8 +298,8 @@ export function measureApplies(key: MeasureKey, b: Building, existingPanels: num
 
 export const packageSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
-  name: z.string().min(1),
-  description: z.string().min(1),
+  name: localized(z.string().min(1)),
+  description: localized(z.string().min(1)),
   /** Selected when the package is chosen. */
   required: z.array(z.enum(measureKeys)),
   /** Offered as an extra, off by default. */
@@ -363,16 +317,22 @@ export type ImprovementPackage = z.infer<typeof packageSchema>;
 export const defaultPackages: ImprovementPackage[] = [
   {
     id: "basis",
-    name: "Basis op orde",
-    description: "Eerst de grootste warmtelekken dichten. Je woning wordt comfortabeler en je gasrekening daalt direct.",
+    name: { nl: "Basis op orde", en: "Get the basics right" },
+    description: {
+      nl: "Eerst de grootste warmtelekken dichten. Je woning wordt comfortabeler en je gasrekening daalt direct.",
+      en: "Seal the biggest heat leaks first. Your home gets more comfortable and your gas bill drops right away.",
+    },
     required: ["facade", "floor", "flatRoof", "pitchedRoof"],
     optional: ["glazing", "airSealing", "ventilation", "showerRecovery", "solarBoiler", "induction", "solar", "battery", "ev"],
     recommendWhen: null,
   },
   {
     id: "warmtepomp",
-    name: "Klaar voor een warmtepomp",
-    description: "Goed isoleren en ventileren, zodat je woning geschikt is om (grotendeels) van het gas af te gaan.",
+    name: { nl: "Klaar voor een warmtepomp", en: "Ready for a heat pump" },
+    description: {
+      nl: "Goed isoleren en ventileren, zodat je woning geschikt is om (grotendeels) van het gas af te gaan.",
+      en: "Insulate and ventilate well, so your home is ready to (largely) stop using gas.",
+    },
     required: ["facade", "floor", "flatRoof", "pitchedRoof", "glazing", "ventilation", "hp"],
     optional: ["airSealing", "lowTemp", "induction", "showerRecovery", "solarBoiler", "solar", "battery", "ev"],
     recommendWhen: { labelIn: ["A", "B", "C"] },

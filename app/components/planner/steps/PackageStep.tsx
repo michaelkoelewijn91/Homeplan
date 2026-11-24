@@ -2,9 +2,9 @@ import { Checkbox } from "radix-ui";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 
-import { measureLabel } from "~/forms/building";
 import type { HomePlan, HomePlanInput, MeasureKey } from "~/forms/home-plan";
-import { euro, int, years } from "~/lib/format";
+import { useFormat, useLocalized, useT } from "~/i18n/context";
+import { measureDetail, measureLabel, measureName } from "~/i18n/labels";
 import { usePlanModel } from "~/tenants/context";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge } from "../EnergyLabelPicker";
@@ -15,13 +15,17 @@ import type { StepProps } from "./types";
 
 export function PackageStep({ plan }: StepProps) {
   const model = usePlanModel();
+  const t = useT();
+  const p = t.package;
+  const l = useLocalized();
+  const { euro } = useFormat();
   const { setValue } = useFormContext<HomePlanInput>();
   const [settings, setSettings] = useState<MeasureKey | null>(null);
   const { active, recommended, required, optional, selected, batteryPossible, lowTempPossible, solarBoilerPossible } = plan.selection;
   const blockedBy: Partial<Record<MeasureKey, string>> = {
-    ...(!batteryPossible && { battery: "Kies eerst zonnepanelen" }),
-    ...(!lowTempPossible && { lowTemp: "Kies eerst een warmtepomp" }),
-    ...(!solarBoilerPossible && { solarBoiler: "Levert weinig op naast een volledige warmtepomp" }),
+    ...(!batteryPossible && { battery: p.blocked.battery }),
+    ...(!lowTempPossible && { lowTemp: p.blocked.lowTemp }),
+    ...(!solarBoilerPossible && { solarBoiler: p.blocked.solarBoiler }),
   };
 
   const set = { shouldDirty: true, shouldValidate: true } as const;
@@ -55,19 +59,19 @@ export function PackageStep({ plan }: StepProps) {
 
   return (
     <div className="flex flex-col gap-10">
-      <StepHeading eyebrow="Jouw verbeterpakket" title={active.name}>
-        {active.description}
+      <StepHeading eyebrow={p.eyebrow} title={l(active.name)}>
+        {l(active.description)}
       </StepHeading>
 
       {model.packages.length > 1 && (
         <OptionCards
-          legend="Kies een pakket"
+          legend={p.choose}
           value={active.id}
           onChange={(id) => {
             setValue("packageId", id, set);
             setValue("selectedMeasures", null, set);
           }}
-          options={model.packages.map((p) => ({ value: p.id, label: p.name, sub: p.id === recommended.id ? "Past het best bij je woning" : undefined }))}
+          options={model.packages.map((pkg) => ({ value: pkg.id, label: l(pkg.name), sub: pkg.id === recommended.id ? p.bestFit : undefined }))}
           minWidth={220}
           large
         />
@@ -75,28 +79,28 @@ export function PackageStep({ plan }: StepProps) {
 
       {required.length > 0 && (
         <section>
-          <h2 className={`${questionClass} mb-3.5`}>Zeker doen</h2>
+          <h2 className={`${questionClass} mb-3.5`}>{p.required}</h2>
           <ul className="flex flex-col gap-3">{required.map(row)}</ul>
         </section>
       )}
       {optional.length > 0 && (
         <section>
-          <h2 className={`${questionClass} mb-3.5`}>Optioneel</h2>
+          <h2 className={`${questionClass} mb-3.5`}>{p.optional}</h2>
           <ul className="flex flex-col gap-3">{optional.map(row)}</ul>
         </section>
       )}
       {required.length === 0 && optional.length === 0 && (
-        <Note>Je woning voldoet al aan dit pakket. Kies een ander pakket of bekijk de vervolgstappen.</Note>
+        <Note>{p.nothingLeft}</Note>
       )}
 
       <section className="rounded-[20px] bg-surface p-6">
-        <h2 className={`${questionClass} mb-3`}>Indicatie van de kosten</h2>
+        <h2 className={`${questionClass} mb-3`}>{p.costs}</h2>
         <dl className="flex flex-col gap-2 text-sm">
-          <Amount term="Subtotaal" value={euro(plan.investment)} />
-          {plan.subsidy > 0 && <Amount term="Af: indicatie ISDE-subsidie" value={`− ${euro(plan.subsidy)}`} />}
-          {plan.localSubsidy > 0 && <Amount term="Af: gemeentelijke subsidie" value={`− ${euro(plan.localSubsidy)}`} />}
+          <Amount term={p.subtotal} value={euro(plan.investment)} />
+          {plan.subsidy > 0 && <Amount term={p.isde} value={`− ${euro(plan.subsidy)}`} />}
+          {plan.localSubsidy > 0 && <Amount term={p.localSubsidy} value={`− ${euro(plan.localSubsidy)}`} />}
           <div className="mt-1 flex justify-between border-t border-line pt-3 text-base font-semibold">
-            <dt>Totaal</dt>
+            <dt>{p.total}</dt>
             <dd className="tabular-nums">{euro(plan.netInvestment)}</dd>
           </div>
         </dl>
@@ -104,12 +108,9 @@ export function PackageStep({ plan }: StepProps) {
 
       <Comparison plan={plan} />
 
-      <p className={hintClass}>
-        Indicatieve schatting op basis van gemiddelde prijzen en tarieven voor 2026. Werkelijke kosten en besparing hangen
-        af van je woning en de offertes van vakmensen.
-      </p>
+      <p className={hintClass}>{p.disclaimer}</p>
 
-      <DetailDialog open={!!settings} onOpenChange={(v) => !v && setSettings(null)} title={settings ? measureLabel(settings, plan.variants).name : ""}>
+      <DetailDialog open={!!settings} onOpenChange={(v) => !v && setSettings(null)} title={settings ? measureLabel(t, settings, plan.variants).name : ""}>
         {settings && <MeasureSettings measure={settings} plan={plan} />}
       </DetailDialog>
     </div>
@@ -134,8 +135,11 @@ function MeasureRow({
   onToggle: (on: boolean) => void;
   onSettings?: () => void;
 }) {
+  const { calc } = usePlanModel();
+  const t = useT();
+  const f = useFormat();
   const row = plan.measures.find((m) => m.key === measure);
-  const info = measureLabel(measure, plan.variants);
+  const info = measureLabel(t, measure, plan.variants);
   const id = `measure-${measure}`;
   const disabled = !!blockedBy;
   return (
@@ -152,17 +156,17 @@ function MeasureRow({
         </Checkbox.Indicator>
       </Checkbox.Root>
       <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5">
-        <span className="text-[15px] font-semibold text-ink">{row?.name ?? info.name}</span>
-        <span className={hintClass}>{blockedBy ?? row?.detail ?? info.sub}</span>
+        <span className="text-[15px] font-semibold text-ink">{row ? measureName(t, row, plan) : info.name}</span>
+        <span className={hintClass}>{blockedBy ?? (row ? measureDetail(t, f, row, plan, calc) : info.sub)}</span>
         {onSettings && checked && (
           <button type="button" onClick={onSettings} className="mt-1 min-h-8 self-start text-[13px] font-semibold text-brand underline underline-offset-[3px] hover:text-ink">
-            Instellen
+            {t.package.configure}
           </button>
         )}
       </label>
       <span className="flex flex-col items-end gap-0.5 text-right">
-        <span className="text-[15px] font-semibold tabular-nums">{euro(price)}</span>
-        {row && row.savings > 0 && <span className="text-[13px] font-medium text-brand">{euro(row.savings)} per jaar</span>}
+        <span className="text-[15px] font-semibold tabular-nums">{f.euro(price)}</span>
+        {row && row.savings > 0 && <span className="text-[13px] font-medium text-brand">{t.package.savingsPerYear(f.euro(row.savings))}</span>}
       </span>
     </li>
   );
@@ -178,27 +182,29 @@ function Amount({ term, value }: { term: string; value: string }) {
 }
 
 function Comparison({ plan }: { plan: HomePlan }) {
+  const c = useT().package.comparison;
+  const { euro, int, years } = useFormat();
   const rows = [
-    ["Energiekosten", euro(plan.costNow), euro(plan.costAfter)],
-    ["Gas", `${int(plan.current.gas)} m³`, `${int(plan.after.gas)} m³`],
-    ["Stroom", `${int(plan.current.elec)} kWh`, `${int(plan.after.elec)} kWh`],
-    ["Opwek", `${int(plan.current.production)} kWh`, `${int(plan.after.production)} kWh`],
-    ["CO₂", `${int(plan.current.co2)} kg`, `${int(plan.after.co2)} kg`],
+    [c.energyCost, euro(plan.costNow), euro(plan.costAfter)],
+    [c.gas, `${int(plan.current.gas)} m³`, `${int(plan.after.gas)} m³`],
+    [c.electricity, `${int(plan.current.elec)} kWh`, `${int(plan.after.elec)} kWh`],
+    [c.production, `${int(plan.current.production)} kWh`, `${int(plan.after.production)} kWh`],
+    [c.co2, `${int(plan.current.co2)} kg`, `${int(plan.after.co2)} kg`],
   ];
   return (
     <section>
-      <h2 className={`${questionClass} mb-3.5`}>Zo scoort je woning na dit pakket</h2>
+      <h2 className={`${questionClass} mb-3.5`}>{c.title}</h2>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
-            <th className="py-2 text-left font-semibold">Per jaar</th>
-            <th className="py-2 text-right font-semibold">Nu</th>
-            <th className="py-2 text-right font-semibold">Straks</th>
+            <th className="py-2 text-left font-semibold">{c.perYear}</th>
+            <th className="py-2 text-right font-semibold">{c.now}</th>
+            <th className="py-2 text-right font-semibold">{c.later}</th>
           </tr>
         </thead>
         <tbody>
           <tr className="border-t border-line-soft">
-            <th scope="row" className="py-3 text-left font-medium">Geschat label</th>
+            <th scope="row" className="py-3 text-left font-medium">{c.label}</th>
             <td className="py-3 text-right"><LabelBadge label={plan.label} /></td>
             <td className="py-3 text-right"><LabelBadge label={plan.labelAfter} /></td>
           </tr>
@@ -210,13 +216,13 @@ function Comparison({ plan }: { plan: HomePlan }) {
             </tr>
           ))}
           <tr className="border-t border-line-soft">
-            <th scope="row" className="py-3 text-left font-medium">Terugverdientijd</th>
+            <th scope="row" className="py-3 text-left font-medium">{c.payback}</th>
             <td className="py-3 text-right text-muted">—</td>
             <td className="py-3 text-right font-semibold tabular-nums">{years(plan.paybackYears)}</td>
           </tr>
         </tbody>
       </table>
-      {plan.evKwh > 0 && <p className={`${hintClass} mt-2`}>Energiekosten zijn inclusief het laden van je auto.</p>}
+      {plan.evKwh > 0 && <p className={`${hintClass} mt-2`}>{c.includesCar}</p>}
     </section>
   );
 }

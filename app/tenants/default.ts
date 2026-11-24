@@ -10,7 +10,7 @@ import { tenantSchema, type Tenant } from "./schema";
 export const defaultTenant: Tenant = tenantSchema.parse({
   slug: "default",
   hosts: [],
-  lang: "nl",
+  locales: ["nl", "en"],
 
   brand: {
     name: "Homeplan",
@@ -21,9 +21,11 @@ export const defaultTenant: Tenant = tenantSchema.parse({
   },
 
   meta: {
-    title: "Homeplan — je woning verduurzamen",
-    description:
-      "Bereken in een paar stappen wat zonnepanelen, een thuisbatterij, thuis laden en een warmtepomp je opleveren.",
+    title: { nl: "Homeplan — je woning verduurzamen", en: "Homeplan — make your home more sustainable" },
+    description: {
+      nl: "Bereken in een paar stappen wat zonnepanelen, een thuisbatterij, thuis laden en een warmtepomp je opleveren.",
+      en: "Work out in a few steps what solar panels, a home battery, home charging and a heat pump save you.",
+    },
     ogImage: null,
   },
 
@@ -53,7 +55,10 @@ export const defaultTenant: Tenant = tenantSchema.parse({
 
   copy: {
     homeIntro: null,
-    wozHint: "Staat op de WOZ-beschikking van je gemeente.",
+    wozHint: {
+      nl: "Staat op de WOZ-beschikking van je gemeente.",
+      en: "Shown on the WOZ assessment (WOZ-beschikking) from your municipality.",
+    },
     disclaimer: null,
     help: null,
     footer: { text: null, links: [] },

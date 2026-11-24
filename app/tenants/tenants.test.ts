@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { defineTenant, invalidCalcNumbers } from "./define";
 import { registryProblems, tenants } from "./registry";
 import { tenantSchema, type Tenant } from "./schema";
+import { missingTranslations } from "./translations";
 
 /** WCAG relative luminance contrast ratio between two #rrggbb colours. */
 function contrast(a: string, b: string) {
@@ -41,6 +42,12 @@ describe.each(tenants.map((t) => [t.slug, t] as const))("tenant %s", (_slug, ten
     for (const asset of localAssets(tenant)) {
       expect(existsSync(join(process.cwd(), "public", asset)), `${asset} ontbreekt in public/`).toBe(true);
     }
+  });
+
+  it("translates its texts (the default tenant fully; others warn and fall back to Dutch)", () => {
+    const missing = missingTranslations(tenant);
+    if (tenant.slug === "default") expect(missing).toEqual([]);
+    else if (missing.length) console.warn(`Tenant ${tenant.slug} mist vertalingen (valt terug op NL):\n  ${missing.join("\n  ")}`);
   });
 
   it("keeps text readable (WCAG AA, 4.5:1)", () => {

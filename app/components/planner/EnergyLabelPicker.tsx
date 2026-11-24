@@ -2,6 +2,7 @@ import { RadioGroup } from "radix-ui";
 import { useId } from "react";
 
 import { energyLabels, type EnergyLabel } from "~/forms/home-plan";
+import { useT } from "~/i18n/context";
 import { questionClass } from "./fields";
 
 // EU energy label colours; text colour picked per swatch for contrast (letters are large text).
@@ -29,10 +30,11 @@ export const statusDots = {
 /* eslint-enable no-restricted-syntax */
 
 export function LabelBadge({ label, size = "md" }: { label: EnergyLabel; size?: "md" | "lg" }) {
+  const t = useT();
   return (
     <span
       role="img"
-      aria-label={`Energielabel ${label}`}
+      aria-label={t.energyLabel.badge(label)}
       className={`inline-grid place-items-center rounded-lg font-display font-bold ${size === "lg" ? "size-14 text-2xl" : "size-9 text-base"} ${swatches[label]}`}
     >
       {label}
@@ -48,10 +50,11 @@ export function EnergyLabelPicker({
   onChange: (value: EnergyLabel | "unknown") => void;
 }) {
   const id = useId();
+  const t = useT();
   return (
     <div>
       <p id={id} className={`${questionClass} mb-3.5`}>
-        Energielabel
+        {t.energyLabel.title}
       </p>
       <RadioGroup.Root
         aria-labelledby={id}
@@ -64,7 +67,7 @@ export function EnergyLabelPicker({
           <RadioGroup.Item
             key={label}
             value={label}
-            aria-label={`Label ${label}`}
+            aria-label={t.energyLabel.option(label)}
             className={`size-[52px] rounded-xl font-display text-xl font-bold transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:outline-3 data-[state=checked]:outline-offset-3 data-[state=checked]:outline-ink ${swatches[label]}`}
           >
             {label}
@@ -74,7 +77,7 @@ export function EnergyLabelPicker({
           value="unknown"
           className="h-[52px] rounded-xl border-[1.5px] border-dashed border-line-strong px-[18px] text-sm font-medium text-muted-strong transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-solid data-[state=checked]:border-ink data-[state=checked]:bg-white data-[state=checked]:text-ink"
         >
-          Weet ik niet
+          {t.energyLabel.unknown}
         </RadioGroup.Item>
       </RadioGroup.Root>
     </div>

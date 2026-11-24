@@ -2,24 +2,23 @@ import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { homeTypes, maxBuildYear, type HomePlanInput } from "~/forms/home-plan";
-import { euro, int } from "~/lib/format";
+import { useFormat, useLocalized, useT } from "~/i18n/context";
 import { useTenant } from "~/tenants/context";
 import { EnergyLabelPicker, LabelBadge } from "../EnergyLabelPicker";
-import { BuildPeriodCard, validUntil } from "../HouseFacts";
+import { BuildPeriodCard } from "../HouseFacts";
 import { useFoundHome } from "../lookup-context";
 import { hintClass, MoneyInput, OptionCards, RangeField, StepHeading } from "../fields";
 import type { StepProps } from "./types";
-
-const typeOptions = Object.entries(homeTypes).map(([value, t]) => ({
-  value: value as keyof typeof homeTypes,
-  label: t.label,
-  sub: t.sub,
-}));
 
 export function ConfirmStep({ plan }: StepProps) {
   const { control, register, formState } = useFormContext<HomePlanInput>();
   const [type, year, area, label, woz] = useWatch({ control, name: ["type", "year", "area", "label", "woz"] });
   const { copy } = useTenant();
+  const t = useT();
+  const c = t.confirm;
+  const l = useLocalized();
+  const { euro, int, dateShort } = useFormat();
+  const typeOptions = homeTypes.map((value) => ({ value, label: t.homeTypes[value].label, sub: t.homeTypes[value].sub }));
   const home = useFoundHome();
   const [wantsEdit, setWantsEdit] = useState(false);
   // Without a found home there is nothing to confirm, so the fields are open right away.
@@ -27,24 +26,22 @@ export function ConfirmStep({ plan }: StepProps) {
 
   return (
     <div className="flex flex-col gap-10">
-      <StepHeading eyebrow="Jouw woning" title={home ? "Is dit je woning?" : "Vertel iets over je woning."}>
-        {home
-          ? "Dit vonden we in openbare bronnen. Op basis hiervan schatten we hoe je woning er nu voor staat."
-          : "We konden je woning niet automatisch ophalen. Kies wat het dichtst in de buurt komt, je kunt alles later aanpassen."}
+      <StepHeading eyebrow={c.eyebrow} title={home ? c.titleFound : c.titleManual}>
+        {home ? c.introFound : c.introManual}
       </StepHeading>
 
       {home && (
         <dl className="divide-y divide-line-soft rounded-[20px] border border-line-soft">
-          <Fact term="Adres" value={home.address} />
-          <Fact term="Type woning" value={homeTypes[type].label} />
-          <Fact term="Bouwjaar" value={String(year)} />
-          <Fact term="Woonoppervlak" value={`${int(area)} m²`} />
-          {Number.isFinite(woz) && <Fact term="WOZ-waarde" value={euro(woz)} />}
+          <Fact term={c.address} value={home.address} />
+          <Fact term={c.type} value={t.homeTypes[type].label} />
+          <Fact term={c.year} value={String(year)} />
+          <Fact term={c.area} value={`${int(area)} m²`} />
+          {Number.isFinite(woz) && <Fact term={c.woz} value={euro(woz)} />}
           <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-            <dt className="text-sm text-muted-strong">{label === "unknown" ? "Geschat energielabel" : "Energielabel"}</dt>
+            <dt className="text-sm text-muted-strong">{label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title}</dt>
             <dd className="flex items-center gap-3">
               {home.label && label === home.label && home.labelValidUntil && (
-                <span className={hintClass}>geldig tot {validUntil.format(new Date(home.labelValidUntil))}</span>
+                <span className={hintClass}>{c.validUntil(dateShort(home.labelValidUntil))}</span>
               )}
               <LabelBadge label={plan.label} />
             </dd>
@@ -59,7 +56,7 @@ export function ConfirmStep({ plan }: StepProps) {
           onClick={() => setWantsEdit((v) => !v)}
           className="-mt-4 min-h-11 self-start text-sm font-semibold text-brand underline underline-offset-[3px] hover:text-ink"
         >
-          {editing ? "Gegevens verbergen" : "Nee, ik wil iets aanpassen"}
+          {editing ? c.hide : c.change}
         </button>
       )}
 
@@ -69,7 +66,7 @@ export function ConfirmStep({ plan }: StepProps) {
             control={control}
             name="type"
             render={({ field }) => (
-              <OptionCards legend="Wat voor woning heb je?" value={field.value} onChange={field.onChange} options={typeOptions} />
+              <OptionCards legend={c.typeQuestion} value={field.value} onChange={field.onChange} options={typeOptions} />
             )}
           />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-8">
@@ -77,14 +74,14 @@ export function ConfirmStep({ plan }: StepProps) {
               control={control}
               name="year"
               render={({ field }) => (
-                <RangeField label="Bouwjaar" value={field.value} onChange={field.onChange} min={1900} max={maxBuildYear()} step={1} scale={["1900", String(maxBuildYear())]} />
+                <RangeField label={c.year} value={field.value} onChange={field.onChange} min={1900} max={maxBuildYear()} step={1} scale={["1900", String(maxBuildYear())]} />
               )}
             />
             <Controller
               control={control}
               name="area"
               render={({ field }) => (
-                <RangeField label="Woonoppervlak" value={field.value} onChange={field.onChange} min={30} max={350} step={5} unit="m²" scale={["30 m²", "350 m²"]} />
+                <RangeField label={c.area} value={field.value} onChange={field.onChange} min={30} max={350} step={5} unit="m²" scale={["30 m²", "350 m²"]} />
               )}
             />
           </div>
@@ -96,15 +93,17 @@ export function ConfirmStep({ plan }: StepProps) {
             />
             {label === "unknown" && (
               <p className={`${hintClass} mt-3`}>
-                We gaan uit van label <strong>{plan.label}</strong>, gebruikelijk voor woningen uit {year}.
+                {c.assumedLabel.before}
+                <strong>{plan.label}</strong>
+                {c.assumedLabel.after(year)}
               </p>
             )}
           </div>
           <MoneyInput
-            label="WOZ-waarde"
+            label={c.woz}
             inputMode="numeric"
             step={5000}
-            hint={copy.wozHint}
+            hint={l(copy.wozHint) || undefined}
             error={formState.errors.woz?.message}
             {...register("woz", { valueAsNumber: true })}
           />

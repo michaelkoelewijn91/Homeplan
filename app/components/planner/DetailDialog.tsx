@@ -1,5 +1,7 @@
 import { memo } from "react";
 import { Dialog } from "radix-ui";
+
+import { useT } from "~/i18n/context";
 import { useSheetSwipe } from "./useSheetSwipe";
 
 const primaryButtonClass =
@@ -48,6 +50,7 @@ export function DetailDialog({
   children: React.ReactNode;
 }) {
   const { sheetRef, backdropRef } = useSheetSwipe(() => onOpenChange(false));
+  const t = useT();
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -72,19 +75,19 @@ export function DetailDialog({
                   type="button"
                   className="inline-flex h-12 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white px-7 text-[15px] font-semibold text-ink transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
-                  Annuleren
+                  {t.common.cancel}
                 </button>
               </Dialog.Close>
               <Dialog.Close asChild>
                 <button type="button" onClick={onConfirm} className={primaryButtonClass}>
-                  Wijzig
+                  {t.common.confirm}
                 </button>
               </Dialog.Close>
             </div>
           ) : (
             <Dialog.Close asChild>
               <button type="button" className={`${primaryButtonClass} self-end`}>
-                Klaar
+                {t.common.done}
               </button>
             </Dialog.Close>
           )}

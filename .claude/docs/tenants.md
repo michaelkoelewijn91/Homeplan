@@ -37,7 +37,8 @@ Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [a
 
 - **Brand**: name, logo (`null` = built-in house mark), favicon, "Mogelijk gemaakt door Homeplan".
 - **Theme**: 12 base colours + font families + font stylesheet + `houseColor` (the user's home in the 3D scene; a soft pastel). Shades (hover, borders, dark panel) are derived in `app/app.css` with `color-mix()`, so a tenant never supplies them. `ink` must stay dark (white text and the live-estimate panel sit on it).
-- **Copy**: first-step intro, WOZ hint, extra disclaimer, help CTA (e.g. energy desk), footer text and links. Generic UI text stays in the components; there is no i18n.
+- **Copy**: first-step intro, WOZ hint, extra disclaimer, help CTA (e.g. energy desk), footer text and links. Generic UI text lives in `app/i18n/messages/`, not in the tenant ([i18n.md](i18n.md)).
+- **Languages**: `locales` (default `["nl", "en"]`; Dutch is required). Every tenant text (brand, meta, copy, schemes, packages) is a plain string (Dutch) or `{ nl, en }`; a missing English text shows the Dutch one. `pnpm tenants:check` lists missing translations as a warning.
 - **Energy measures**: `steps` lists the energy measures that are on (`solar`, `battery`, `heatPump`, `ev`). The six scan steps (`address`, `confirm`, `household`, `score`, `package`, `actions`) are always shown. Battery needs solar. A switched-off measure is pinned to "not in plan" (`createPlanModel` in `app/forms/home-plan.ts`).
 - **Packages**: `packages` lists the improvement packages (`required`, `optional`, declarative `recommendWhen`; see `app/forms/building.ts`). The array replaces the default, and a package may not name a measure that is off in `steps`. The first package whose rule matches is recommended, otherwise the first package.
 - **Calc**: any number in `app/config/calculation.ts` (`defaultCalc`), including starting energy prices.

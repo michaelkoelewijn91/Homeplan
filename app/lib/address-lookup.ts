@@ -1,12 +1,9 @@
 import type { EnergyLabel, HomeType } from "~/forms/home-plan";
 import type { SolarRoof } from "./roof";
 
-export const roofTypes = {
-  slanted: "Schuin dak",
-  flat: "Plat dak",
-  "multiple flat": "Plat dak op meerdere hoogtes",
-} as const;
-export type RoofType = keyof typeof roofTypes;
+/** Roof shapes from the 3DBAG; labels in `t.roofTypes`. */
+export const roofTypes = ["slanted", "flat", "multiple flat"] as const;
+export type RoofType = (typeof roofTypes)[number];
 
 export type AddressQuery = { postcode: string; houseNumber: string; houseNumberAddition: string };
 

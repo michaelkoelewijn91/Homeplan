@@ -4,14 +4,14 @@ import { buildPeriodFor } from "./build-period";
 
 describe("buildPeriodFor", () => {
   it.each([
-    [1900, "tot 1945"],
-    [1944, "tot 1945"],
-    [1945, "1945–1964"],
-    [1974, "1965–1974"],
-    [1987, "1975–1987"],
-    [1991, "1988–2000"],
-    [2014, "2001–2014"],
-    [2015, "vanaf 2015"],
-    [2026, "vanaf 2015"],
-  ])("%i → %s", (year, range) => expect(buildPeriodFor(year).range).toBe(range));
+    [1900, "prewar"],
+    [1944, "prewar"],
+    [1945, "reconstruction"],
+    [1974, "growth"],
+    [1987, "firstRules"],
+    [1991, "stricter"],
+    [2014, "wellInsulated"],
+    [2015, "nearlyZero"],
+    [2026, "nearlyZero"],
+  ])("%i → %s", (year, id) => expect(buildPeriodFor(year)).toBe(id));
 });

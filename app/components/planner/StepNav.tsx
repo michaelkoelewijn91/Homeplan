@@ -1,4 +1,5 @@
 import type { Step } from "~/forms/home-plan";
+import { useT } from "~/i18n/context";
 import { CheckIcon } from "./icons";
 
 export function StepNav({
@@ -12,10 +13,11 @@ export function StepNav({
   maxReached: number;
   onSelect: (step: number) => void;
 }) {
+  const t = useT();
   return (
-    <nav aria-label="Stappen" className="overflow-x-auto px-4 sm:px-[clamp(16px,4vw,48px)]">
+    <nav aria-label={t.common.steps} className="overflow-x-auto px-4 sm:px-[clamp(16px,4vw,48px)]">
       <ol className="flex gap-1 pb-2">
-        {steps.map(({ id, label }, i) => {
+        {steps.map(({ id }, i) => {
           const state = i === current ? "current" : i < current ? "done" : "todo";
           return (
             <li key={id}>
@@ -43,7 +45,7 @@ export function StepNav({
                 >
                   {state === "done" ? <CheckIcon size={14} /> : i + 1}
                 </span>
-                {label}
+                {t.steps[id]}
               </button>
             </li>
           );
