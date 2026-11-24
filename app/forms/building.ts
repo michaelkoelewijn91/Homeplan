@@ -22,7 +22,7 @@ export const roofLevels = {
   ...insulationLevels,
   absent: { label: "Niet aanwezig", status: "none" },
 } as const satisfies Record<string, { label: string; status: ScoreStatus }>;
-export type RoofLevel = keyof typeof roofLevels;
+type RoofLevel = keyof typeof roofLevels;
 
 export const glassTypes = {
   single: { label: "Enkel glas", status: "poor" },
@@ -37,7 +37,7 @@ export const heatingTypes = {
   hybrid: { label: "Hybride warmtepomp", status: "good" },
   heatPump: { label: "Volledige warmtepomp", status: "good" },
 } as const satisfies Record<string, { label: string; status: ScoreStatus }>;
-export type HeatingType = keyof typeof heatingTypes;
+type HeatingType = keyof typeof heatingTypes;
 
 export const ventilationTypes = {
   natural: { label: "Natuurlijke ventilatie", status: "poor" },
@@ -46,17 +46,17 @@ export const ventilationTypes = {
   balanced: { label: "Balansventilatie met wtw", status: "good" },
   decentral: { label: "Decentrale balansventilatie", status: "good" },
 } as const satisfies Record<string, { label: string; status: ScoreStatus }>;
-export type VentilationType = keyof typeof ventilationTypes;
+type VentilationType = keyof typeof ventilationTypes;
 
 export const cookingTypes = {
   gas: { label: "Koken op gas", status: "poor" },
   electric: { label: "Elektrisch of keramisch", status: "fair" },
   induction: { label: "Inductie", status: "good" },
 } as const satisfies Record<string, { label: string; status: ScoreStatus }>;
-export type CookingType = keyof typeof cookingTypes;
+type CookingType = keyof typeof cookingTypes;
 
-export const roofKinds = { pitched: "Schuin dak", flat: "Plat dak", mixed: "Schuin en plat" } as const;
-export type RoofKind = keyof typeof roofKinds;
+const roofKinds = { pitched: "Schuin dak", flat: "Plat dak", mixed: "Schuin en plat" } as const;
+type RoofKind = keyof typeof roofKinds;
 
 /** Scan fields; `null` means "use our assumption", so assumptions keep following the build year and label. */
 export const buildingShape = {
@@ -308,7 +308,7 @@ export function measureLabel(key: MeasureKey, variants: MeasureVariants): { name
   return (measureVariants[measure] as Record<string, { name: string; sub: string }>)[variants[measure]];
 }
 
-export const belowGood = (level: RoofLevel) => level === "none" || level === "limited" || level === "fair";
+const belowGood = (level: RoofLevel) => level === "none" || level === "limited" || level === "fair";
 
 /** Measures that would change something for this home. */
 export function measureApplies(key: MeasureKey, b: Building, existingPanels: number) {

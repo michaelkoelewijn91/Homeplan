@@ -67,48 +67,6 @@ export function OptionCards<V extends string>({
   );
 }
 
-export function Segmented({
-  label,
-  value,
-  onChange,
-  yesLabel,
-  noLabel,
-}: {
-  label: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-  yesLabel: string;
-  noLabel: string;
-}) {
-  const id = useId();
-  return (
-    <div>
-      <p id={id} className={`${questionClass} mb-3.5`}>
-        {label}
-      </p>
-      <RadioGroup.Root
-        aria-labelledby={id}
-        value={value ? "yes" : "no"}
-        onValueChange={(v) => onChange(v === "yes")}
-        orientation="horizontal"
-        className="inline-flex gap-1 rounded-full bg-surface-strong p-1"
-      >
-        {[
-          { value: "yes", label: yesLabel },
-          { value: "no", label: noLabel },
-        ].map((option) => (
-          <RadioGroup.Item
-            key={option.value}
-            value={option.value}
-            className="h-11 rounded-full px-[22px] text-sm font-medium text-muted-strong transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:bg-white data-[state=checked]:text-ink data-[state=checked]:shadow-[0_1px_3px_var(--color-shadow-soft)]"
-          >
-            {option.label}
-          </RadioGroup.Item>
-        ))}
-      </RadioGroup.Root>
-    </div>
-  );
-}
 
 export function RangeField({
   label,

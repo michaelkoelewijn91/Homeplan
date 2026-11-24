@@ -58,7 +58,7 @@ export const heatPumps = {
   hybrid: { label: "Hybride warmtepomp" },
   full: { label: "Volledig elektrisch" },
 } as const;
-export type HeatPump = keyof typeof heatPumps;
+type HeatPump = keyof typeof heatPumps;
 
 const keys = <T extends object>(record: T) =>
   Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
@@ -125,7 +125,7 @@ export const homePlanSchema = z.object({
 export type HomePlanInput = z.infer<typeof homePlanSchema>;
 
 /** Starting values; energy prices come from the tenant's calc config (see createPlanModel). */
-export const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
+const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
   postcode: "",
   houseNumber: "",
   houseNumberAddition: "",
@@ -169,7 +169,7 @@ export type Step = (typeof allSteps)[number];
 
 /** Energy measures a tenant may switch off (the name `steps` in the tenant config is kept for compatibility). */
 export const optionalSteps = ["solar", "battery", "heatPump", "ev"] as const;
-export type OptionalStep = (typeof optionalSteps)[number];
+type OptionalStep = (typeof optionalSteps)[number];
 
 /** Input values that mean "this upgrade is not part of the plan", used when a step is switched off. */
 const offValues: Record<OptionalStep, Partial<HomePlanInput>> = {
@@ -202,7 +202,7 @@ const schemeAmount = (scheme: LocalScheme, investment: number) => {
 
 // ------------------------------------------------------------------ the model
 
-export type PlanModelOptions = {
+type PlanModelOptions = {
   calc: CalcConfig;
   /** Optional steps that are switched on. */
   steps: readonly OptionalStep[];
@@ -672,14 +672,11 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     steps,
     defaults,
     heatPumps: heatPumpOptions,
-    yieldPerKwp,
     chargerCost,
     batteryCost,
     solarCost,
     schemes,
-    loans: schemes.filter((s) => s.kind === "loan"),
     coerceInput,
-    labelForYear,
     estimateUsage,
     buildingFor,
     packages,

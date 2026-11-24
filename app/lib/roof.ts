@@ -35,7 +35,7 @@ export function faceOf(ring: Point3[]): RoofFace {
 }
 
 /** Faces flatter than this count as a flat roof (panels on frames). */
-export const flatTiltMax = 10;
+const flatTiltMax = 10;
 /** Steeper faces (walls of dormers, mansard sides) are left out. */
 const pitchedTiltMax = 60;
 
@@ -67,7 +67,7 @@ export function solarRoof(faces: RoofFace[]): SolarRoof {
   };
 }
 
-export type PanelFit = { panelAreaM2: number; roofFill: { flat: number; pitched: number } };
+type PanelFit = { panelAreaM2: number; roofFill: { flat: number; pitched: number } };
 
 /** Rough number of panels that fit: flat roofs need spacing between the frames, pitched roofs lose their edges. */
 export const maxPanelsFor = (roof: Pick<SolarRoof, "flatM2" | "pitchedM2">, fit: PanelFit) =>

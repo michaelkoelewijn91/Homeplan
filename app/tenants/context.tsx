@@ -12,7 +12,7 @@ export function useTenant(): Tenant {
 
 const models = new WeakMap<Tenant, PlanModel>();
 
-export function planModelFor(tenant: Tenant): PlanModel {
+function planModelFor(tenant: Tenant): PlanModel {
   let model = models.get(tenant);
   if (!model) {
     model = createPlanModel({
