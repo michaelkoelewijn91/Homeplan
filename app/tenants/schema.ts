@@ -9,7 +9,7 @@ const url = z.string().refine((v) => v.startsWith("/") || /^https?:\/\//.test(v)
 const link = z.object({ label: z.string().min(1), url });
 
 /** Base colour tokens; derived shades (hover, borders, panels) are computed in app/app.css. */
-export const themeColorsSchema = z.object({
+const themeColorsSchema = z.object({
   /** main text and dark surfaces (primary button, live estimate panel) — must be dark */
   ink: hex,
   /** brand colour: progress, links, active step, highlights */
@@ -29,7 +29,6 @@ export const themeColorsSchema = z.object({
   noticeLine: hex,
   noticeInk: hex,
 });
-export type ThemeColors = z.infer<typeof themeColorsSchema>;
 
 const schemeSchema = z.object({
   id: z.string().min(1),

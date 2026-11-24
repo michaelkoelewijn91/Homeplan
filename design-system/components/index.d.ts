@@ -7,7 +7,6 @@ type EnergyLabel = "A" | "B" | "C" | "D" | "E" | "F" | "G";
 
 export interface StepHeadingProps { eyebrow: string; title: ReactNode; children?: ReactNode }
 export interface OptionCardsProps<V extends string = string> { legend: string; value: V; onChange: (value: V) => void; options: readonly Option<V>[]; /** grid column min width, default 150 */ minWidth?: number; /** 17px labels */ large?: boolean }
-export interface SegmentedProps { label: string; value: boolean; onChange: (value: boolean) => void; yesLabel: string; noLabel: string }
 export interface RangeFieldProps { label: string; value: number; onChange: (value: number) => void; min: number; max: number; step: number; /** formatted value, e.g. Homeplan.int(v) */ display?: string; unit?: string; /** captions at both ends */ scale?: [string, string]; /** 40px value */ large?: boolean }
 export interface StepperProps { label: string; value: number; onChange: (value: number) => void; min: number; max: number; decLabel: string; incLabel: string; hint?: string }
 export type TextInputProps = ComponentProps<"input"> & { label: string; hint?: string; error?: string; prefix?: string; labelClassName?: string };
@@ -22,7 +21,6 @@ export interface BrandLogoProps { brand: { name: string; logo: { src: string; al
 
 export declare function StepHeading(props: StepHeadingProps): JSX.Element;
 export declare function OptionCards<V extends string>(props: OptionCardsProps<V>): JSX.Element;
-export declare function Segmented(props: SegmentedProps): JSX.Element;
 export declare function RangeField(props: RangeFieldProps): JSX.Element;
 export declare function Stepper(props: StepperProps): JSX.Element;
 export declare function TextInput(props: TextInputProps): JSX.Element;

@@ -1,5 +1,5 @@
 /** A bouwperiode with what homes of that age typically still need. Rough rules of thumb, not advice. */
-export type BuildPeriod = { name: string; range: string; summary: string; improvements: string[] };
+type BuildPeriod = { name: string; range: string; summary: string; improvements: string[] };
 
 const periods: (BuildPeriod & { until: number })[] = [
   {

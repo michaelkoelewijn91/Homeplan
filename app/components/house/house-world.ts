@@ -7,7 +7,7 @@ import type { HousePart } from "~/components/planner/steps/types";
 import type { HomePlanInput } from "~/forms/home-plan";
 import { paverTexture, skyTexture, solarCellTexture } from "./textures";
 
-export type HouseState = Pick<HomePlanInput, "type" | "solarOn" | "panels" | "battery" | "ev" | "home" | "hp">;
+type HouseState = Pick<HomePlanInput, "type" | "solarOn" | "panels" | "battery" | "ev" | "home" | "hp">;
 
 // House dimensions in metres. Front facade faces +z ("south"), ridge runs along x.
 const W = 6; // width
@@ -43,7 +43,7 @@ const SAND = "#ebe6dc";
 const FOG = "#e9f0f2";
 
 /** Tenant colours used in the scene; `house` paints the user's own home. */
-export type SceneColors = { accent: string; brand: string; house: string };
+type SceneColors = { accent: string; brand: string; house: string };
 
 /** Materials for one dwelling: the user's home is house-coloured, neighbours are clay. */
 type Look = { wall: THREE.Material; roof: THREE.Material; trim: THREE.Material; door: THREE.Material };

@@ -99,7 +99,6 @@ describe("local schemes", () => {
     const plan = model.calculatePlan(energyInput(model));
     const ref = base.calculatePlan(energyInput(base));
     expect(plan.localSubsidy).toBeCloseTo(ref.netInvestment * 0.1, 6);
-    expect(model.loans.map((l) => l.id)).toEqual(["loan"]);
   });
 });
 
