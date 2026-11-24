@@ -12,7 +12,7 @@ export default defineTenant({
     name: "Energiecheck Kaag en Braassem",
     logo: {
       src: "/tenants/kaag-en-braassem/logo.png",
-      alt: "Gemeente Kaag en Braassem",
+      alt: { nl: "Gemeente Kaag en Braassem", en: "Municipality of Kaag en Braassem" },
       height: 40,
     },
     showName: false,
@@ -21,9 +21,14 @@ export default defineTenant({
   },
 
   meta: {
-    title: "Energiecheck Kaag en Braassem — bereken wat verduurzamen oplevert",
-    description:
-      "Bereken wat zonnepanelen, een thuisbatterij en een warmtepomp jouw woning in Kaag en Braassem opleveren.",
+    title: {
+      nl: "Energiecheck Kaag en Braassem — bereken wat verduurzamen oplevert",
+      en: "Energiecheck Kaag en Braassem — see what making your home sustainable saves",
+    },
+    description: {
+      nl: "Bereken wat zonnepanelen, een thuisbatterij en een warmtepomp jouw woning in Kaag en Braassem opleveren.",
+      en: "Work out what solar panels, a home battery and a heat pump save your home in Kaag en Braassem.",
+    },
   },
 
   theme: {
@@ -47,25 +52,30 @@ export default defineTenant({
   },
 
   copy: {
-    homeIntro:
-      "Ontdek in een paar minuten wat verduurzamen jouw woning in Kaag en Braassem oplevert.",
+    homeIntro: {
+      nl: "Ontdek in een paar minuten wat verduurzamen jouw woning in Kaag en Braassem oplevert.",
+      en: "Find out in a few minutes what making your home in Kaag en Braassem more sustainable saves you.",
+    },
     help: {
-      title: "Hulp nodig bij de volgende stap?",
-      text: "Het Energieloket Kaag en Braassem geeft gratis advies over zonnepanelen, isolatie, warmte-oplossingen, subsidies en de duurzaamheidslening.",
+      title: { nl: "Hulp nodig bij de volgende stap?", en: "Need help with the next step?" },
+      text: {
+        nl: "Het Energieloket Kaag en Braassem geeft gratis advies over zonnepanelen, isolatie, warmte-oplossingen, subsidies en de duurzaamheidslening.",
+        en: "The Energieloket Kaag en Braassem gives free advice on solar panels, insulation, heating solutions, subsidies and the sustainability loan.",
+      },
       link: {
-        label: "Naar het Energieloket",
+        label: { nl: "Naar het Energieloket", en: "Go to the Energieloket" },
         url: "https://www.kaagenbraassem.nl/Inwoners_en_ondernemers/Duurzaamheid/Regionaal_Energieloket",
       },
     },
     footer: {
-      text: "Een dienst van de gemeente Kaag en Braassem.",
+      text: { nl: "Een dienst van de gemeente Kaag en Braassem.", en: "A service of the municipality of Kaag en Braassem." },
       links: [
         {
-          label: "Privacy",
+          label: { nl: "Privacy", en: "Privacy" },
           url: "https://www.kaagenbraassem.nl/Inwoners_en_ondernemers/Bestuur_en_organisatie/Privacy",
         },
         {
-          label: "Cookies",
+          label: { nl: "Cookies", en: "Cookies" },
           url: "https://www.kaagenbraassem.nl/Inwoners_en_ondernemers/Bestuur_en_organisatie/Over_deze_website/Cookies",
         },
       ],
@@ -78,9 +88,11 @@ export default defineTenant({
     {
       id: "duurzaamheidslening",
       kind: "loan",
-      name: "Duurzaamheidslening",
-      description:
-        "Lenen tegen een lage rente voor het verduurzamen van jouw woning. Vraag advies aan bij het Energieloket.",
+      name: { nl: "Duurzaamheidslening", en: "Sustainability loan" },
+      description: {
+        nl: "Lenen tegen een lage rente voor het verduurzamen van jouw woning. Vraag advies aan bij het Energieloket.",
+        en: "Borrow at a low interest rate to make your home more sustainable. Ask the Energieloket for advice.",
+      },
       url: "https://www.kaagenbraassem.nl/Inwoners_en_ondernemers/Duurzaamheid/Regionaal_Energieloket",
       appliesTo: "any",
       amount: { type: "fixed", value: 0 },

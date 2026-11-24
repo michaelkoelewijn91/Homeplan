@@ -1,23 +1,25 @@
 import { useEffect, useRef } from "react";
 
 import type { HousePart } from "~/components/planner/steps/types";
-import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
+import type { HomePlanInput } from "~/forms/home-plan";
+import { useT } from "~/i18n/context";
+import type { Messages } from "~/i18n/messages";
 import { useTenant } from "~/tenants/context";
 import type { HouseWorld } from "./house-world";
 
-function caption(step: number, input: HomePlanInput) {
+function caption(t: Messages, step: number, input: HomePlanInput) {
   switch (step) {
     case 0:
     case 1:
-      return homeTypes[input.type].label;
+      return t.homeTypes[input.type].label;
     case 2:
-      return `${input.persons} ${input.persons === 1 ? "bewoner" : "bewoners"}`;
+      return t.house.residents(input.persons);
     case 3:
-      return "Zo staat je woning ervoor";
+      return t.house.current;
     case 4:
-      return "Na je verbeteringen";
+      return t.house.improved;
     default:
-      return "Jouw plan";
+      return t.house.plan;
   }
 }
 
@@ -35,6 +37,7 @@ export function HouseViewer({
   input: HomePlanInput;
   focus?: HousePart | null;
 }) {
+  const t = useT();
   const { colors: themeColors, houseColor } = useTenant().theme;
   const colors = { accent: themeColors.accent, brand: themeColors.brand, house: houseColor };
   const containerRef = useRef<HTMLDivElement>(null);
@@ -83,9 +86,9 @@ export function HouseViewer({
           {position}
         </span>
         <span className="text-muted-soft">{label}</span>
-        <span aria-live="polite">{caption(step, input)}</span>
+        <span aria-live="polite">{caption(t, step, input)}</span>
       </div>
-      <span className="pointer-events-none absolute right-4 bottom-3 text-[11px] text-muted">Sleep om te draaien</span>
+      <span className="pointer-events-none absolute right-4 bottom-3 text-[11px] text-muted">{t.house.dragToRotate}</span>
     </div>
   );
 }

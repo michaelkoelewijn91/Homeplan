@@ -6,6 +6,7 @@ import { HouseViewer } from "~/components/house/HouseViewer";
 import { BrandLogo } from "~/components/planner/BrandLogo";
 import { ChevronLeftIcon, ChevronRightIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
+import { LocaleSwitch } from "~/components/planner/LocaleSwitch";
 import { LookupProvider, useAddressChecked } from "~/components/planner/lookup-context";
 import { StepNav } from "~/components/planner/StepNav";
 import { ActionsStep } from "~/components/planner/steps/ActionsStep";
@@ -16,20 +17,34 @@ import { PackageStep } from "~/components/planner/steps/PackageStep";
 import { ScoreStep } from "~/components/planner/steps/ScoreStep";
 import type { HousePart, StepProps } from "~/components/planner/steps/types";
 import { allSteps, homePlanSchema, type HomePlanInput, type StepId } from "~/forms/home-plan";
+import { defaultLocale, localePath, type Locale } from "~/i18n/config";
+import { useLocalized, useT } from "~/i18n/context";
+import { pickLocalized } from "~/i18n/localized";
 import { usePlanModel, useTenant } from "~/tenants/context";
 import { defaultTenant } from "~/tenants/default";
 import type { Tenant } from "~/tenants/schema";
 import type { Route } from "./+types/home";
 
-export function meta({ matches }: Route.MetaArgs) {
-  const root = matches.find((m) => m?.id === "root")?.loaderData as { tenant?: Tenant } | undefined;
+export function meta({ matches, location }: Route.MetaArgs) {
+  const root = matches.find((m) => m?.id === "root")?.loaderData as
+    | { tenant?: Tenant; locale?: Locale; localeSwitch?: boolean }
+    | undefined;
   const tenant = root?.tenant ?? defaultTenant;
+  const locale = root?.locale ?? defaultLocale;
+  const title = pickLocalized(tenant.meta.title, locale);
+  const description = pickLocalized(tenant.meta.description, locale);
+  // hreflang alternates; the search keeps ?tenant= in dev.
+  const alternates = root?.localeSwitch
+    ? tenant.locales.map((l) => ({ tagName: "link", rel: "alternate", hrefLang: l, href: localePath(l) + location.search }))
+    : [];
   return [
-    { title: tenant.meta.title },
-    { name: "description", content: tenant.meta.description },
-    { property: "og:title", content: tenant.meta.title },
-    { property: "og:description", content: tenant.meta.description },
+    { title },
+    { name: "description", content: description },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:locale", content: locale === "nl" ? "nl_NL" : "en_GB" },
     ...(tenant.meta.ogImage ? [{ property: "og:image", content: tenant.meta.ogImage }] : []),
+    ...alternates,
   ];
 }
 
@@ -44,6 +59,7 @@ const stepComponents: Record<StepId, (props: StepProps) => React.ReactNode> = {
 
 export default function Home() {
   const tenant = useTenant();
+  const t = useT();
   const model = usePlanModel();
   const { steps } = model;
   const lastStep = steps.length - 1;
@@ -95,13 +111,11 @@ export default function Home() {
     <div className="flex min-h-screen flex-col bg-surface text-ink">
       <header className="flex flex-wrap print:hidden items-center justify-between gap-4 px-4 py-5 sm:px-[clamp(16px,4vw,48px)]">
         <BrandLogo brand={tenant.brand} />
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-muted-strong">
-            Stap {step + 1} van {steps.length}
-          </span>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="text-sm text-muted-strong">{t.common.stepOf(step + 1, steps.length)}</span>
           <div
             role="progressbar"
-            aria-label="Voortgang"
+            aria-label={t.common.progress}
             aria-valuemin={1}
             aria-valuemax={steps.length}
             aria-valuenow={step + 1}
@@ -112,6 +126,7 @@ export default function Home() {
               style={{ width: `${((step + 1) / steps.length) * 100}%` }}
             />
           </div>
+          <LocaleSwitch />
         </div>
       </header>
 
@@ -124,7 +139,7 @@ export default function Home() {
           <HouseViewer
             step={allSteps.findIndex((s) => s.id === current.id)}
             position={step + 1}
-            label={current.label}
+            label={t.steps[current.id]}
             input={houseInput}
             focus={focusPart}
           />
@@ -151,14 +166,14 @@ export default function Home() {
                       className="inline-flex h-14 items-center gap-2.5 rounded-full border-[1.5px] border-line-mid px-7 text-[15px] font-semibold transition hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     >
                       <ChevronLeftIcon />
-                      Terug
+                      {t.common.back}
                     </button>
                   )}
                 </div>
                 <NextButton
                   disabled={step < lastStep && !stepValid}
                   needsLookup={current.id === "address"}
-                  nextLabel={step < lastStep ? steps[step + 1].label : null}
+                  nextLabel={step < lastStep ? t.steps[steps[step + 1].id] : null}
                 />
               </div>
             </form>
@@ -176,6 +191,7 @@ export default function Home() {
 /** "Verder" button; on the address step it waits until "Zoek mijn woning" finished for the current address. */
 function NextButton({ disabled, needsLookup, nextLabel }: { disabled: boolean; needsLookup: boolean; nextLabel: string | null }) {
   const addressChecked = useAddressChecked();
+  const t = useT();
   return (
     <button
       type="submit"
@@ -184,11 +200,11 @@ function NextButton({ disabled, needsLookup, nextLabel }: { disabled: boolean; n
     >
       {nextLabel ? (
         <>
-          <span className="sm:hidden">Verder</span>
-          <span className="hidden sm:inline">Verder naar {nextLabel.toLowerCase()}</span>
+          <span className="sm:hidden">{t.common.next}</span>
+          <span className="hidden sm:inline">{t.common.nextTo(nextLabel)}</span>
         </>
       ) : (
-        "Opnieuw beginnen"
+        t.common.restart
       )}
       <ChevronRightIcon />
     </button>
@@ -197,19 +213,21 @@ function NextButton({ disabled, needsLookup, nextLabel }: { disabled: boolean; n
 
 function SiteFooter() {
   const { brand, copy } = useTenant();
+  const t = useT();
+  const l = useLocalized();
   const { text, links } = copy.footer;
   if (!text && !links.length && !brand.poweredBy) return null;
   return (
     <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-4 py-6 text-sm text-muted sm:px-[clamp(16px,4vw,48px)]">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        {text && <span>{text}</span>}
+        {text && <span>{l(text)}</span>}
         {links.map((link) => (
           <a key={link.url} href={link.url} className="underline underline-offset-[3px] hover:text-ink">
-            {link.label}
+            {l(link.label)}
           </a>
         ))}
       </div>
-      {brand.poweredBy && <span className="text-xs">Mogelijk gemaakt door Homeplan</span>}
+      {brand.poweredBy && <span className="text-xs">{t.common.poweredBy}</span>}
     </footer>
   );
 }

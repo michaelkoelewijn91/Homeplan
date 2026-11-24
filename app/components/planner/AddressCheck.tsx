@@ -3,7 +3,8 @@ import { useFormContext } from "react-hook-form";
 import { useFetcher, useRouteLoaderData } from "react-router";
 
 import { buildingFields } from "~/forms/building";
-import { homeTypes, type HomePlanInput } from "~/forms/home-plan";
+import type { HomePlanInput } from "~/forms/home-plan";
+import { useFormat, useT } from "~/i18n/context";
 import { addressLookupPath, type AddressQuery, type AddressResult } from "~/lib/address-lookup";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
@@ -24,6 +25,8 @@ export function AddressCheck() {
   const { register, trigger, getValues, setValue, formState } = useFormContext<HomePlanInput>();
   const lookupAvailable = useRouteLoaderData<typeof rootLoader>("root")?.addressLookup ?? false;
   const { calc } = usePlanModel();
+  const t = useT();
+  const a = t.address;
   const fetcher = useFetcher<AddressResult>();
   const remember = useRememberLookup();
   // The address the last lookup was sent for, so the planner can tell when the result no longer applies.
@@ -95,10 +98,10 @@ export function AddressCheck() {
         void check();
       }}
     >
-      <legend className={`${questionClass} mb-3.5`}>Waar woon je?</legend>
+      <legend className={`${questionClass} mb-3.5`}>{a.question}</legend>
       <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_13rem]">
         <TextInput
-          label="Postcode"
+          label={a.postcode}
           labelClassName={`${hintClass} mb-1.5 block font-medium`}
           className="col-span-2 sm:col-span-1"
           placeholder="1234 AB"
@@ -115,7 +118,7 @@ export function AddressCheck() {
           })}
         />
         <TextInput
-          label="Huisnummer"
+          label={a.houseNumber}
           labelClassName={`${hintClass} mb-1.5 block font-medium`}
           placeholder="12"
           inputMode="numeric"
@@ -125,7 +128,7 @@ export function AddressCheck() {
           {...register("houseNumber", resetOnChange)}
         />
         <TextInput
-          label="Toevoeging"
+          label={a.addition}
           labelClassName={`${hintClass} mb-1.5 block font-medium`}
           placeholder="A"
           maxLength={6}
@@ -143,22 +146,19 @@ export function AddressCheck() {
           {loading ? (
             <>
               <SpinnerIcon size={20} />
-              <span className="sr-only">Zoeken…</span>
+              <span className="sr-only">{a.searching}</span>
             </>
           ) : (
             <>
               <SearchIcon size={16} />
-              Zoek mijn woning
+              {a.search}
             </>
           )}
         </button>
       </div>
       <div aria-live="polite">
         {unavailable && (
-          <Note>
-            Automatisch ophalen van woninggegevens is hier niet beschikbaar. Ga verder en vul de woninggegevens in de
-            volgende stap handmatig in.
-          </Note>
+          <Note>{a.unavailable}</Note>
         )}
         {result && <LookupNote result={result} />}
       </div>
@@ -166,58 +166,42 @@ export function AddressCheck() {
   );
 }
 
-const listFormat = new Intl.ListFormat("nl", { type: "conjunction" });
-const euro = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const peildatum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
-
 function LookupNote({ result }: { result: AddressResult }) {
+  const t = useT();
+  const f = useFormat();
+  const a = t.address;
   switch (result.status) {
     case "found": {
       const filled = [
-        result.type && `woningtype (${homeTypes[result.type].noun})`,
-        result.year && `bouwjaar ${result.year}`,
-        result.area && `${result.area} m² woonoppervlak`,
-        result.woz &&
-          `WOZ-waarde ${euro.format(result.woz)}${result.wozPeildatum ? ` (peildatum ${peildatum.format(new Date(result.wozPeildatum))})` : ""}`,
-        result.label && `energielabel ${result.label}`,
-        result.solar && result.solar.flatM2 + result.solar.pitchedM2 > 0 && "je dak voor zonnepanelen (zie de stap Zonnepanelen)",
+        result.type && a.filled.type(t.homeTypes[result.type].noun),
+        result.year && a.filled.year(result.year),
+        result.area && a.filled.area(result.area),
+        result.woz && a.filled.woz(f.euro(result.woz), result.wozPeildatum ? f.dateNumeric(result.wozPeildatum) : null),
+        result.label && a.filled.label(result.label),
+        result.solar && result.solar.flatM2 + result.solar.pitchedM2 > 0 && a.filled.roof,
       ].filter((part): part is string => Boolean(part));
-      const sources = listFormat.format(
-        ["het Kadaster", result.woz && "het WOZ-loket", result.label && "EP-Online", result.roofType && "de 3DBAG"].filter(
+      const sources = f.list(
+        [a.sources.kadaster, result.woz && a.sources.woz, result.label && a.sources.epOnline, result.roofType && a.sources.bag3d].filter(
           (source): source is string => Boolean(source),
         ),
       );
       return (
         <Note kind={filled.length ? "success" : "warning"}>
-          <strong className="font-semibold">{result.address}</strong> gevonden in {sources}.{" "}
-          {filled.length
-            ? `We hebben ${listFormat.format(filled)} ingevuld. Klopt iets niet? Pas het in de volgende stap aan.`
-            : "We konden geen woninggegevens ophalen. Vul ze in de volgende stap handmatig in."}
+          <strong className="font-semibold">{result.address}</strong>
+          {a.foundIn(sources)}
+          {filled.length ? a.filledIn(f.list(filled)) : a.nothingFilled}
         </Note>
       );
     }
     case "not-found":
       return (
         <Note kind="warning">
-          We vinden dit adres niet in het Kadaster.{" "}
-          {result.additions.length
-            ? `Op dit huisnummer bestaan toevoegingen zoals ${listFormat.format(result.additions)}. Controleer je toevoeging, of ga verder en vul de woninggegevens in de volgende stap handmatig in.`
-            : "We konden je woninggegevens niet ophalen. Controleer je postcode en huisnummer, of ga verder en vul de gegevens in de volgende stap handmatig in."}
+          {a.notFound} {result.additions.length ? a.notFoundAdditions(f.list(result.additions)) : a.notFoundNoAdditions}
         </Note>
       );
     case "not-residential":
-      return (
-        <Note kind="warning">
-          {result.address} is volgens het Kadaster geen woning, dus we konden geen woninggegevens ophalen. Controleer je
-          adres of ga verder en vul de gegevens in de volgende stap handmatig in.
-        </Note>
-      );
+      return <Note kind="warning">{a.notResidential(result.address)}</Note>;
     default:
-      return (
-        <Note kind="warning">
-          We konden je woninggegevens niet ophalen. Probeer het later opnieuw, of ga verder en vul de gegevens in de
-          volgende stap handmatig in.
-        </Note>
-      );
+      return <Note kind="warning">{a.error}</Note>;
   }
 }

@@ -9,22 +9,30 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { useLocale, useT } from "./i18n/context";
+import { resolveLocale } from "./i18n/resolve.server";
 import { themeCss, useTenant } from "./tenants/context";
 import { resolveTenant } from "./tenants/resolve.server";
 
-export function loader({ request }: Route.LoaderArgs) {
+export function loader({ request, params }: Route.LoaderArgs) {
+  const tenant = resolveTenant(request);
+  const staticExport = process.env.STATIC_EXPORT === "1";
   return {
-    tenant: resolveTenant(request),
+    tenant,
+    locale: resolveLocale(request, params.lang, tenant),
     // The static Artifact export has no server, so the /api/address resource route is not there.
-    addressLookup: process.env.STATIC_EXPORT !== "1",
+    addressLookup: !staticExport,
+    // A static export is one page in one language, so there is nothing to switch to.
+    localeSwitch: !staticExport && tenant.locales.length > 1,
   };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const tenant = useTenant();
+  const locale = useLocale();
   const stylesheet = tenant.theme.fonts.stylesheet;
   return (
-    <html lang={tenant.lang}>
+    <html lang={locale}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -55,15 +63,16 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oeps!";
-  let details = "Er ging iets onverwachts mis.";
+  const t = useT();
+  let message = t.errorPage.title;
+  let details = t.errorPage.unexpected;
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
+    message = error.status === 404 ? "404" : t.errorPage.error;
     details =
       error.status === 404
-        ? "Deze pagina bestaat niet."
+        ? t.errorPage.notFound
         : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;

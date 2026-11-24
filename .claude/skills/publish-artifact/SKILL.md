@@ -17,7 +17,7 @@ Tenant demos (one artifact per tenant, export with `--tenant <slug>`):
 
 - **kaag-en-braassem**: https://claude.ai/artifact/N7p51b5Rdi1WeGDs1Y4P8A
 
-`?tenant=` on an artifact URL does nothing: the tenant is baked in at export time, and the param only works on the dev server.
+`?tenant=` on an artifact URL does nothing: the tenant is baked in at export time, and the param only works on the dev server. The same goes for the language: an export is one language (`--locale en` for English, default Dutch) without the language switch, so an English demo is its own artifact.
 
 If it is gone, find it with `Artifact` `action: "list"`.
 
@@ -29,7 +29,7 @@ If it is gone, find it with `Artifact` `action: "list"`.
    ```
 2. Export to a folder in the scratchpad (never inside the repo):
    ```bash
-   node .claude/skills/publish-artifact/scripts/export-static.mjs <scratchpad>/site [--tenant <slug>]
+   node .claude/skills/publish-artifact/scripts/export-static.mjs <scratchpad>/site [--tenant <slug>] [--locale en]
    ```
    Without `--tenant` it exports the default tenant (Homeplan); a municipality demo gets its own artifact, so never publish a tenant export to the default artifact's URL. The script renders `/`, rewrites `"/assets/` → `"./assets/` (and `/tenants/`, `/favicon.ico`) and the router `basename` → `location.pathname`, and copies `build/client` (assets + favicon) next to `index.html`.
 3. List the current files of the artifact (`Artifact` `action: "list"`, `scope: "files"`, `url`). Asset names are hashed, so compare with the new `site/assets/`.

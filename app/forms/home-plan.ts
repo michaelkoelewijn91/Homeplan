@@ -11,7 +11,6 @@ import {
   insulationMeasures,
   measureApplies,
   measureKeys,
-  measureLabel,
   measureOrder,
   measureVariantsSchema,
   recommendedPackage,
@@ -22,46 +21,45 @@ import {
   type MeasureKey,
   type MeasureVariants,
 } from "~/forms/building";
-import { euro, int, percent } from "~/lib/format";
+import type { Localized } from "~/i18n/localized";
 
 export { energyLabels, measureKeys, type EnergyLabel, type MeasureKey };
 
-// Static option metadata (labels/copy). Every number lives in the tenant's CalcConfig,
+// Option ids; their labels live in app/i18n/messages. Every number lives in the tenant's CalcConfig,
 // so the calculation is built per tenant with createPlanModel().
 
-export const homeTypes = {
-  apartment: { label: "Appartement", sub: "Flat of bovenwoning", noun: "appartement" },
-  terraced: { label: "Tussenwoning", sub: "Tussen twee woningen", noun: "tussenwoning" },
-  corner: { label: "Hoekwoning", sub: "Aan het eind van een rij", noun: "hoekwoning" },
-  semi: { label: "Twee-onder-een-kap", sub: "Eén gedeelde muur", noun: "twee-onder-een-kapwoning" },
-  detached: { label: "Vrijstaand", sub: "Geen gedeelde muren", noun: "vrijstaande woning" },
-} as const;
-export type HomeType = keyof typeof homeTypes;
+export const homeTypes = ["apartment", "terraced", "corner", "semi", "detached"] as const;
+export type HomeType = (typeof homeTypes)[number];
 
-export const orientations = {
-  south: { label: "Zuid", sub: "Hoogste opbrengst" },
-  eastwest: { label: "Oost-west", sub: "Verdeeld over de dag" },
-  flat: { label: "Plat dak", sub: "Panelen op frames" },
-  north: { label: "Noord", sub: "Lagere opbrengst" },
-} as const;
-export type Orientation = keyof typeof orientations;
+export const orientations = ["south", "eastwest", "flat", "north"] as const;
+export type Orientation = (typeof orientations)[number];
 
-export const batteryOptions = [
-  { value: 0, label: "Geen", sub: "Sla ik nu over" },
-  { value: 5, label: "5 kWh", sub: "Voor de meeste avonden" },
-  { value: 10, label: "10 kWh", sub: "Avond en nacht" },
-  { value: 15, label: "15 kWh", sub: "Grote woningen en EV’s" },
+export const batterySizes = [0, 5, 10, 15] as const;
+
+export const heatPumps = ["none", "hybrid", "full"] as const;
+type HeatPump = (typeof heatPumps)[number];
+
+/** Validation messages are keys; the form translates them with `t.errors`. */
+export const formErrors = [
+  "postcodeRequired",
+  "postcodeInvalid",
+  "houseNumberRequired",
+  "digitsOnly",
+  "additionTooLong",
+  "lettersAndDigitsOnly",
+  "yearInFuture",
+  "wozRequired",
+  "wozMin",
+  "wozMax",
+  "electricityPriceRequired",
+  "electricityPriceMin",
+  "electricityPriceMax",
+  "gasPriceRequired",
+  "gasPriceMin",
+  "gasPriceMax",
 ] as const;
-
-export const heatPumps = {
-  none: { label: "Cv-ketel houden" },
-  hybrid: { label: "Hybride warmtepomp" },
-  full: { label: "Volledig elektrisch" },
-} as const;
-type HeatPump = keyof typeof heatPumps;
-
-const keys = <T extends object>(record: T) =>
-  Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
+export type FormError = (typeof formErrors)[number];
+const error = (key: FormError) => key;
 
 /**
  * Newest build year the form accepts (this year). A function, not a constant: Cloudflare Workers freeze the
@@ -73,46 +71,46 @@ export const homePlanSchema = z.object({
   postcode: z
     .string()
     .trim()
-    .min(1, "Vul je postcode in")
-    .regex(/^[1-9][0-9]{3} ?[A-Za-z]{2}$/, "Vul een geldige postcode in, bijv. 1234 AB"),
+    .min(1, error("postcodeRequired"))
+    .regex(/^[1-9][0-9]{3} ?[A-Za-z]{2}$/, error("postcodeInvalid")),
   houseNumber: z
     .string()
     .trim()
-    .min(1, "Vul je huisnummer in")
-    .regex(/^[1-9][0-9]{0,4}$/, "Alleen cijfers"),
+    .min(1, error("houseNumberRequired"))
+    .regex(/^[1-9][0-9]{0,4}$/, error("digitsOnly")),
   houseNumberAddition: z
     .string()
     .trim()
-    .max(6, "Maximaal 6 tekens")
-    .regex(/^[A-Za-z0-9-]*$/, "Alleen letters en cijfers"),
-  type: z.enum(keys(homeTypes)),
-  year: z.number().int().min(1900).refine((year) => year <= maxBuildYear(), "Bouwjaar ligt in de toekomst"),
+    .max(6, error("additionTooLong"))
+    .regex(/^[A-Za-z0-9-]*$/, error("lettersAndDigitsOnly")),
+  type: z.enum(homeTypes),
+  year: z.number().int().min(1900).refine((year) => year <= maxBuildYear(), error("yearInFuture")),
   area: z.number().min(30).max(350),
   label: z.enum([...energyLabels, "unknown"]),
   woz: z
-    .number({ error: "Vul de WOZ-waarde in" })
-    .min(50_000, "Minimaal € 50.000")
-    .max(5_000_000, "Maximaal € 5.000.000"),
+    .number({ error: error("wozRequired") })
+    .min(50_000, error("wozMin"))
+    .max(5_000_000, error("wozMax")),
   persons: z.number().int().min(1).max(8),
   elec: z.number().min(800).max(9000).nullable(),
   gas: z.number().min(0).max(4000).nullable(),
   pe: z
-    .number({ error: "Vul je stroomtarief in" })
-    .min(0.05, "Minimaal € 0,05 per kWh")
-    .max(1.5, "Maximaal € 1,50 per kWh"),
+    .number({ error: error("electricityPriceRequired") })
+    .min(0.05, error("electricityPriceMin"))
+    .max(1.5, error("electricityPriceMax")),
   pg: z
-    .number({ error: "Vul je gastarief in" })
-    .min(0.2, "Minimaal € 0,20 per m³")
-    .max(4, "Maximaal € 4,00 per m³"),
+    .number({ error: error("gasPriceRequired") })
+    .min(0.2, error("gasPriceMin"))
+    .max(4, error("gasPriceMax")),
   solarOn: z.boolean(),
-  orient: z.enum(keys(orientations)),
+  orient: z.enum(orientations),
   panels: z.number().int().min(4).max(40),
-  battery: z.union(batteryOptions.map((option) => z.literal(option.value))),
+  battery: z.union(batterySizes.map((size) => z.literal(size))),
   ev: z.boolean(),
   km: z.number().min(5000).max(40_000),
   home: z.number().min(0).max(100),
   smart: z.boolean(),
-  hp: z.enum(keys(heatPumps)),
+  hp: z.enum(heatPumps),
   ...buildingShape,
   /** Chosen package; null = the recommended one. */
   packageId: z.string().nullable(),
@@ -154,15 +152,15 @@ const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
 
 // ------------------------------------------------------------------ steps
 
-/** All steps in order. The index is the step's fixed position, used by the 3D camera presets. */
+/** All steps in order. The index is the step's fixed position, used by the 3D camera presets. Labels: `t.steps`. */
 export const allSteps = [
-  { id: "address", label: "Adres", fields: ["postcode", "houseNumber", "houseNumberAddition"] },
-  { id: "confirm", label: "Woning", fields: ["type", "year", "area", "label", "woz"] },
-  { id: "household", label: "Huishouden", fields: ["persons", "elec", "gas", "pe", "pg"] },
-  { id: "score", label: "Woningscore", fields: buildingFields },
-  { id: "package", label: "Verbeterpakket", fields: ["packageId", "selectedMeasures", "measureVariants", "orient", "panels", "battery", "hp", "km", "home", "smart"] },
-  { id: "actions", label: "Vervolgstappen", fields: [] },
-] as const satisfies readonly { id: string; label: string; fields: readonly (keyof HomePlanInput)[] }[];
+  { id: "address", fields: ["postcode", "houseNumber", "houseNumberAddition"] },
+  { id: "confirm", fields: ["type", "year", "area", "label", "woz"] },
+  { id: "household", fields: ["persons", "elec", "gas", "pe", "pg"] },
+  { id: "score", fields: buildingFields },
+  { id: "package", fields: ["packageId", "selectedMeasures", "measureVariants", "orient", "panels", "battery", "hp", "km", "home", "smart"] },
+  { id: "actions", fields: [] },
+] as const satisfies readonly { id: string; fields: readonly (keyof HomePlanInput)[] }[];
 
 export type StepId = (typeof allSteps)[number]["id"];
 export type Step = (typeof allSteps)[number];
@@ -184,8 +182,8 @@ const offValues: Record<OptionalStep, Partial<HomePlanInput>> = {
 export type LocalScheme = {
   id: string;
   kind: "subsidy" | "loan";
-  name: string;
-  description: string;
+  name: Localized;
+  description: Localized;
   url: string | null;
   /** Which measure it applies to; "any" applies to the total investment. */
   appliesTo: MeasureKey | "any";
@@ -220,14 +218,10 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
   const chargerCost = calc.ev.chargerCost;
 
   const heatPumpOptions = {
-    none: { ...heatPumps.none, sub: "Je verwarming blijft zoals hij is", ...calc.heatPump.none },
-    hybrid: {
-      ...heatPumps.hybrid,
-      sub: `Werkt samen met je cv-ketel en bespaart zo’n ${percent(calc.heatPump.hybridGasShare)} gas`,
-      ...calc.heatPump.hybrid,
-    },
-    full: { ...heatPumps.full, sub: "Vervangt gas helemaal — geen gasaansluiting meer", ...calc.heatPump.full },
-  } satisfies Record<HeatPump, { label: string; sub: string; cost: number; subsidy: number }>;
+    none: calc.heatPump.none,
+    hybrid: calc.heatPump.hybrid,
+    full: calc.heatPump.full,
+  } satisfies Record<HeatPump, { cost: number; subsidy: number }>;
 
   const batteryCost = (capacity: number) =>
     capacity > 0 ? capacity * calc.battery.costPerKwh + calc.battery.costFixed : 0;
@@ -550,7 +544,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const gross = Object.fromEntries(measureKeys.map((k) => [k, purchase[k] - isde[k]])) as Record<MeasureKey, number>;
 
     // Local (municipal) subsidies: per measure first, then those on the total.
-    const localSubsidies: { id: string; name: string; url: string | null; amount: number }[] = [];
+    const localSubsidies: { id: string; name: Localized; url: string | null; amount: number }[] = [];
     const localPerMeasure = Object.fromEntries(measureKeys.map((k) => [k, 0])) as Record<MeasureKey, number>;
     for (const scheme of schemes) {
       if (scheme.kind !== "subsidy" || scheme.appliesTo === "any") continue;
@@ -570,18 +564,6 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     }
     const localSubsidy = localSubsidies.reduce((sum, s) => sum + s.amount, 0);
 
-    const detailOf = (key: MeasureKey) => {
-      const parts: string[] = [];
-      if (key in measureArea) parts.push(`ca. ${int(measureArea[key as keyof typeof measureArea])} m²`);
-      if (key === "solar") parts.push(`${input.panels} panelen`, `${int(systemKwp * orientYield)} kWh/jaar`);
-      if (key === "battery") parts.push(`${input.battery} kWh capaciteit`);
-      if (key === "hp") parts.push(hp === "full" ? "Volledig elektrisch" : "Hybride");
-      if (key === "ev") parts.push(`${input.home}% van ${int(input.km)} km thuis geladen`);
-      if (isde[key] > 0) parts.push(`${euro(isde[key])} ISDE`);
-      if (localPerMeasure[key] > 0) parts.push(`${euro(localPerMeasure[key])} gemeentelijke subsidie`);
-      return parts.join(" · ") || measureLabel(key, variants).sub;
-    };
-
     const measures = measureOrder
       .filter((key) => on.has(key) && (key !== "ev" || homeCharging))
       .map((key) => {
@@ -589,8 +571,12 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
         const savings = savingsOf[key] ?? 0;
         return {
           key,
-          name: key === "hp" ? (hp === "full" ? "Volledig elektrische warmtepomp" : "Hybride warmtepomp") : measureLabel(key, variants).name,
-          detail: detailOf(key),
+          /** m² of the building part, for insulation measures. */
+          area: key in measureArea ? measureArea[key as keyof typeof measureArea] : null,
+          /** national (ISDE) subsidy on this measure */
+          isde: isde[key],
+          /** municipal subsidy on this measure */
+          local: localPerMeasure[key],
           purchase: purchase[key],
           savings,
           investment,

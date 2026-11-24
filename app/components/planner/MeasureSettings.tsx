@@ -3,8 +3,8 @@ import { useEffect } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { measureVariants, variantMeasures, type VariantMeasure } from "~/forms/building";
-import { batteryOptions, orientations, type HomePlan, type HomePlanInput, type MeasureKey } from "~/forms/home-plan";
-import { decimal1, euro, int, percent } from "~/lib/format";
+import { batterySizes, orientations, type HomePlan, type HomePlanInput, type MeasureKey } from "~/forms/home-plan";
+import { useFormat, useT } from "~/i18n/context";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import { Card, hintClass, Note, OptionCards, questionClass, RangeField, Stat, Stepper } from "./fields";
@@ -12,12 +12,6 @@ import { RoofFacts } from "./HouseFacts";
 import { useFoundHome } from "./lookup-context";
 
 export const configurableMeasures: readonly MeasureKey[] = [...variantMeasures, "solar", "battery", "hp", "ev"];
-
-const orientOptions = Object.entries(orientations).map(([value, o]) => ({
-  value: value as keyof typeof orientations,
-  label: o.label,
-  sub: o.sub,
-}));
 
 const minPanels = 4;
 const maxPanels = 40;
@@ -48,6 +42,8 @@ export function MeasureSettings({ measure, plan }: { measure: MeasureKey; plan: 
 /** Choice of how a measure is carried out, with the purchase price of each option. */
 function VariantSettings({ measure, plan }: { measure: VariantMeasure; plan: HomePlan }) {
   const model = usePlanModel();
+  const t = useT();
+  const { euro } = useFormat();
   const { setValue } = useFormContext<HomePlanInput>();
   const variantsOf = (variant: string) => ({ ...plan.input.measureVariants, [measure]: variant }) as HomePlanInput["measureVariants"];
   const priceOf = (variant: string) => {
@@ -55,13 +51,14 @@ function VariantSettings({ measure, plan }: { measure: VariantMeasure; plan: Hom
     const preview = model.calculatePlan({ ...plan.input, selectedMeasures, measureVariants: variantsOf(variant) });
     return preview.measures.find((m) => m.key === measure)?.purchase ?? 0;
   };
-  const options = Object.entries(measureVariants[measure] as Record<string, { name: string; sub: string }>)
-    .filter(([value]) => plan.hasCavity || measure !== "facade" || value !== "cavity")
-    .map(([value, variant]) => ({ value, label: variant.name, sub: variant.sub, price: `≈ ${euro(priceOf(value))}` }));
+  const labels = t.measureVariants[measure] as Record<string, { name: string; sub: string }>;
+  const options = (measureVariants[measure] as readonly string[])
+    .filter((value) => plan.hasCavity || measure !== "facade" || value !== "cavity")
+    .map((value) => ({ value, label: labels[value].name, sub: labels[value].sub, price: `≈ ${euro(priceOf(value))}` }));
 
   return (
     <OptionCards
-      legend="Kies een uitvoering"
+      legend={t.settings.chooseVariant}
       value={plan.variants[measure]}
       onChange={(value) => setValue("measureVariants", variantsOf(value), { shouldDirty: true, shouldValidate: true })}
       options={options}
@@ -73,8 +70,12 @@ function VariantSettings({ measure, plan }: { measure: VariantMeasure; plan: Hom
 
 function SolarSettings({ plan }: { plan: HomePlan }) {
   const { calc } = usePlanModel();
+  const t = useT();
+  const s = t.settings;
+  const { decimal1, int, percent } = useFormat();
   const { control, setValue } = useFormContext<HomePlanInput>();
   const panels = useWatch({ control, name: "panels" });
+  const orientOptions = orientations.map((value) => ({ value, ...t.orientations[value] }));
   const home = useFoundHome();
 
   // The roof estimate from the lookup caps the panel count; below the minimum of 4 it says too little to go by.
@@ -93,7 +94,7 @@ function SolarSettings({ plan }: { plan: HomePlan }) {
         control={control}
         name="orient"
         render={({ field }) => (
-          <OptionCards legend="Op welke kant ligt je dak?" value={field.value} onChange={field.onChange} options={orientOptions} minWidth={150} />
+          <OptionCards legend={s.roofSide} value={field.value} onChange={field.onChange} options={orientOptions} minWidth={150} />
         )}
       />
       <Controller
@@ -101,20 +102,20 @@ function SolarSettings({ plan }: { plan: HomePlan }) {
         name="panels"
         render={({ field }) => (
           <Stepper
-            label="Aantal panelen"
+            label={s.panels}
             value={field.value}
             onChange={field.onChange}
             min={minPanels}
             max={max}
-            decLabel="Minder panelen"
-            incLabel="Meer panelen"
-            hint={`Panelen van ${int(calc.solar.panelKwp * 1000)} Wp · ${decimal1(plan.systemKwp)} kWp totaal${roofMax ? ` · maximaal ${roofMax} op je dak` : ""}`}
+            decLabel={s.fewerPanels}
+            incLabel={s.morePanels}
+            hint={s.panelsHint(int(calc.solar.panelKwp * 1000), decimal1(plan.systemKwp), roofMax)}
           />
         )}
       />
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Opwek per jaar" value={`${int(plan.systemKwp * calc.solar.yieldPerKwp[plan.input.orient])} kWh`} />
-        <Stat label="Dekt van je verbruik" value={percent(plan.coverage)} />
+        <Stat label={s.yieldPerYear} value={`${int(plan.systemKwp * calc.solar.yieldPerKwp[plan.input.orient])} kWh`} />
+        <Stat label={s.coverage} value={percent(plan.coverage)} />
       </div>
     </div>
   );
@@ -122,30 +123,30 @@ function SolarSettings({ plan }: { plan: HomePlan }) {
 
 function BatterySettings({ plan }: { plan: HomePlan }) {
   const { batteryCost } = usePlanModel();
+  const t = useT();
+  const s = t.settings;
+  const { euro } = useFormat();
   const { control } = useFormContext<HomePlanInput>();
-  const options = batteryOptions
-    .filter((o) => o.value > 0)
-    .map((o) => ({ value: String(o.value), label: o.label, sub: o.sub, price: `≈ ${euro(batteryCost(o.value))}` }));
+  const options = batterySizes
+    .filter((size) => size > 0)
+    .map((size) => ({ value: String(size), label: `${size} kWh`, sub: t.batteries[size as 5 | 10 | 15], price: `≈ ${euro(batteryCost(size))}` }));
 
   return (
     <div className="flex flex-col gap-6">
-      <Note>
-        De salderingsregeling stopt op 1 januari 2027. Daarna levert teruggeleverde stroom veel minder op, en gaat een
-        batterij zich beter terugverdienen.
-      </Note>
+      <Note>{s.netMetering}</Note>
       <Controller
         control={control}
         name="battery"
         render={({ field }) => (
-          <OptionCards legend="Kies een capaciteit" value={String(field.value || 5)} onChange={(v) => field.onChange(Number(v))} options={options} minWidth={150} />
+          <OptionCards legend={s.capacity} value={String(field.value || 5)} onChange={(v) => field.onChange(Number(v))} options={options} minWidth={150} />
         )}
       />
       {plan.production > 0 && (
         <Card className="flex flex-col gap-4">
-          <span className={questionClass}>Deel van je zonnestroom dat je zelf gebruikt</span>
+          <span className={questionClass}>{s.selfUse}</span>
           <div className="grid grid-cols-[120px_1fr_48px] items-center gap-3.5">
-            <SelfUseBar label="Zonder batterij" ratio={plan.selfUseWithout} color="bg-line-strong" />
-            <SelfUseBar label="Met batterij" ratio={plan.selfUseWith} color="bg-brand" />
+            <SelfUseBar label={s.withoutBattery} ratio={plan.selfUseWithout} color="bg-line-strong" />
+            <SelfUseBar label={s.withBattery} ratio={plan.selfUseWith} color="bg-brand" />
           </div>
         </Card>
       )}
@@ -154,6 +155,7 @@ function BatterySettings({ plan }: { plan: HomePlan }) {
 }
 
 function SelfUseBar({ label, ratio, color }: { label: string; ratio: number; color: string }) {
+  const { percent } = useFormat();
   return (
     <>
       <span className={hintClass}>{label}</span>
@@ -166,14 +168,17 @@ function SelfUseBar({ label, ratio, color }: { label: string; ratio: number; col
 }
 
 function HeatPumpSettings({ plan }: { plan: HomePlan }) {
-  const { heatPumps } = usePlanModel();
+  const { heatPumps, calc } = usePlanModel();
+  const t = useT();
+  const s = t.settings;
+  const { euro, percent } = useFormat();
   const { control } = useFormContext<HomePlanInput>();
   const hp = useWatch({ control, name: "hp" });
   const options = (["hybrid", "full"] as const).map((value) => ({
     value,
-    label: heatPumps[value].label,
-    sub: heatPumps[value].sub,
-    price: `≈ ${euro(heatPumps[value].cost)} vóór subsidie`,
+    label: t.heatPumps[value].label,
+    sub: t.heatPumps[value].sub(percent(calc.heatPump.hybridGasShare)),
+    price: s.beforeSubsidy(euro(heatPumps[value].cost)),
   }));
   const poorAfter = ["D", "E", "F", "G"].includes(plan.labelAfter);
 
@@ -183,14 +188,11 @@ function HeatPumpSettings({ plan }: { plan: HomePlan }) {
         control={control}
         name="hp"
         render={({ field }) => (
-          <OptionCards legend="Welke warmtepomp past bij jou?" value={field.value === "none" ? "hybrid" : field.value} onChange={field.onChange} options={options} minWidth={220} large />
+          <OptionCards legend={s.heatPumpQuestion} value={field.value === "none" ? "hybrid" : field.value} onChange={field.onChange} options={options} minWidth={220} large />
         )}
       />
       {hp === "full" && poorAfter && (
-        <Note kind="warning">
-          Met label {plan.labelAfter} na dit pakket kan een volledig elektrische warmtepomp het op koude dagen zwaar
-          krijgen. Eerst verder isoleren, of beginnen met een hybride, is meestal de slimste volgorde.
-        </Note>
+        <Note kind="warning">{s.heatPumpWarning(plan.labelAfter)}</Note>
       )}
     </div>
   );
@@ -198,6 +200,9 @@ function HeatPumpSettings({ plan }: { plan: HomePlan }) {
 
 function EvSettings({ plan }: { plan: HomePlan }) {
   const { chargerCost } = usePlanModel();
+  const t = useT();
+  const s = t.settings;
+  const { euro, int } = useFormat();
   const { control } = useFormContext<HomePlanInput>();
   return (
     <div className="flex flex-col gap-6">
@@ -206,13 +211,13 @@ function EvSettings({ plan }: { plan: HomePlan }) {
           control={control}
           name="km"
           render={({ field }) => (
-            <RangeField label="Kilometers per jaar" value={field.value} display={int(field.value)} onChange={field.onChange} min={5000} max={40_000} step={1000} unit="km" />
+            <RangeField label={s.km} value={field.value} display={int(field.value)} onChange={field.onChange} min={5000} max={40_000} step={1000} unit="km" />
           )}
         />
         <Controller
           control={control}
           name="home"
-          render={({ field }) => <RangeField label="Thuis geladen" value={field.value} onChange={field.onChange} min={0} max={100} step={10} unit="%" />}
+          render={({ field }) => <RangeField label={s.homeCharged} value={field.value} onChange={field.onChange} min={0} max={100} step={10} unit="%" />}
         />
       </div>
       <Controller
@@ -221,8 +226,8 @@ function EvSettings({ plan }: { plan: HomePlan }) {
         render={({ field }) => (
           <Card className="flex items-center justify-between gap-5">
             <Label.Root htmlFor="smart" className="flex flex-col gap-1">
-              <span className={questionClass}>Slim laden</span>
-              <span className={hintClass}>Laadt automatisch als de zon schijnt of de stroomprijs laag is.</span>
+              <span className={questionClass}>{s.smartCharging}</span>
+              <span className={hintClass}>{s.smartChargingHint}</span>
             </Label.Root>
             <Switch.Root
               id="smart"
@@ -236,8 +241,8 @@ function EvSettings({ plan }: { plan: HomePlan }) {
         )}
       />
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Verbruik auto" value={`${int(plan.evKwh)} kWh`} />
-        <Stat label="Laadpaal" value={`≈ ${euro(chargerCost)}`} />
+        <Stat label={s.carUsage} value={`${int(plan.evKwh)} kWh`} />
+        <Stat label={s.charger} value={`≈ ${euro(chargerCost)}`} />
       </div>
     </div>
   );
