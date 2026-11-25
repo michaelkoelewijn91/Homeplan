@@ -1,1 +1,28 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens. The root layout injects `:root { --color-brand: … }` from the tenant theme
+ * (@sustainability/tenants), which wins over these defaults (the platform's default theme).
+ */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #15201a;
+  --color-brand: #1e5b44;
+  --color-brand-contrast: #ffffff;
+  --color-accent: #d8f07a;
+  --color-accent-contrast: #15201a;
+  --color-surface: #f4f3ef;
+  --color-line: #e1dfd8;
+  --color-muted: #5b655f;
+  --color-danger: #c81e1e;
+  --color-notice: #fbf7e8;
+  --color-notice-line: #efe4bc;
+  --color-notice-ink: #4a4322;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}

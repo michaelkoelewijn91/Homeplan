@@ -1,5 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { reactRouter } from "@react-router/dev/vite";
+import { tenantAssets } from "@sustainability/tenants/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { existsSync } from "node:fs";
 import { defineConfig } from "vite";
@@ -9,7 +10,7 @@ import { defineConfig } from "vite";
 if (existsSync(".env")) process.loadEnvFile();
 
 export default defineConfig({
-  plugins: [cloudflare({ viteEnvironment: { name: "ssr" } }), tailwindcss(), reactRouter()],
+  plugins: [cloudflare({ viteEnvironment: { name: "ssr" } }), tailwindcss(), tenantAssets(), reactRouter()],
   resolve: {
     tsconfigPaths: true,
   },

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { tenantAssetsDir } from "@sustainability/tenants/vite";
 import { describe, expect, it } from "vitest";
 
 import { defineTenant, invalidCalcNumbers } from "./define";
@@ -20,7 +21,7 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Local asset paths a tenant references (they must exist under public/). */
+/** Local asset paths a tenant references: /tenants/… in the shared package, the rest under public/. */
 const localAssets = (t: Tenant) =>
   [t.brand.favicon, t.brand.logo?.src, t.meta.ogImage, t.theme.fonts.stylesheet].filter(
     (p): p is string => !!p && p.startsWith("/"),
@@ -40,7 +41,10 @@ describe.each(tenants.map((t) => [t.slug, t] as const))("tenant %s", (_slug, ten
 
   it("only references assets that exist", () => {
     for (const asset of localAssets(tenant)) {
-      expect(existsSync(join(process.cwd(), "public", asset)), `${asset} ontbreekt in public/`).toBe(true);
+      const file = asset.startsWith("/tenants/")
+        ? join(tenantAssetsDir, asset.slice("/tenants/".length))
+        : join(process.cwd(), "public", asset);
+      expect(existsSync(file), `${asset} ontbreekt (${file})`).toBe(true);
     }
   });
 

@@ -1,3 +1,5 @@
+import { defaultTheme } from "@sustainability/tenants";
+
 import { defaultCalc } from "~/config/calculation";
 import { defaultPackages } from "~/forms/building";
 import { optionalSteps } from "~/forms/home-plan";
@@ -29,29 +31,7 @@ export const defaultTenant: Tenant = tenantSchema.parse({
     ogImage: null,
   },
 
-  theme: {
-    colors: {
-      ink: "#15201a",
-      brand: "#1e5b44",
-      brandContrast: "#ffffff",
-      accent: "#d8f07a",
-      accentContrast: "#15201a",
-      surface: "#f4f3ef",
-      line: "#e1dfd8",
-      muted: "#5b655f",
-      danger: "#c81e1e",
-      notice: "#fbf7e8",
-      noticeLine: "#efe4bc",
-      noticeInk: "#4a4322",
-    },
-    fonts: {
-      sans: '"Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
-      display: '"Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif',
-      stylesheet:
-        "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Inter+Tight:wght@500;600;700&display=swap",
-    },
-    houseColor: "#f3d79a",
-  },
+  theme: { ...defaultTheme, houseColor: "#f3d79a" },
 
   copy: {
     homeIntro: null,

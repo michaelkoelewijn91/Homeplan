@@ -26,3 +26,13 @@ pnpm lint             # eslint .
 pnpm test             # vitest run
 pnpm tenants:check    # validate every tenant config (schema, assets, contrast)
 ```
+
+## Shared tenants package (`packages/tenants`)
+
+```bash
+pnpm --filter @sustainability/tenants test        # municipalities: assets exist, WCAG contrast; merge/registry/resolve
+pnpm --filter @sustainability/tenants typecheck
+pnpm --filter @sustainability/tenants lint
+```
+
+No build step: apps import its TS source directly.

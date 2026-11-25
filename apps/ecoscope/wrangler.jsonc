@@ -5,5 +5,8 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  "workers_dev": true
+  "workers_dev": true,
+  // The workers.dev host matches no tenant, so fall back to the default one (as in Homeplan). Clear it once
+  // tenants run on their own (sub)domains; TENANT=<slug> forces one municipality.
+  "vars": { "DEFAULT_TENANT": "default" }
 }
