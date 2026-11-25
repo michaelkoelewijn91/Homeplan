@@ -77,6 +77,7 @@ Until the app runs on its own domain, every municipality has its own Worker at `
    `name` is required: without it wrangler names the Worker `homeplan-<slug>` and the URL changes. Vars are not inherited, so keep all three.
 2. `package.json`: add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI pick up the env from `wrangler.jsonc` automatically).
 3. `pnpm cf-typegen` (updates `worker-configuration.d.ts`, which is committed).
+4. Do the same in `apps/ecoscope` (`wrangler.jsonc` env with `"name": "ecoscope-<slug>"`, `deploy:<slug>` script, `pnpm cf-typegen`). Its URL is `ecoscope-<slug>.<account>.workers.dev`; it needs no secret.
 
 Deploying is outward-facing: only when the user asks.
 

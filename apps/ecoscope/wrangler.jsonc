@@ -1,12 +1,37 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ecoscope",
+  // Default Worker: ecoscope-homeplan.<account>.workers.dev (default tenant).
+  "name": "ecoscope-homeplan",
   "main": "./workers/app.ts",
   "compatibility_date": "2026-11-01",
+  // nodejs_compat fills process.env from vars (TENANT, DEFAULT_TENANT, BASE_DOMAIN).
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "workers_dev": true,
-  // The workers.dev host matches no tenant, so fall back to the default one (as in Homeplan). Clear it once
-  // tenants run on their own (sub)domains; TENANT=<slug> forces one municipality.
-  "vars": { "DEFAULT_TENANT": "default" }
+  "vars": {
+    // Apex domain for tenant subdomains: <slug>.<BASE_DOMAIN>. Set this once the domain is on Cloudflare.
+    "BASE_DOMAIN": "",
+    // The workers.dev host matches no tenant; show the default tenant there (as in Homeplan). Clear it once
+    // the domain routes are active, so unknown subdomains give a 404 again.
+    "DEFAULT_TENANT": "default"
+  },
+
+  // One Worker per municipality on workers.dev (ecoscope-<slug>.<account>.workers.dev), until the municipality
+  // runs on its subdomain. "name" is set explicitly (wrangler's default would be ecoscope-homeplan-<slug>).
+  // Vars are not inherited, so each env repeats them with TENANT set.
+  // Deploy: `pnpm deploy:<slug>` (builds with CLOUDFLARE_ENV=<slug>). Drop an env when it moves to its subdomain.
+  "env": {
+    "kaag-en-braassem": {
+      "name": "ecoscope-kaag-en-braassem",
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" }
+    },
+    "waddinxveen": {
+      "name": "ecoscope-waddinxveen",
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" }
+    },
+    "zoeterwoude": {
+      "name": "ecoscope-zoeterwoude",
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude" }
+    }
+  }
 }
