@@ -2,14 +2,25 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration }
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { themeCss, useTenant } from "./tenants/context";
+import { resolveTenant } from "./tenants/resolve.server";
+
+export function loader({ request }: Route.LoaderArgs) {
+  return { tenant: resolveTenant(request) };
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const tenant = useTenant();
+  const stylesheet = tenant.theme.fonts.stylesheet;
   return (
     <html lang="nl">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/favicon.ico" />
+        <meta name="theme-color" content={tenant.theme.colors.surface} />
+        <link rel="icon" href={tenant.brand.favicon} />
+        {stylesheet && <link rel="stylesheet" href={stylesheet} />}
+        <style dangerouslySetInnerHTML={{ __html: themeCss(tenant) }} />
         <Meta />
         <Links />
       </head>

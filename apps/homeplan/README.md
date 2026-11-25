@@ -16,19 +16,20 @@ pnpm typecheck
 pnpm lint
 pnpm test             # alle tests
 pnpm tenants:check    # alleen de gemeente-configs controleren
+pnpm --filter @sustainability/tenants test   # gedeelde gemeentegegevens (assets, contrast)
 ```
 
 Gebruik altijd `pnpm`, nooit `npm` of `yarn`.
 
 ## Hoe tenants werken
 
-Een **tenant** is één klant, meestal een gemeente. "Homeplan" zelf is de **standaard-tenant** ([app/tenants/default.ts](app/tenants/default.ts)). Elke gemeente is een bestand dat alleen beschrijft wat afwijkt van die standaard. De rest erft ze automatisch.
+Een **tenant** is één klant, meestal een gemeente. "Homeplan" zelf is de **standaard-tenant** ([app/tenants/default.ts](app/tenants/default.ts)). Een gemeente bestaat uit twee bestanden die alleen beschrijven wat afwijkt van die standaard: de gedeelde gegevens (ook voor Ecoscope) in `packages/tenants/src/municipalities/<slug>.ts` en de Homeplan-instellingen in `app/tenants/configs/<slug>.ts`. De rest erft ze automatisch.
 
 Per request kiest de server welke tenant het is, op basis van de hostnaam. Componenten weten niet welke gemeente ze tonen. Ze gebruiken alleen thema-kleuren (`bg-brand`, `text-ink`, …) en de hooks `useTenant()` en `usePlanModel()`.
 
 ```
 app/tenants/
-  schema.ts            alle instelbare velden + validatie (Zod)
+  schema.ts            Homeplan-velden (stappen, pakketten, calc, regelingen) bovenop de gedeelde basis
   default.ts           de basis (Homeplan)
   define.ts            defineTenant(): voegt een override samen met de basis en valideert
   registry.ts          lijst van alle tenants
@@ -36,8 +37,9 @@ app/tenants/
   context.tsx          useTenant(), usePlanModel()
   configs/             één bestand per gemeente
     kaag-en-braassem.ts  echte gemeente, gebruik als voorbeeld
-public/tenants/<slug>/ logo, favicon, og-image, eventueel fonts
 ```
+
+Het gedeelde pakket `@sustainability/tenants` (`packages/tenants/` in de root van de repo) bevat de tenant-kern én de gegevens per gemeente die Homeplan en Ecoscope delen: logo, favicon, kleuren, fonts, energieloket, footer- en privacylinks (`src/municipalities/<slug>.ts`, assets in `assets/<slug>/`, geserveerd op `/tenants/<slug>/`). `app/tenants/configs/<slug>.ts` bevat alleen de Homeplan-instellingen.
 
 ### Welke tenant krijg je?
 
@@ -53,40 +55,53 @@ De server kijkt in deze volgorde:
 
 ## Een gemeente toevoegen
 
-1. Kopieer [app/tenants/configs/kaag-en-braassem.ts](app/tenants/configs/kaag-en-braassem.ts) naar `app/tenants/configs/<slug>.ts`. Vul `slug`, `hosts` en `brand.name` in, en daarnaast alleen wat afwijkt van de standaard.
-2. Zet logo, favicon en eventueel een og-image in `public/tenants/<slug>/`. Verwijs ernaar als `/tenants/<slug>/logo.svg`.
-3. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts).
-4. Draai `pnpm tenants:check`.
-5. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
-6. Zolang er geen eigen domein is: geef de gemeente een eigen Worker op `<slug>.<account>.workers.dev` (`env`-blok met `"name": "<slug>"` in `wrangler.jsonc`, script `deploy:<slug>`, zie [deploy.md](../../.claude/docs/deploy.md#managing-the-workers-how-to)). Met een eigen domein staat de gemeente na een deploy direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
+1. **Gedeeld** (Homeplan én Ecoscope): kopieer `packages/tenants/src/municipalities/kaag-en-braassem.ts` (repo-root) naar `<slug>.ts`: naam, logo, favicon, kleuren, fonts, energieloket (`help`), footer en privacylinks. Zet hem in de lijst in `municipalities/index.ts`.
+2. Zet logo en favicon in `packages/tenants/assets/<slug>/`. Verwijs ernaar als `/tenants/<slug>/logo.svg`; de `tenantAssets()`-plugin in `vite.config.ts` serveert ze daar.
+3. **Homeplan**: kopieer [app/tenants/configs/kaag-en-braassem.ts](app/tenants/configs/kaag-en-braassem.ts) naar `app/tenants/configs/<slug>.ts` (zelfde `slug`). Vul `hosts`, `brand.name`, `meta`, `theme.houseColor` en `copy.homeIntro` in, en daarnaast alleen wat afwijkt (regelingen, pakketten, rekenwaarden).
+4. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts). Ecoscope hoeft niets: die maakt zelf een tenant per gedeelde gemeente.
+5. Draai `pnpm test` in de root (gedeelde gegevens én `tenants:check`).
+6. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
+7. Zolang er geen eigen domein is: geef de gemeente een eigen Worker op `<slug>.<account>.workers.dev` (`env`-blok met `"name": "<slug>"` in `wrangler.jsonc`, script `deploy:<slug>`, zie [deploy.md](../../.claude/docs/deploy.md#managing-the-workers-how-to)). Met een eigen domein staat de gemeente na een deploy direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
 
-Minimaal voorbeeld:
+Minimaal voorbeeld, gedeeld (`packages/tenants/src/municipalities/voorbeeldstad.ts`):
 
 ```ts
-import { defineTenant } from "./define";
+import type { Municipality } from "../municipality";
+
+export const voorbeeldstad: Municipality = {
+  slug: "voorbeeldstad",
+  name: "Voorbeeldstad",
+  brand: { logo: { src: "/tenants/voorbeeldstad/logo.svg", alt: "Gemeente Voorbeeldstad", height: 36 }, favicon: "/tenants/voorbeeldstad/favicon.svg" },
+  theme: { colors: { brand: "#0b5fa5", accent: "#ffc93c" }, fonts: { sans: "Arial, sans-serif", display: "Arial, sans-serif", stylesheet: null } },
+  copy: {},
+};
+```
+
+en Homeplan (`app/tenants/configs/voorbeeldstad.ts`):
+
+```ts
+import { defineTenant } from "../define";
 
 export default defineTenant({
   slug: "voorbeeldstad",
   hosts: ["verduurzamen.voorbeeldstad.nl"],
-  brand: {
-    name: "Energiecheck Voorbeeldstad",
-    logo: { src: "/tenants/voorbeeldstad/logo.svg", alt: "Gemeente Voorbeeldstad", height: 36 },
-  },
-  theme: { colors: { brand: "#0b5fa5", accent: "#ffc93c" } },
+  brand: { name: "Energiecheck Voorbeeldstad" },
 });
 ```
 
-Bij het samenvoegen worden objecten diep gemerged. Lijsten (`hosts`, `steps`, `packages`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
+`defineTenant` voegt samen in drie lagen: de standaard-tenant, dan de gedeelde gemeente met dezelfde `slug`, dan het Homeplan-bestand. Objecten worden diep gemerged. Lijsten (`hosts`, `steps`, `packages`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
 
 ## Wat je per gemeente kunt instellen
 
+**Gedeeld** = in `packages/tenants/src/municipalities/<slug>.ts` (ook Ecoscope), de rest in `app/tenants/configs/<slug>.ts`.
+
 | Onderdeel | Velden | Toelichting |
 | --- | --- | --- |
-| **Merk** | `brand.name`, `logo`, `showName`, `favicon`, `poweredBy` | `logo: null` toont het ingebouwde huisje. `poweredBy` zet "Mogelijk gemaakt door Homeplan" in de footer. |
+| **Merk** | `brand.name`, `logo` (gedeeld), `showName`, `favicon` (gedeeld), `poweredBy` | `logo: null` toont het ingebouwde huisje. `poweredBy` zet "Mogelijk gemaakt door Homeplan" in de footer. |
 | **Meta** | `meta.title`, `description`, `ogImage` | Paginatitel en deelafbeelding. |
-| **Kleuren** | `theme.colors` | 12 basiskleuren, zie hieronder. |
-| **Fonts** | `theme.fonts.sans`, `display`, `stylesheet` | `stylesheet` is een Google Fonts-URL, een zelf-gehost CSS-bestand onder `/tenants/<slug>/`, of `null` voor systeemfonts. |
-| **Teksten** | `copy.homeIntro`, `wozHint`, `disclaimer`, `help`, `footer` | `help` is een kaart bij de vervolgstappen, bijv. voor het Energieloket. `disclaimer` wordt achter de standaardtekst gezet. |
+| **Kleuren** | `theme.colors` (gedeeld), `theme.houseColor` | 12 basiskleuren, zie hieronder. `houseColor` is de kleur van je eigen huis in de 3D-scène. |
+| **Fonts** (gedeeld) | `theme.fonts.sans`, `display`, `stylesheet` | `stylesheet` is een Google Fonts-URL, een zelf-gehost CSS-bestand onder `/tenants/<slug>/`, of `null` voor systeemfonts. |
+| **Teksten** | `copy.homeIntro`, `wozHint`, `disclaimer`; gedeeld: `help`, `footer`, `consent` | `help` is een kaart bij de vervolgstappen, bijv. voor het Energieloket. `disclaimer` wordt achter de standaardtekst gezet. |
 | **Energiemaatregelen** | `steps` | Welke energiemaatregelen beschikbaar zijn: `solar`, `battery`, `heatPump`, `ev`. De zes scanstappen staan altijd aan. De batterij vereist zonnepanelen. |
 | **Pakketten** | `packages` | Verbeterpakketten met `required`, `optional` en `recommendWhen`. De lijst vervangt de standaard en mag geen maatregel noemen die in `steps` uit staat. |
 | **Rekenwaarden** | `calc` | Elk getal uit [app/config/calculation.ts](app/config/calculation.ts) kan overschreven worden, ook de startprijzen voor stroom en gas (`calc.prices`). |
@@ -105,7 +120,7 @@ Bij het samenvoegen worden objecten diep gemerged. Lijsten (`hosts`, `steps`, `p
 | `danger` | Foutmeldingen. |
 | `notice`, `noticeLine`, `noticeInk` | Waarschuwingsblokken. |
 
-Hover-, rand- en paneeltinten worden automatisch afgeleid in [app/app.css](app/app.css). Die hoef je dus niet op te geven. `pnpm tenants:check` controleert of de belangrijkste kleurparen het contrast van WCAG AA (4,5:1) halen.
+Hover-, rand- en paneeltinten worden automatisch afgeleid in [app/app.css](app/app.css). Die hoef je dus niet op te geven. `pnpm tenants:check` en de tests van het gedeelde pakket controleren of de belangrijkste kleurparen het contrast van WCAG AA (4,5:1) halen. De standaardkleuren staan in `defaultTheme` (`packages/tenants/src/theme.ts`).
 
 ### Lokale regelingen
 
@@ -135,7 +150,7 @@ schemes: [
 
 - **Geen losse kleuren.** Gebruik altijd thema-tokens. ESLint keurt `[#hex]` en `rgba(` in `.tsx` af. De enige uitzondering zijn de officiële kleuren van het EU-energielabel.
 - **Rekengetallen staan in `defaultCalc`.** Lees ze in componenten via `usePlanModel().calc` en importeer ze nooit direct.
-- **Geen `if (tenant.slug === …)`.** Moet iets per gemeente verschillen, voeg dan een veld toe aan [schema.ts](app/tenants/schema.ts) en geef het een standaardwaarde in [default.ts](app/tenants/default.ts).
+- **Geen `if (tenant.slug === …)`.** Moet iets per gemeente verschillen, voeg dan een veld toe aan [schema.ts](app/tenants/schema.ts) en geef het een standaardwaarde in [default.ts](app/tenants/default.ts). Hebben alle apps het nodig, dan hoort het in het gedeelde schema (`packages/tenants/src/schema.ts`).
 - **Een tenant moet serialiseerbaar blijven** (geen functies). Hij gaat van de root-loader naar de client.
 
 ## Deployen (Cloudflare Workers)

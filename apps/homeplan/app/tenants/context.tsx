@@ -33,27 +33,4 @@ export function usePlanModel(): PlanModel {
 }
 
 /** `:root` custom properties for the tenant theme; they override the defaults in app/app.css. */
-export function themeCss(tenant: Tenant): string {
-  const c = tenant.theme.colors;
-  const vars: Record<string, string> = {
-    "--color-ink": c.ink,
-    "--color-brand": c.brand,
-    "--color-brand-contrast": c.brandContrast,
-    "--color-accent": c.accent,
-    "--color-accent-contrast": c.accentContrast,
-    "--color-surface": c.surface,
-    "--color-line": c.line,
-    "--color-muted": c.muted,
-    "--color-danger": c.danger,
-    "--color-notice": c.notice,
-    "--color-notice-line": c.noticeLine,
-    "--color-notice-ink": c.noticeInk,
-    "--font-sans": tenant.theme.fonts.sans,
-    "--font-display": tenant.theme.fonts.display,
-  };
-  // Values are schema-validated (hex colours, font lists); strip "<" anyway so nothing can close the <style> tag.
-  const body = Object.entries(vars)
-    .map(([k, v]) => `${k}:${v.replace(/[<>{}]/g, "")}`)
-    .join(";");
-  return `:root{${body}}`;
-}
+export { themeCss } from "@sustainability/tenants";

@@ -1,13 +1,10 @@
-export const locales = ["nl", "en"] as const;
-export type Locale = (typeof locales)[number];
+import { defaultLocale, isLocale, type Locale } from "@sustainability/tenants";
 
-/** Served at `/`; every other locale lives under `/<locale>`. */
-export const defaultLocale: Locale = "nl";
+// The locale list is shared with the tenant schema, so it lives in the tenants package.
+export { defaultLocale, isLocale, locales, type Locale } from "@sustainability/tenants";
 
 /** BCP 47 tag for Intl formatting per locale. */
 export const intlLocale: Record<Locale, string> = { nl: "nl-NL", en: "en-GB" };
-
-export const isLocale = (value: unknown): value is Locale => locales.includes(value as Locale);
 
 /** Path of the planner in a locale: "/" for the default locale, "/en" for English. */
 export const localePath = (locale: Locale) => (locale === defaultLocale ? "/" : `/${locale}`);

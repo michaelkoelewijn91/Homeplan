@@ -7,7 +7,7 @@ description: Add a new municipality (gemeente / tenant) to the whitelabel planne
 
 Homeplan lives in `apps/homeplan`: every path and `pnpm` command in this skill is relative to that folder (or use `pnpm --filter homeplan <script>` from the root).
 
-Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/configs/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
+Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/configs/kaag-en-braassem.ts` (real municipality). A municipality has two files: shared data (logo, favicon, colours, fonts, help, footer, consent) in `packages/tenants/src/municipalities/<slug>.ts` (repo root; reference `kaag-en-braassem.ts`), used by Homeplan **and** Ecoscope, and Homeplan settings in `app/tenants/configs/<slug>.ts`. Fields and defaults: `packages/tenants/src/schema.ts`, `app/tenants/schema.ts`, `app/tenants/default.ts`.
 
 Input: municipality name + website URL. Slug = kebab-case name (`kaag-en-braassem`).
 
@@ -34,21 +34,30 @@ const colors={};document.querySelectorAll('*').forEach(e=>{const c=getComputedSt
 ## 2. Assets
 
 ```bash
-mkdir -p public/tenants/<slug>
-curl -sL -o public/tenants/<slug>/logo.bin "<logo url>"
-curl -sL -o public/tenants/<slug>/favicon.bin "<favicon url>"
-file public/tenants/<slug>/*.bin   # then rename to the real extension (.svg/.png/.ico)
+A=../../packages/tenants/assets/<slug>   # shared by all apps, served at /tenants/<slug>/
+mkdir -p $A
+curl -sL -o $A/logo.bin "<logo url>"
+curl -sL -o $A/favicon.bin "<favicon url>"
+file $A/*.bin   # then rename to the real extension (.svg/.png/.ico)
 ```
 
-## 3. Tenant file
+## 3. Tenant files
 
-Create `app/tenants/configs/<slug>.ts` with `defineTenant`. Only set what differs from default:
+**Shared municipality** — `packages/tenants/src/municipalities/<slug>.ts` (a `Municipality`), then add it to `municipalities/index.ts`:
 
-- `slug`, `hosts: ["<slug>.localhost"]` (+ real domain if the user gives one).
-- `brand`: `name: "Energiecheck <Gemeente>"`, logo (`height` ~36–40), favicon, `poweredBy: true`. `showName: false` when the logo already contains the municipality name.
-- `meta`: title + description.
+- `slug`, `name` ("Kaag en Braassem").
+- `brand`: logo (`/tenants/<slug>/…`, `height` ~36–40, `alt` "Gemeente …"), favicon.
 - `theme.colors`: `ink` (very dark, tinted to brand), `brand`, `brandContrast`, `accent`, `accentContrast`, `surface` (very light brand tint), `line`, `muted`. Leave danger/notice at default. `fonts`: sans, display, stylesheet.
-- `copy`: `homeIntro`, `help` (energieloket, link to the municipality's energieloket page), `footer` (text + Privacy/Cookies/Toegankelijkheid links that exist). Write in **je/jouw** (the generic UI does), not u/uw. Give every text an English version as `{ nl: "…", en: "…" }` (plain strings work but show Dutch on `/en`); see [i18n.md](../../docs/i18n.md).
+- `copy`: `help` (energieloket, link to the municipality's energieloket page), `footer` (text + Privacy/Cookies/Toegankelijkheid links that exist), `consent`.
+
+**Homeplan** — `app/tenants/configs/<slug>.ts` with `defineTenant` (merges the shared municipality by slug). Only set what differs from default:
+
+- `slug` (same as the package file), `hosts: ["<slug>.localhost"]` (+ real domain if the user gives one).
+- `brand`: `name: "Energiecheck <Gemeente>"`, `poweredBy: true`. `showName: false` when the logo already contains the municipality name.
+- `meta`: title + description. `theme.houseColor`: soft pastel of the brand/accent.
+- `copy`: `homeIntro` (and `disclaimer` if needed).
+
+All texts: write in **je/jouw** (the generic UI does), not u/uw. Give every text an English version as `{ nl: "…", en: "…" }` (plain strings work but show Dutch on `/en`); see [i18n.md](../../docs/i18n.md).
 - `schemes`: only real, current municipal regelingen that match a measure in `app/forms/building.ts` (insulation, installations, `solar`, `battery`, `hp`, `ev`), or `any`. A cap shared by several measures must not be modelled per measure, because that overstates the amount. Loans: `kind: "loan"`, amount `{ type: "fixed", value: 0 }` (info only). Skip schemes for measures the planner doesn't have (e.g. groene daken) and say so in a code comment. Never invent amounts; national ISDE is already in `calc`.
 - `steps`, `packages`, `calc`, `inputDefaults`: leave at default unless the site gives a reason. If a measure is switched off in `steps`, list `packages` without it. A municipality with a heat network plan can add its own package.
 
@@ -83,12 +92,13 @@ Check `https://<slug>.<account>.workers.dev` (account subdomain: `michaelkoelewi
 
 ```bash
 pnpm tenants:check && pnpm typecheck && pnpm lint
+pnpm --filter @sustainability/tenants test   # shared data: assets exist, WCAG contrast
 ```
 
-`tenants:check` fails on WCAG AA contrast: darken `brand`/`muted` or switch `*Contrast` until it passes.
+Both fail on WCAG AA contrast: darken `brand`/`muted` or switch `*Contrast` until it passes.
 
-Preview: `preview_start` `dev`, open `/?tenant=<slug>`, screenshot. Check logo size, colours, intro text, and the help, schemes and footer on the last step (`actions`).
+Preview: `preview_start` `dev`, open `/?tenant=<slug>`, screenshot. Check logo size, colours, intro text, and the help, schemes and footer on the last step (`actions`). The shared data also shows in Ecoscope without extra work: `preview_start` `ecoscope`, `/?tenant=<slug>` (logo, colours, help, footer).
 
 ## 6. Report
 
-Short: files added, colours/font used, which regelingen were included and which skipped (and why), that the production domain still needs to be in `hosts` if not given, and the workers.dev URL (or the `pnpm deploy:<slug>` command if not deployed yet). Don't commit unless asked.
+Short: files added (package municipality + assets, Homeplan config, wrangler/package.json), colours/font used, which regelingen were included and which skipped (and why), that the production domain still needs to be in `hosts` if not given, and the workers.dev URL (or the `pnpm deploy:<slug>` command if not deployed yet). Don't commit unless asked.
