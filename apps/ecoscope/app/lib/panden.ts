@@ -14,7 +14,7 @@ export type Pand = {
 export type PandenResult = { status: "ok"; panden: Pand[] } | { status: "invalid" } | { status: "error" };
 
 /** Woningen load once per address: the panden within this many metres of it. */
-export const radiusM = 100;
+export const radiusM = 200;
 
 /** The Netherlands, [lon, lat]. Anything outside is rejected by the route. */
 const bounds = { lon: [3.2, 7.3], lat: [50.7, 53.6] } as const;
