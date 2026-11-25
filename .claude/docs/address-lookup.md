@@ -1,6 +1,6 @@
 # Address lookup (Kadaster BAG via PDOK + LV WOZ + 3DBAG + EP-Online)
 
-"Zoek mijn woning" on the `address` step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, prefills `type`, `year`, `area`, `woz`, `label`, `roofKind`, `orient` and `panels`, and enables "Verder" to the `confirm` step (it no longer advances by itself). The solar settings on the `package` step show bouwlagen, daktype and a zon-op-dak indicatie (`RoofFacts`). Every source is free; only EP-Online needs a (free) key. The full flow is in [home-scan.md](home-scan.md).
+"Zoek mijn woning" on the `address` step takes a postcode and house number (+ optional addition), looks the home up in Kadaster open data (BAG), the WOZ-waardeloket (LV WOZ), the 3DBAG and EP-Online, prefills `type`, `year`, `area`, `woz`, `label`, `ep2`, `roofKind`, `orient` and `panels`, and enables "Verder" to the `confirm` step (it no longer advances by itself). The solar settings on the `package` step show bouwlagen, daktype and a zon-op-dak indicatie (`RoofFacts`). Every source is free; only EP-Online needs a (free) key. The full flow is in [home-scan.md](home-scan.md).
 
 The same data as huizenchecker.nl / the duurzame.tools Huischeck API, taken from the open sources directly (that API is paid and rate-limited).
 
@@ -59,7 +59,7 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
 
 | Status | When |
 | --- | --- |
-| `found` | `address`, plus `year?`, `area?`, `type?`, `woz?` + `wozPeildatum?`, `label?` + `labelValidUntil?`, `floors?`, `roofType?`, `roofPitchMax?`, `height?`, `solar?`. A field the BAG cannot supply is left out, and the form keeps its value. The exception is `label`: without one the form switches to `"unknown"` |
+| `found` | `address`, plus `year?`, `area?`, `type?`, `woz?` + `wozPeildatum?`, `label?` + `labelValidUntil?` + `ep2?`, `floors?`, `roofType?`, `roofPitchMax?`, `height?`, `solar?`. A field the BAG cannot supply is left out, and the form keeps its value. The exception is `label`: without one the form switches to `"unknown"` |
 | `not-found` | No address matches. Includes up to 12 `additions` that do exist on that number |
 | `not-residential` | `gebruiksdoel` has no `woonfunctie`, or the object is a ligplaats/standplaats |
 | `invalid` | The query failed validation |
@@ -76,7 +76,7 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
     - 2 or more → `terraced`
     - 1 → `corner` if that neighbour has a neighbour of its own, else `semi`
 - **`woz`**: the `vastgesteldeWaarde` with the latest `peildatum`, clamped to 50.000–5.000.000. `wozPeildatum` (YYYY-MM-DD) is shown in the note.
-- **`label`**: EP-Online `Energieklasse` of the newest `Registratiedatum`; `A+` … `A+++++` become `A`. `labelValidUntil` = `Geldig_tot` (date part).
+- **`label`**: EP-Online `Energieklasse` of the newest `Registratiedatum`, A++++ … G (anything else is left out). `labelValidUntil` = `Geldig_tot` (date part). `ep2` = `PrimaireFossieleEnergie` (kWh/m² per jaar), only on NTA 8800 labels (from 2021); the form keeps it in `ep2` and the calculation starts the label from it (see [home-scan.md](home-scan.md)).
 - **`floors`**: 3DBAG `b3_bouwlagen` (an estimate). **`height`**: `b3_h_dak_max − b3_h_maaiveld`.
 - **`roofType`**: `b3_dak_type` `slanted` → `slanted`, `horizontal`/`single horizontal` → `flat`, `multiple horizontal` → `multiple flat`; others (`no points`, `could not detect`) are left out. Labels in `roofTypes` (`address-lookup.ts`). `roofPitchMax` = steepest roof face, only for `slanted`. The client maps both flat types to `roofKind: "flat"` and everything else to `"pitched"`.
 - **`solar`** `{ orient, flatM2, pitchedM2 }` from the LoD 2.2 roof faces (`roof.ts`):

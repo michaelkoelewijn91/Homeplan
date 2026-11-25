@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultCalc } from "~/config/calculation";
+import { defaultCalc, energyLabels } from "~/config/calculation";
 import waddinxveen from "~/tenants/configs/waddinxveen";
 import { deepMerge } from "~/tenants/define";
 import { createPlanModel, optionalSteps, type LocalScheme } from "./home-plan";
@@ -128,8 +128,58 @@ describe("home scan", () => {
   it("insulating saves gas and improves the label", () => {
     const plan = base.calculatePlan({ ...home, selectedMeasures: ["facade", "floor", "pitchedRoof", "glazing"] });
     expect(plan.after.gas).toBeLessThan(plan.current.gas);
-    expect(defaultCalc.usageEstimate.gasPerM2[plan.labelAfter]).toBeLessThan(defaultCalc.usageEstimate.gasPerM2.D);
+    expect(plan.ep2After).toBeLessThan(plan.ep2Now);
+    expect(energyLabels.indexOf(plan.labelAfter)).toBeLessThan(energyLabels.indexOf("D"));
     expect(plan.subsidy).toBeGreaterThan(0);
+  });
+
+  describe("NTA 8800 label", () => {
+    const rank = (label: (typeof energyLabels)[number]) => energyLabels.indexOf(label);
+
+    it("keeps the label and EP2 without measures", () => {
+      const plan = base.calculatePlan(plain);
+      expect(plan.ep2After).toBeCloseTo(plan.ep2Now, 6);
+      expect(plan.labelAfter).toBe("D");
+    });
+
+    it("uses the NTA 8800 class limits", () => {
+      // A registered EP2 only counts when it falls in the class of the label.
+      const labelFor = (ep2: number, label: (typeof energyLabels)[number]) =>
+        base.calculatePlan({ ...plain, label, ep2 }).ep2Registered;
+      expect(labelFor(250, "C")).toBe(true);
+      expect(labelFor(250.5, "C")).toBe(false);
+      expect(labelFor(250.5, "D")).toBe(true);
+      expect(labelFor(0, "A++++")).toBe(true);
+      expect(labelFor(381, "G")).toBe(true);
+    });
+
+    it("starts from the registered EP2 only while the label matches", () => {
+      expect(base.calculatePlan({ ...plain, ep2: 200 }).ep2Now).toBe(270);
+      expect(base.calculatePlan({ ...plain, ep2: 285 }).ep2Now).toBe(285);
+      expect(base.calculatePlan({ ...plain, ep2: 285 }).ep2Registered).toBe(true);
+    });
+
+    it("credits solar panels, also what is fed back", () => {
+      const plan = base.calculatePlan({ ...home, selectedMeasures: ["solar"], panels: 14 });
+      expect(plan.ep2Now - plan.ep2After).toBeGreaterThan(30);
+      expect(rank(plan.labelAfter)).toBeLessThan(rank("D"));
+    });
+
+    it("ignores cooking, the car and the battery", () => {
+      const solar = base.calculatePlan({ ...home, selectedMeasures: ["solar"] });
+      expect(base.calculatePlan({ ...home, selectedMeasures: ["induction"] }).ep2After).toBeCloseTo(solar.ep2Now, 6);
+      expect(base.calculatePlan({ ...home, selectedMeasures: ["solar", "battery", "ev"] }).ep2After).toBeCloseTo(solar.ep2After, 6);
+    });
+
+    it("reaches an A+ class with insulation, a full heat pump and solar", () => {
+      const plan = base.calculatePlan({
+        ...home,
+        hp: "full",
+        panels: 16,
+        selectedMeasures: ["facade", "floor", "pitchedRoof", "glazing", "ventilation", "hp", "solar"],
+      });
+      expect(rank(plan.labelAfter)).toBeLessThan(rank("A"));
+    });
   });
 
   it("doubles insulation ISDE with a second measure", () => {

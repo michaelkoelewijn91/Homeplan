@@ -9,6 +9,10 @@ import { questionClass } from "./fields";
 // Official scale, deliberately not part of the tenant theme.
 /* eslint-disable no-restricted-syntax */
 const swatches: Record<EnergyLabel, string> = {
+  "A++++": "bg-[#00592A] text-white",
+  "A+++": "bg-[#006B32] text-white",
+  "A++": "bg-[#007D38] text-white",
+  "A+": "bg-[#008A3B] text-white",
   A: "bg-[#00963F] text-white",
   B: "bg-[#4DB848] text-ink",
   C: "bg-[#BFD730] text-ink",
@@ -35,7 +39,7 @@ export function LabelBadge({ label, size = "md" }: { label: EnergyLabel; size?: 
     <span
       role="img"
       aria-label={t.energyLabel.badge(label)}
-      className={`inline-grid place-items-center rounded-lg font-display font-bold ${size === "lg" ? "size-14 text-2xl" : "size-9 text-base"} ${swatches[label]}`}
+      className={`inline-grid place-items-center rounded-lg font-display font-bold ${size === "lg" ? "h-14 min-w-14 px-2 text-2xl" : `h-9 min-w-9 px-1.5 ${label.length > 2 ? "text-sm" : "text-base"}`} ${swatches[label]}`}
     >
       {label}
     </span>
@@ -68,7 +72,7 @@ export function EnergyLabelPicker({
             key={label}
             value={label}
             aria-label={t.energyLabel.option(label)}
-            className={`size-[52px] rounded-xl font-display text-xl font-bold transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:outline-3 data-[state=checked]:outline-offset-3 data-[state=checked]:outline-ink ${swatches[label]}`}
+            className={`h-[52px] min-w-[52px] rounded-xl px-2 font-display font-bold ${label.length > 2 ? "text-base" : "text-xl"} transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:outline-3 data-[state=checked]:outline-offset-3 data-[state=checked]:outline-ink ${swatches[label]}`}
           >
             {label}
           </RadioGroup.Item>

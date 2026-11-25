@@ -208,6 +208,11 @@ function Comparison({ plan }: { plan: HomePlan }) {
             <td className="py-3 text-right"><LabelBadge label={plan.label} /></td>
             <td className="py-3 text-right"><LabelBadge label={plan.labelAfter} /></td>
           </tr>
+          <tr className="border-t border-line-soft">
+            <th scope="row" className="py-3 text-left font-medium">{c.ep2}</th>
+            <td className="py-3 text-right tabular-nums">{int(plan.ep2Now)} kWh/m²</td>
+            <td className="py-3 text-right font-semibold tabular-nums">{int(plan.ep2After)} kWh/m²</td>
+          </tr>
           {rows.map(([name, now, later]) => (
             <tr key={name} className="border-t border-line-soft">
               <th scope="row" className="py-3 text-left font-medium">{name}</th>
@@ -222,6 +227,7 @@ function Comparison({ plan }: { plan: HomePlan }) {
           </tr>
         </tbody>
       </table>
+      <p className={`${hintClass} mt-2`}>{c.ep2Hint(plan.ep2Registered)}</p>
       {plan.evKwh > 0 && <p className={`${hintClass} mt-2`}>{c.includesCar}</p>}
     </section>
   );

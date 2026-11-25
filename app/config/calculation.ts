@@ -1,5 +1,11 @@
-export const energyLabels = ["A", "B", "C", "D", "E", "F", "G"] as const;
+/** Energy label classes under NTA 8800, best first. */
+export const energyLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
 export type EnergyLabel = (typeof energyLabels)[number];
+/** A–G: the classes our gas estimate and build-year assumptions are keyed on. */
+export const baseLabels = ["A", "B", "C", "D", "E", "F", "G"] as const;
+export type BaseLabel = (typeof baseLabels)[number];
+/** A+ … A++++ count as A for everything keyed on A–G. */
+export const baseLabel = (label: EnergyLabel): BaseLabel => (label.startsWith("A") ? "A" : (label as BaseLabel));
 
 /**
  * Alle waarden waarmee de rekentool rekent, op één plek.
@@ -54,8 +60,24 @@ export const defaultCalc = {
       { before: 1992, label: "D" },
       { before: 2006, label: "C" },
       { before: 2015, label: "B" },
-    ] as { before: number; label: EnergyLabel }[],
-    labelNewest: "A" as EnergyLabel,
+    ] as { before: number; label: BaseLabel }[],
+    labelNewest: "A" as BaseLabel,
+  },
+
+  /**
+   * Energielabel volgens NTA 8800: de klasse volgt uit EP2, het primair fossiel energiegebruik (kWh/m² per jaar).
+   * Klassegrenzen en primaire-energiefactoren: NTA 8800 / Regeling energieprestatie gebouwen (officieel).
+   * Warm water per m² en de startwaarde per label: eigen schatting, niet geverifieerd.
+   */
+  nta8800: {
+    /** bovengrens EP2 per klasse; boven de grens van F is het G */
+    bands: { "A++++": 0, "A+++": 50, "A++": 75, "A+": 105, A: 160, B: 190, C: 250, D: 290, E: 335, F: 380 },
+    /** EP2 waarmee we starten als er geen geregistreerde waarde is: ongeveer het midden van de klasse */
+    fallbackEp2: { "A++++": 0, "A+++": 25, "A++": 63, "A+": 90, A: 133, B: 175, C: 220, D: 270, E: 313, F: 358, G: 420 },
+    /** primaire-energiefactor: gas op calorische waarde, stroom van het net (ook voor teruggeleverde zonnestroom) */
+    primaryFactor: { gas: 1, electricity: 1.45 },
+    /** forfaitaire warmtevraag voor warm water (kWh warmte per m² gebruiksoppervlak per jaar) */
+    hotWaterKwhPerM2: 15,
   },
 
   /** Warmteverlies per bouwdeel; het energielabel kalibreert de uitkomst. */

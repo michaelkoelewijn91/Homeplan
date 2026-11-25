@@ -434,6 +434,9 @@ export const nl = {
       electricity: "Stroom",
       production: "Opwek",
       co2: "CO₂",
+      ep2: "Energiegebruik (NTA 8800)",
+      ep2Hint: (registered: boolean) =>
+        `Het energielabel volgt uit het primair fossiel energiegebruik per m² per jaar, berekend volgens NTA 8800. ${registered ? "We starten bij de waarde van je geregistreerde label" : "We starten bij een gemiddelde waarde voor je label"} en rekenen het effect van het pakket door. Het label na het pakket is een indicatie, geen officieel label.`,
       payback: "Terugverdientijd",
       includesCar: "Energiekosten zijn inclusief het laden van je auto.",
     },

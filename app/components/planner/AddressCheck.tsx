@@ -58,6 +58,7 @@ export function AddressCheck() {
     if (data.woz) setValue("woz", data.woz, fillOptions);
     // No registered label: estimate it from the build year instead of keeping the form's starting value.
     setValue("label", data.label ?? "unknown", fillOptions);
+    setValue("ep2", data.ep2 ?? null, fillOptions);
     if (data.solar) {
       setValue("orient", data.solar.orient, fillOptions);
       const panels = maxPanelsFor(data.solar, calc.solar);

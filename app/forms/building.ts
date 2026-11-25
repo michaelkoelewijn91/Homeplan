@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { energyLabels, type CalcConfig, type EnergyLabel } from "~/config/calculation";
+import { baseLabels, type BaseLabel, type CalcConfig } from "~/config/calculation";
 import { localized } from "~/i18n/localized";
 
 // Static metadata for the home scan: building parts, installations, measures and packages.
@@ -115,12 +115,12 @@ const raise = <T>(order: T[], value: T, by: number) => order[Math.min(order.leng
 export function assumedBuilding(input: {
   year: number;
   type: string;
-  label: EnergyLabel;
-  typicalLabel: EnergyLabel;
+  label: BaseLabel;
+  typicalLabel: BaseLabel;
   roofKind: RoofKind;
 }): Building {
   const period = periods.find((p) => input.year < p.before) ?? newest;
-  const classes = energyLabels.indexOf(input.typicalLabel) - energyLabels.indexOf(input.label);
+  const classes = baseLabels.indexOf(input.typicalLabel) - baseLabels.indexOf(input.label);
   const up = Math.max(0, classes - 1);
   const apartment = input.type === "apartment";
   const roof = raise(insulationOrder, period.roof, up);
@@ -307,7 +307,7 @@ export const packageSchema = z.object({
   /** Declarative rule; the first package whose rule matches is recommended, otherwise the first package. */
   recommendWhen: z
     .object({
-      labelIn: z.array(z.enum(energyLabels)).optional(),
+      labelIn: z.array(z.enum(baseLabels)).optional(),
       builtBefore: z.number().int().optional(),
     })
     .nullable(),
@@ -339,7 +339,7 @@ export const defaultPackages: ImprovementPackage[] = [
   },
 ];
 
-export function recommendedPackage(packages: readonly ImprovementPackage[], home: { label: EnergyLabel; year: number }) {
+export function recommendedPackage(packages: readonly ImprovementPackage[], home: { label: BaseLabel; year: number }) {
   const match = packages.find(({ recommendWhen: rule }) => {
     if (!rule) return false;
     if (rule.labelIn && !rule.labelIn.includes(home.label)) return false;
