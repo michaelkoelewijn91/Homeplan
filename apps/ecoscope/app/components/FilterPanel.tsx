@@ -2,6 +2,9 @@ import { useId, useState } from "react";
 
 import {
   activeCounts,
+  bouwlagenOptions,
+  dakTypeLabels,
+  dakTypes,
   energieLabels,
   woningTypeLabels,
   woningTypes,
@@ -37,55 +40,47 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
     <div className="flex flex-col">
       <Category title="Woning" active={active.woning} defaultOpen>
         <Group legend="Woningtype">
-          <div className="flex flex-wrap gap-1.5">
-            {woningTypes.map((type) => {
-              const on = filters.types.includes(type);
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => set({ types: toggle(filters.types, type) })}
-                  className={`h-11 rounded-full border-[1.5px] px-3.5 text-[13px] font-medium transition ${focus} ${
-                    on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-line-strong"
-                  }`}
-                >
-                  {woningTypeLabels[type]}
-                </button>
-              );
-            })}
-          </div>
+          <Chips
+            options={woningTypes}
+            label={(type) => woningTypeLabels[type]}
+            chosen={filters.types}
+            onToggle={(type) => set({ types: toggle(filters.types, type) })}
+          />
         </Group>
-        <Group legend="Bouwjaar">
-          <div className="flex items-center gap-2">
-            <label className="sr-only" htmlFor="bouwjaar-van">
-              Bouwjaar van
-            </label>
-            <input
-              id="bouwjaar-van"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="Van"
-              value={filters.bouwjaarVan}
-              onChange={(event) => set({ bouwjaarVan: event.target.value })}
-              className={inputClass}
-            />
-            <span aria-hidden="true" className="text-muted">
-              –
-            </span>
-            <label className="sr-only" htmlFor="bouwjaar-tot">
-              Bouwjaar tot en met
-            </label>
-            <input
-              id="bouwjaar-tot"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="Tot en met"
-              value={filters.bouwjaarTot}
-              onChange={(event) => set({ bouwjaarTot: event.target.value })}
-              className={inputClass}
-            />
-          </div>
+        <Range
+          legend="Bouwjaar"
+          id="bouwjaar"
+          maxLength={4}
+          van={filters.bouwjaarVan}
+          tot={filters.bouwjaarTot}
+          onChange={(van, tot) => set({ bouwjaarVan: van, bouwjaarTot: tot })}
+        />
+        <Range
+          legend="Woonoppervlakte (m²)"
+          id="oppervlakte"
+          maxLength={4}
+          van={filters.oppervlakteVan}
+          tot={filters.oppervlakteTot}
+          onChange={(van, tot) => set({ oppervlakteVan: van, oppervlakteTot: tot })}
+        />
+      </Category>
+
+      <Category title="Gebouw" active={active.gebouw} defaultOpen>
+        <Group legend="Bouwlagen">
+          <Chips
+            options={bouwlagenOptions}
+            label={(option) => option}
+            chosen={filters.bouwlagen}
+            onToggle={(option) => set({ bouwlagen: toggle(filters.bouwlagen, option) })}
+          />
+        </Group>
+        <Group legend="Daktype">
+          <Chips
+            options={dakTypes}
+            label={(dak) => dakTypeLabels[dak]}
+            chosen={filters.daken}
+            onToggle={(dak) => set({ daken: toggle(filters.daken, dak) })}
+          />
         </Group>
       </Category>
 
@@ -133,6 +128,91 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
         </Group>
       </Category>
     </div>
+  );
+}
+
+/** Toggle buttons, one per option; every option on means no filter. */
+function Chips<T extends string>({
+  options,
+  label,
+  chosen,
+  onToggle,
+}: {
+  options: readonly T[];
+  label: (option: T) => string;
+  chosen: T[];
+  onToggle: (option: T) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((option) => {
+        const on = chosen.includes(option);
+        return (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onToggle(option)}
+            className={`h-11 min-w-11 rounded-full border-[1.5px] px-3.5 text-[13px] font-medium transition ${focus} ${
+              on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-line-strong"
+            }`}
+          >
+            {label(option)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "Van" and "tot en met" number inputs; empty means no limit. */
+function Range({
+  legend,
+  id,
+  maxLength,
+  van,
+  tot,
+  onChange,
+}: {
+  legend: string;
+  id: string;
+  maxLength: number;
+  van: string;
+  tot: string;
+  onChange: (van: string, tot: string) => void;
+}) {
+  return (
+    <Group legend={legend}>
+      <div className="flex items-center gap-2">
+        <label className="sr-only" htmlFor={`${id}-van`}>
+          {legend} van
+        </label>
+        <input
+          id={`${id}-van`}
+          inputMode="numeric"
+          maxLength={maxLength}
+          placeholder="Van"
+          value={van}
+          onChange={(event) => onChange(event.target.value, tot)}
+          className={inputClass}
+        />
+        <span aria-hidden="true" className="text-muted">
+          –
+        </span>
+        <label className="sr-only" htmlFor={`${id}-tot`}>
+          {legend} tot en met
+        </label>
+        <input
+          id={`${id}-tot`}
+          inputMode="numeric"
+          maxLength={maxLength}
+          placeholder="Tot en met"
+          value={tot}
+          onChange={(event) => onChange(van, event.target.value)}
+          className={inputClass}
+        />
+      </div>
+    </Group>
   );
 }
 

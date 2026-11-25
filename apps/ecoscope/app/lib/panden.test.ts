@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bboxAround, isWithin, pointSchema, radiusM } from "./panden";
+import { bboxAround, classify, isWithin, pointSchema, radiusM } from "./panden";
 import { isResidential } from "./panden.server"// 2719HV 4 (Zoetermeer).
 const point: [number, number] = [4.4665, 52.0442];
 const square = (lon: number, lat: number) => ({
@@ -49,5 +49,45 @@ describe("isResidential", () => {
     expect(isResidential("winkelfunctie,woonfunctie")).toBe(true);
     expect(isResidential("kantoorfunctie")).toBe(false);
     expect(isResidential(null)).toBe(false);
+  });
+});
+
+describe("classify", () => {
+  // 6 × 8 m blocks in metres; x is where the block starts.
+  const block = (id: string, x: number, woningen = 1) => ({
+    id,
+    woningen,
+    rings: [[[x, 0], [x + 6, 0], [x + 6, 8], [x, 8], [x, 0]] as [number, number][]],
+  });
+
+  it("follows Homeplan's rules", () => {
+    const types = classify([
+      // A row of four: two hoekwoningen and two tussenwoningen.
+      block("a", 0),
+      block("b", 6),
+      block("c", 12),
+      block("d", 18),
+      // A pair.
+      block("e", 40),
+      block("f", 46),
+      // Alone, and a flat.
+      block("g", 70),
+      block("h", 90, 12),
+    ]);
+    expect(Object.fromEntries(types)).toEqual({
+      a: "hoekwoning",
+      b: "tussenwoning",
+      c: "tussenwoning",
+      d: "hoekwoning",
+      e: "twee-onder-een-kap",
+      f: "twee-onder-een-kap",
+      g: "vrijstaand",
+      h: "appartement",
+    });
+  });
+
+  it("counts footprints within 0.3 m as touching", () => {
+    expect(classify([block("a", 0), block("b", 6.2)]).get("a")).toBe("twee-onder-een-kap");
+    expect(classify([block("a", 0), block("b", 6.5)]).get("a")).toBe("vrijstaand");
   });
 });
