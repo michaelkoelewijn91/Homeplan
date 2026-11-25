@@ -1,7 +1,21 @@
 # Commands
 
+## Root (Turborepo, all apps)
+
 ```bash
-pnpm install          # install dependencies
+pnpm install                     # install every workspace package; one pnpm-lock.yaml in the root
+pnpm dev                         # turbo run dev (every app)
+pnpm build                       # turbo run build
+pnpm typecheck                   # turbo run typecheck
+pnpm lint                        # turbo run lint
+pnpm test                        # turbo run test
+pnpm --filter <app> <script>     # one script of one app, e.g. pnpm --filter homeplan dev
+pnpm add <dep> --filter <app>    # add a dependency to one app (never to the root unless it is repo tooling)
+```
+
+## Homeplan (run in `apps/homeplan`, or from the root with `pnpm --filter homeplan <script>`)
+
+```bash
 pnpm dev              # dev server with HMR at http://localhost:5173
 pnpm build            # production build into build/client and build/server
 pnpm start            # build + serve the production build on workerd (vite preview)

@@ -1,11 +1,14 @@
 .DS_Store
 .env
-/node_modules/
+node_modules/
+
+# Turborepo
+.turbo/
 
 # React Router
-/.react-router/
-/build/
+.react-router/
+build/
 
 # Cloudflare
-/.wrangler/
+.wrangler/
 .dev.vars*

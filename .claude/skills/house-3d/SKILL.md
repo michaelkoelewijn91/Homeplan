@@ -5,6 +5,8 @@ description: Build or extend the procedural Three.js 3D house shown next to the 
 
 # Procedural 3D house (Three.js)
 
+Homeplan lives in `apps/homeplan`: every path and `pnpm` command in this skill is relative to that folder (or use `pnpm --filter homeplan <script>` from the root).
+
 The planner shows a house built entirely in code (no `.glb`) in a soft clay-model style: the user's home in a pastel tenant colour, everything around it matte white, low rounded hedges, a street with lamps and white neighbours fading into a light haze. Each scan step flies the camera to a fitting view, and the ticked measures switch parts (panels, battery, car, heat pump) on and off live. The flow is described in [home-scan.md](../../docs/home-scan.md).
 
 ## Files
