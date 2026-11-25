@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bboxAround, isWithin, pointSchema } from "./panden";
+import { bboxAround, isWithin, pointSchema, radiusM } from "./panden";
 import { isResidential } from "./panden.server"// 2719HV 4 (Zoetermeer).
 const point: [number, number] = [4.4665, 52.0442];
 const square = (lon: number, lat: number) => ({
@@ -9,10 +9,10 @@ const square = (lon: number, lat: number) => ({
 });
 
 describe("bboxAround", () => {
-  it("gives a square of 2 × 100 m around the point, without floating point noise", () => {
+  it("gives a square of 2 × radiusM around the point, without floating point noise", () => {
     const [west, south, east, north] = bboxAround(point);
-    expect((east - west) * 111_320 * Math.cos((52.0442 * Math.PI) / 180)).toBeCloseTo(200, 0);
-    expect((north - south) * 111_320).toBeCloseTo(200, 0);
+    expect((east - west) * 111_320 * Math.cos((52.0442 * Math.PI) / 180)).toBeCloseTo(2 * radiusM, 0);
+    expect((north - south) * 111_320).toBeCloseTo(2 * radiusM, 0);
     expect(bboxAround(point)).toEqual(bboxAround(point).map((value) => Number(value.toFixed(6))));
   });
 });
@@ -20,7 +20,8 @@ describe("bboxAround", () => {
 describe("isWithin", () => {
   it("keeps panden with a corner inside the radius", () => {
     expect(isWithin(square(4.4665, 52.0442), point)).toBe(true);
-    expect(isWithin(square(4.4665, 52.0442 + 0.0008), point)).toBe(true); // ≈ 89 m north
+    expect(isWithin(square(4.4665, 52.0442 + 0.0017), point)).toBe(true); // ≈ 189 m north
+    expect(isWithin(square(4.4665, 52.0442 + 0.0019), point)).toBe(false); // ≈ 212 m north
   });
   it("drops panden in the bbox corners, outside the radius", () => {
     const [west, south] = bboxAround(point);

@@ -7,8 +7,10 @@ import { getJson } from "./pdok.server";
 // (`homeTypeFor()` in its `app/lib/address-lookup.server.ts`). Default CRS is WGS84, which Leaflet draws as is.
 const pandApi = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand/items";
 const pageSize = 1000;
-/** 100 m around an address is at most a few hundred panden; follow `next` a few times for the densest city centres. */
+/** 200 m around an address is a few hundred to ~1000 panden; follow `next` a few times for the densest city centres. */
 const maxPages = 3;
+/** A 400 × 400 m bbox takes PDOK 4–10 s; longer than the default `getJson` timeout. */
+const timeoutMs = 20_000;
 /** Panden that are not (or no longer) standing. */
 const gone = new Set(["Pand gesloopt", "Niet gerealiseerd pand", "Pand ten onrechte opgevoerd"]);
 
@@ -29,7 +31,7 @@ export const isResidential = (gebruiksdoel: string | null) => gebruiksdoel?.spli
 
 async function fetchAround(point: [number, number]): Promise<Pand[]> {
   const panden: Pand[] = [];
-  let page = await getJson<PandPage>(pandApi, { f: "json", bbox: bboxAround(point).join(","), limit: String(pageSize) });
+  let page = await getJson<PandPage>(pandApi, { f: "json", bbox: bboxAround(point).join(","), limit: String(pageSize) }, timeoutMs);
   for (let pages = 1; ; pages++) {
     for (const { properties, geometry } of page.features) {
       if (!geometry || gone.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
@@ -43,7 +45,7 @@ async function fetchAround(point: [number, number]): Promise<Pand[]> {
     }
     const next = page.links?.find((link) => link.rel === "next")?.href;
     if (!next || pages >= maxPages) return panden;
-    page = await getJson<PandPage>(next);
+    page = await getJson<PandPage>(next, {}, timeoutMs);
   }
 }
 

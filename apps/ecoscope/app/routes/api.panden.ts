@@ -4,7 +4,7 @@ import { pointSchema, type PandenResult } from "~/lib/panden";
 import { pandenAround } from "~/lib/panden.server";
 import type { Route } from "./+types/api.panden";
 
-/** Resource route: GET /api/panden?point=lon,lat → PandenResult (the woningen within 100 m of an address, see `~/lib/panden`). */
+/** Resource route: GET /api/panden?point=lon,lat → PandenResult (the woningen within `radiusM` of an address, see `~/lib/panden`). */
 export async function loader({ request }: Route.LoaderArgs) {
   const point = pointSchema.safeParse(new URL(request.url).searchParams.get("point") ?? "");
   if (!point.success) return data<PandenResult>({ status: "invalid" }, { status: 400 });
