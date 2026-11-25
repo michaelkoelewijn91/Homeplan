@@ -80,6 +80,7 @@ export default defineTenant({
         },
       ],
     },
+    consent: { terms: null, privacy: "https://www.kaagenbraassem.nl/Inwoners_en_ondernemers/Bestuur_en_organisatie/Privacy" },
   },
 
   // Gemeentelijke subsidie (isolatieprogramma) valt buiten de stappen van de planner;

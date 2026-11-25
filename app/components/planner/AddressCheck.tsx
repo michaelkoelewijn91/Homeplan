@@ -7,7 +7,7 @@ import type { HomePlanInput } from "~/forms/home-plan";
 import { useFormat, useT } from "~/i18n/context";
 import { addressLookupPath, type AddressQuery, type AddressResult } from "~/lib/address-lookup";
 import { maxPanelsFor } from "~/lib/roof";
-import { usePlanModel } from "~/tenants/context";
+import { usePlanModel, useTenant } from "~/tenants/context";
 import type { loader as rootLoader } from "~/root";
 import { hintClass, Note, questionClass, TextInput } from "./fields";
 import { useRememberLookup } from "./lookup-context";
@@ -162,7 +162,31 @@ export function AddressCheck() {
         )}
         {result && <LookupNote result={result} />}
       </div>
+      <Consent />
     </fieldset>
+  );
+}
+
+/** "Door gebruik te maken… gebruiksvoorwaarden… privacyverklaring…"; the words link to the tenant's documents when set. */
+function Consent() {
+  const { consent } = useTenant().copy;
+  const c = useT().address.consent;
+  const linkTo = (url: string | null, label: string) =>
+    url ? (
+      <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand underline underline-offset-[3px] hover:text-ink">
+        {label}
+      </a>
+    ) : (
+      label
+    );
+  return (
+    <p className={hintClass}>
+      {c.before}
+      {linkTo(consent.terms, c.terms)}
+      {c.middle}
+      {linkTo(consent.privacy, c.privacy)}
+      {c.after}
+    </p>
   );
 }
 

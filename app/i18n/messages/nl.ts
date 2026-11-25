@@ -253,6 +253,13 @@ export const nl = {
     houseNumber: "Huisnummer",
     addition: "Toevoeging",
     search: "Zoek mijn woning",
+    consent: {
+      before: "Als je je woning opzoekt, ga je akkoord met onze ",
+      terms: "gebruiksvoorwaarden",
+      middle: ". Hoe we met je gegevens omgaan, lees je in de ",
+      privacy: "privacyverklaring",
+      after: ".",
+    },
     searching: "Zoeken…",
     unavailable:
       "Automatisch ophalen van woninggegevens is hier niet beschikbaar. Ga verder en vul de woninggegevens in de volgende stap handmatig in.",
