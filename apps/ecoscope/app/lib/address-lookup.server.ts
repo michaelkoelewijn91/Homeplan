@@ -1,13 +1,13 @@
 import type { MultiPolygon, Polygon } from "geojson";
 
 import type { AddressQuery, AddressResult, Wijk } from "./address-lookup";
+import { getJson } from "./pdok.server";
 
 // Kadaster open data via PDOK (free, no key). The Locatieserver part is a trimmed copy of Homeplan's
 // `app/lib/address-lookup.server.ts` (apps never import from each other); keep the two in step.
 const locatieserver = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
 // CBS Wijken en Buurten on PDOK. A new edition every year: bump the year when PDOK publishes it.
 const wijkenApi = "https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/wijken/items";
-const timeoutMs = 8000;
 const wijkTimeoutMs = 5000;
 const maxListedAdditions = 12;
 
@@ -23,14 +23,6 @@ type WijkFeature = {
   properties: { wijkcode: string; wijknaam: string; gemeentenaam: string };
   geometry: Polygon | MultiPolygon | null;
 };
-
-async function getJson<T>(url: string, params: Record<string, string>, timeout = timeoutMs): Promise<T> {
-  const target = new URL(url);
-  for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
-  const response = await fetch(target, { signal: AbortSignal.timeout(timeout), headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${target.pathname}`);
-  return (await response.json()) as T;
-}
 
 export const normaliseAddition = (value: string) => value.toUpperCase().replace(/[\s-]/g, "");
 const additionOf = (adres: LocatieAdres) => `${adres.huisletter ?? ""}${adres.huisnummertoevoeging ?? ""}`;
