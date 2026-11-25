@@ -8,7 +8,8 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "homeplan": "pnpm --filter homeplan"
+    "homeplan": "pnpm --filter homeplan",
+    "ecoscope": "pnpm --filter ecoscope"
   },
   "devDependencies": {
     "turbo": "^2.11.13"
