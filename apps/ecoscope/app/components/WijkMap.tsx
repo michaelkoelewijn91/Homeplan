@@ -10,7 +10,7 @@ import { matches, type Filters } from "~/lib/filters";
 import { pandenPath, radiusM, type Pand, type PandenResult } from "~/lib/panden";
 
 type Found = Extract<AddressResult, { status: "found" }>;
-type PandProps = Pick<Pand, "id" | "bouwjaar" | "woningen">;
+type PandProps = Omit<Pand, "geometry">;
 /** The clicked woning, as the map knows it. */
 export type SelectedPand = PandProps;
 /** Loaded woningen and how many of them pass the filters. */
@@ -156,8 +156,8 @@ export function WijkMap({
       const markers = [];
       for (const pand of all.values()) {
         if (!matches(pand, filter.current)) continue;
-        const properties: PandProps = { id: pand.id, bouwjaar: pand.bouwjaar, woningen: pand.woningen };
-        const feature: Feature<Polygon | MultiPolygon, PandProps> = { type: "Feature", properties, geometry: pand.geometry };
+        const { geometry, ...properties } = pand;
+        const feature: Feature<Polygon | MultiPolygon, PandProps> = { type: "Feature", properties, geometry };
         panden.addData(feature);
         const center = pathsById.get(pand.id)?.getBounds().getCenter();
         if (!center) continue;

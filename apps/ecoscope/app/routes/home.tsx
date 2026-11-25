@@ -4,7 +4,7 @@ import { AddressCheck } from "~/components/AddressCheck";
 import { FilterPanel } from "~/components/FilterPanel";
 import { WijkMap, type PandenCount, type SelectedPand } from "~/components/WijkMap";
 import type { AddressResult } from "~/lib/address-lookup";
-import { defaultFilters, woningType, woningTypeLabels } from "~/lib/filters";
+import { dakTypeLabels, defaultFilters, woningTypeLabels } from "~/lib/filters";
 import { nl, useTenant } from "~/tenants/context";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -94,14 +94,13 @@ export default function Home() {
 }
 
 function WoningCard({ pand, onClose }: { pand: SelectedPand; onClose: () => void }) {
-  const type = woningType(pand);
   return (
     <section
       aria-label="Gekozen woning"
       className="absolute bottom-8 left-5 z-10 flex w-[300px] max-w-[calc(100%-40px)] flex-col gap-3.5 rounded-[20px] border border-line-soft bg-white p-5 shadow-[0_16px_40px_-16px_var(--color-shadow)]"
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{woningTypeLabels[type]}</h2>
+        <h2 className="font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{pand.type === "appartement" ? "Appartementengebouw" : woningTypeLabels[pand.type]}</h2>
         <button
           type="button"
           aria-label="Sluiten"
@@ -114,15 +113,24 @@ function WoningCard({ pand, onClose }: { pand: SelectedPand; onClose: () => void
         </button>
       </div>
       <dl className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
-          <dt className="text-[13px] text-muted-strong">Bouwjaar</dt>
-          <dd className="font-display text-xl font-semibold tracking-[-0.02em]">{pand.bouwjaar ?? "Onbekend"}</dd>
-        </div>
-        <div className="flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
-          <dt className="text-[13px] text-muted-strong">Woningen</dt>
-          <dd className="font-display text-xl font-semibold tracking-[-0.02em]">{pand.woningen}</dd>
-        </div>
+        <Fact label="Bouwjaar" value={pand.bouwjaar ?? "Onbekend"} />
+        <Fact label="Woningen" value={pand.woningen} />
+        <Fact
+          label={pand.woningen > 1 ? "Gem. oppervlakte" : "Oppervlakte"}
+          value={pand.oppervlakte ? `${number.format(pand.oppervlakte)} m²` : "Onbekend"}
+        />
+        <Fact label="Bouwlagen" value={pand.bouwlagen ?? "Onbekend"} />
+        <Fact label="Daktype" value={pand.dak ? dakTypeLabels[pand.dak] : "Onbekend"} />
       </dl>
     </section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
+      <dt className="text-[13px] text-muted-strong">{label}</dt>
+      <dd className="font-display text-xl font-semibold tracking-[-0.02em]">{value}</dd>
+    </div>
   );
 }

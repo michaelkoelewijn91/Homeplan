@@ -38,3 +38,19 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline in the brand
 - `WijkMap.tsx`: panden draw in their own pane above the wijk (outline only). Panden on a cell edge come back twice and are drawn once. Hover thickens the outline; click calls `onSelect(pandId)`, the selection is filled in the brand colour. Below zoom 19 (`outlineZoom`, the OSM max) the woningen loaded so far show as clusters (`leaflet.markercluster`, brand-coloured count), so from zoom 16 they load but still cluster, also right after a search (zoom 17); below 16 nothing new loads ("Zoom in om woningen te laden"). Clicking a single point selects that woning and zooms in to 19. The plugin extends the global `L`, so `loadLeaflet()` sets `window.L` before importing it. `home.tsx` keeps `selectedPand` (reset per search); the details of the woning are a later feature. Leaflet paths are not keyboard-focusable: solve that with the detail feature (e.g. a list of woningen).
 - Test: `curl "localhost:5173/api/panden?cell=1116,20817"` (around 2719HV 4) → `status: "ok"` with ~140 panden; `cell=1,1` → 400.
 - Test: `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="` → wijk `WK063710` Rokkeveen (Zoetermeer). `8224JW 1X` → not-found with additions A, B.
+
+### Filters
+
+`/api/panden?point=lon,lat` loads the woningen within `radiusM` (200 m) once per address; `app/lib/filters.ts` (`matches()`) filters them on the client. Three WFS calls run in parallel, each over the radius + 30 m (`marginM`), paged per 1000:
+
+| Filter | Source | Field |
+| --- | --- | --- |
+| Woningtype | BAG WFS `bag:pand` | `classify()` in `panden.ts`: a copy of Homeplan's `classifyHomeType` (footprints ≤ 0.3 m apart touch); >1 verblijfsobject = appartement. The margin lets the panden at the edge see their neighbours |
+| Bouwjaar | BAG WFS `bag:pand` | `bouwjaar` |
+| Woonoppervlakte | BAG WFS `bag:verblijfsobject` | `oppervlakte` of the woonfunctie verblijfsobjecten per `pandidentificatie`; the rounded mean for an apartment building |
+| Bouwlagen, daktype | 3DBAG WFS `BAG3D:lod12` (`data.3dbag.nl/api/BAG3D/wfs`, ~0.2 s) | `b3_bouwlagen`, `b3_dak_type` (`slanted` = schuin, `*horizontal` = plat, the rest unknown) |
+| Energielabel, zonnepanelen | none yet | EP-Online answers per address only (and needs a key); there is no open data on installed panels. The filters show but do nothing |
+
+- The verblijfsobject and 3DBAG calls never reject: when they fail, those fields are `null` (and cached that way for a day).
+- A range left empty or all chips on = no filter, and then unknown values pass. Once a limit is set, unknown values drop out.
+- Test: `curl "localhost:5173/api/panden?point=4.466835,52.041263"` → ~225 woningen; 2719HV 4 is pand `0637100000145840`: hoekwoning, 1991, 139 m², 3 bouwlagen, schuin.
