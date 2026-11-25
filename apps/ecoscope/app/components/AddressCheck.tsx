@@ -8,7 +8,7 @@ type Errors = Partial<Record<keyof AddressQuery, string>>;
 
 const empty: AddressQuery = { postcode: "", houseNumber: "", houseNumberAddition: "" };
 const inputClass =
-  "h-12 w-full rounded-lg border border-line bg-white px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand aria-[invalid=true]:border-danger";
+  "h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-white px-3 text-[15px] font-medium text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-[invalid=true]:border-danger";
 
 /** Postcode + huisnummer check: finds the address and its CBS wijk (via /api/address) and passes it to the map. */
 export function AddressCheck({ onFound }: { onFound: (result: Found | null) => void }) {
@@ -55,15 +55,15 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
+      aria-label="Zoek een adres"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         check();
       }}
     >
-      <h2 className="font-display text-lg font-semibold text-ink">Zoek je adres</h2>
-      <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <Field label="Postcode" name="postcode" error={errors.postcode} className="col-span-2 sm:col-span-1">
+      <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)] items-start gap-2">
+        <Field label="Postcode" name="postcode" error={errors.postcode}>
           <input
             {...field("postcode")}
             className={inputClass}
@@ -80,15 +80,15 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
         <Field label="Toevoeging" name="houseNumberAddition" error={errors.houseNumberAddition}>
           <input {...field("houseNumberAddition")} className={inputClass} placeholder="A" maxLength={6} spellCheck={false} />
         </Field>
-        <button
-          type="submit"
-          disabled={loading}
-          aria-busy={loading}
-          className="col-span-2 h-12 rounded-full bg-brand px-6 font-semibold text-brand-contrast transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60 sm:col-span-1 sm:mt-[26px]"
-        >
-          {loading ? "Zoeken…" : "Zoek"}
-        </button>
       </div>
+      <button
+        type="submit"
+        disabled={loading}
+        aria-busy={loading}
+        className="h-11 rounded-full bg-ink px-6 text-[15px] font-semibold text-white transition hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+      >
+        {loading ? "Zoeken…" : "Zoek adres"}
+      </button>
       <div aria-live="polite">{result && <LookupNote result={result} />}</div>
     </form>
   );
@@ -109,7 +109,7 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-muted">
+      <label htmlFor={name} className="mb-1.5 block text-[13px] font-semibold text-muted-strong">
         {label}
       </label>
       {children}
@@ -125,11 +125,11 @@ function Field({
 const list = new Intl.ListFormat("nl-NL", { type: "disjunction" });
 
 function LookupNote({ result }: { result: AddressResult }) {
-  const warning = "rounded-lg border border-notice-line bg-notice p-3 text-sm text-notice-ink";
+  const warning = "rounded-[14px] border border-notice-line bg-notice p-3 text-sm text-notice-ink";
   switch (result.status) {
     case "found":
       return (
-        <p className="rounded-lg border border-line bg-white p-3 text-sm text-ink">
+        <p className="rounded-[14px] bg-surface p-3 text-sm text-ink">
           <strong className="font-semibold">{result.address}</strong>
           {result.wijk
             ? ` ligt in de wijk ${result.wijk.name} (${result.wijk.municipality}).`
