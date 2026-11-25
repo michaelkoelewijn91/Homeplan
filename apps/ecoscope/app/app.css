@@ -20,9 +20,53 @@
   --color-notice: #fbf7e8;
   --color-notice-line: #efe4bc;
   --color-notice-ink: #4a4322;
+
+  /* Derived from the tokens above, so a tenant never has to supply them (same mixes as Homeplan). */
+  --color-ink-hover: color-mix(in oklab, var(--color-ink) 88%, white);
+  --color-muted-strong: color-mix(in oklab, var(--color-muted) 85%, var(--color-ink));
+  --color-surface-strong: color-mix(in oklab, var(--color-surface) 55%, var(--color-line));
+  --color-line-soft: color-mix(in oklab, var(--color-line) 55%, white);
+  --color-line-mid: color-mix(in oklab, var(--color-line) 82%, var(--color-muted));
+  --color-line-strong: color-mix(in oklab, var(--color-line) 60%, var(--color-muted));
+  --color-shadow: color-mix(in srgb, var(--color-ink) 35%, transparent);
+  --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
+
+  /* The official EU energy-label scale: the one deliberate exception to the theme tokens. */
+  --color-label-a: #00963f;
+  --color-label-b: #4db848;
+  --color-label-c: #bfd730;
+  --color-label-d: #fff200;
+  --color-label-e: #fdb913;
+  --color-label-f: #f37021;
+  --color-label-g: #ed1c24;
 }
 
 body {
   background: var(--color-surface);
   color: var(--color-ink);
+}
+
+/* Leaflet's zoom control in the house style: a white rounded stack with 44px buttons. */
+.leaflet-touch .leaflet-bar,
+.leaflet-bar {
+  border: 1px solid var(--color-line-soft);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.leaflet-touch .leaflet-bar a,
+.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font: 500 20px/44px var(--font-sans);
+  color: var(--color-ink);
+  border-bottom-color: var(--color-line-soft);
+}
+.leaflet-touch .leaflet-bar a:first-child,
+.leaflet-touch .leaflet-bar a:last-child {
+  border-radius: 0;
+}
+.leaflet-container {
+  font-family: var(--font-sans);
 }

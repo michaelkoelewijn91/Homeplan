@@ -6,10 +6,15 @@ import type { GeoJSON, LayerGroup, Map as LeafletMap, MarkerClusterGroup, Polygo
 import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
+import { matches, type Filters } from "~/lib/filters";
 import { cellsFor, maxCells, minPandenZoom, pandenPath, type Pand, type PandenResult } from "~/lib/panden";
 
 type Found = Extract<AddressResult, { status: "found" }>;
-type PandProps = Pick<Pand, "id" | "bouwjaar">;
+type PandProps = Pick<Pand, "id" | "bouwjaar" | "woningen">;
+/** The clicked woning, as the map knows it. */
+export type SelectedPand = PandProps;
+/** Loaded woningen and how many of them pass the filters. */
+export type PandenCount = { shown: number; loaded: number };
 type Handle = {
   L: typeof import("leaflet");
   map: LeafletMap;
@@ -40,17 +45,21 @@ const notes: Record<Exclude<Note, null>, string> = {
 
 /**
  * OpenStreetMap with the found address, its CBS wijk and the woningen around it (BAG panden, loaded per
- * grid cell from zoom 16). Zoomed out, the loaded woningen show as clusters. A woning is clickable:
- * `onSelect` gets its pand id. Leaflet needs `window`, so it loads in an effect.
+ * grid cell from zoom 16) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
+ * clickable: `onSelect` gets it. Fills its parent. Leaflet needs `window`, so it loads in an effect.
  */
 export function WijkMap({
   found,
+  filters,
   selectedId,
   onSelect,
+  onCount,
 }: {
   found: Found | null;
+  filters: Filters;
   selectedId: string | null;
-  onSelect: (pandId: string) => void;
+  onSelect: (pand: SelectedPand) => void;
+  onCount: (count: PandenCount | null) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<Handle | null>(null);
@@ -58,11 +67,20 @@ export function WijkMap({
   // Read inside Leaflet callbacks, which are bound once.
   const selected = useRef(selectedId);
   const select = useRef(onSelect);
+  const count = useRef(onCount);
+  const filter = useRef(filters);
+  /** Redraws the loaded woningen with the current filters; set while an address is shown. */
+  const redraw = useRef<(() => void) | null>(null);
   const brand = useRef(fallbackBrand);
   const paths = useRef(new Map<string, Outline>());
   useEffect(() => {
     select.current = onSelect;
-  }, [onSelect]);
+    count.current = onCount;
+  }, [onSelect, onCount]);
+  useEffect(() => {
+    filter.current = filters;
+    redraw.current?.();
+  }, [filters]);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,10 +88,11 @@ export function WijkMap({
     void loadLeaflet().then((L) => {
       if (cancelled || !container.current) return;
       brand.current = getComputedStyle(container.current).getPropertyValue("--color-brand").trim() || fallbackBrand;
-      instance = L.map(container.current, { scrollWheelZoom: false }).fitBounds(netherlands);
+      instance = L.map(container.current, { zoomControl: false }).fitBounds(netherlands);
+      L.control.zoom({ position: "topright", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-bijdragers',
       }).addTo(instance);
       // Stacking: wijk (overlayPane, 400) < woningen.
       instance.createPane("panden").style.zIndex = "410";
@@ -90,7 +109,7 @@ export function WijkMap({
           paths.current.set(properties.id, path);
           if (properties.bouwjaar) path.bindTooltip(`Bouwjaar ${properties.bouwjaar}`, { sticky: true });
           path.on({
-            click: () => select.current(properties.id),
+            click: () => select.current(properties),
             mouseover: () => properties.id !== selected.current && path.setStyle({ weight: 2 }),
             mouseout: () => panden.resetStyle(path),
           });
@@ -125,9 +144,34 @@ export function WijkMap({
       map.addLayer(detailed ? panden : clusters);
     };
     const loaded = new Set<string>();
-    const shown = new Set<string>();
+    const all = new Map<string, Pand>();
     const inFlight = new Map<string, AbortController>();
     let failed = false;
+
+    // Rebuilt as a whole: on a new cell and on every filter change.
+    const draw = () => {
+      panden.clearLayers();
+      clusters.clearLayers();
+      pathsById.clear();
+      const markers = [];
+      for (const pand of all.values()) {
+        if (!matches(pand, filter.current)) continue;
+        const properties: PandProps = { id: pand.id, bouwjaar: pand.bouwjaar, woningen: pand.woningen };
+        const feature: Feature<Polygon | MultiPolygon, PandProps> = { type: "Feature", properties, geometry: pand.geometry };
+        panden.addData(feature);
+        const center = pathsById.get(pand.id)?.getBounds().getCenter();
+        if (!center) continue;
+        markers.push(
+          L.marker(center, { icon: point, keyboard: false, title: pand.bouwjaar ? `Bouwjaar ${pand.bouwjaar}` : "" }).on("click", () => {
+            select.current(properties);
+            map.setView(center, outlineZoom);
+          }),
+        );
+      }
+      clusters.addLayers(markers);
+      count.current({ shown: markers.length, loaded: all.size });
+    };
+    redraw.current = draw;
 
     const update = () => setNote(inFlight.size ? "loading" : failed ? "error" : null);
     const load = () => {
@@ -144,25 +188,9 @@ export function WijkMap({
             const result = (await response.json()) as PandenResult;
             if (result.status !== "ok") throw new Error(`Panden ${cell}: ${result.status}`);
             loaded.add(cell);
-            for (const pand of result.panden) {
-              // Panden on a cell edge come back for both cells.
-              if (shown.has(pand.id)) continue;
-              shown.add(pand.id);
-              const feature: Feature<Polygon | MultiPolygon, PandProps> = {
-                type: "Feature",
-                properties: { id: pand.id, bouwjaar: pand.bouwjaar },
-                geometry: pand.geometry,
-              };
-              panden.addData(feature);
-              const center = pathsById.get(pand.id)?.getBounds().getCenter();
-              if (center)
-                L.marker(center, { icon: point, keyboard: false, title: pand.bouwjaar ? `Bouwjaar ${pand.bouwjaar}` : "" })
-                  .on("click", () => {
-                    select.current(pand.id);
-                    map.setView(center, outlineZoom);
-                  })
-                  .addTo(clusters);
-            }
+            // Panden on a cell edge come back for both cells; the map keeps one.
+            for (const pand of result.panden) all.set(pand.id, pand);
+            draw();
           })
           .catch((error: unknown) => {
             if (controller.signal.aborted) return;
@@ -191,6 +219,8 @@ export function WijkMap({
       pathsById.clear();
       panden.remove();
       clusters.remove();
+      redraw.current = null;
+      count.current(null);
       setNote(null);
     };
   }, [handle, found]);
@@ -213,16 +243,31 @@ export function WijkMap({
       ? `Kaart met ${found.address} en de woningen eromheen`
       : "Kaart van Nederland";
   return (
-    <div className="relative">
-      <div
-        ref={container}
-        role="region"
-        aria-label={label}
-        className="relative z-0 h-[420px] w-full overflow-hidden rounded-lg border border-line bg-line sm:h-[520px]"
-      />
+    <div className="relative h-full w-full">
+      <div ref={container} role="region" aria-label={label} className="relative z-0 h-full w-full bg-line" />
+      {found?.wijk && (
+        <p className="pointer-events-none absolute top-5 left-5 z-10 flex h-11 items-center gap-2.5 rounded-full border border-line-soft bg-white px-[18px] text-sm font-medium text-ink">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="text-brand"
+          >
+            <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" />
+            <circle cx="12" cy="9" r="2.5" />
+          </svg>
+          Wijk {found.wijk.name}
+        </p>
+      )}
       <p
         aria-live="polite"
-        className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm text-ink shadow empty:hidden"
+        className="pointer-events-none absolute top-5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-line-soft bg-white px-4 py-2 text-sm font-medium text-ink empty:hidden"
       >
         {note && notes[note]}
       </p>
