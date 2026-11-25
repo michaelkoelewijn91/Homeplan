@@ -3,7 +3,7 @@ import type { MultiPolygon, Point, Polygon } from "geojson";
 import { bboxAround, classify, isWithin, pointKey, radiusM, toMetres, type DakType, type Pand } from "./panden";
 import { getJson } from "./pdok.server";
 
-// Kadaster BAG via the PDOK WFS (free, no key). The OGC API `pand` collection Homeplan uses for the neighbours
+// Kadaster BAG via the PDOK WFS (free, no key), like Homeplan's neighbours lookup. The OGC API `pand` collection
 // has the same data but takes 6–60 s for a 400 × 400 m bbox (and sometimes answers 500); the WFS takes < 0.5 s.
 const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
 // 3DBAG WFS (free, no key): bouwlagen and daktype per pand, ~0.2 s for 400 × 400 m. Homeplan reads the same
