@@ -1,5 +1,7 @@
 # Deploy (Cloudflare Workers)
 
+All paths here are relative to `apps/homeplan`.
+
 One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serves every municipality. The `@cloudflare/vite-plugin` in `vite.config.ts` makes `pnpm dev` and `pnpm build` run on workerd, so dev matches production. React Router uses its web entry (`renderToReadableStream`); `@react-router/node`/`serve` are gone.
 
 ## Status (2026-11-20)
@@ -28,9 +30,9 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 ## Automatic deploy (GitHub Actions)
 
-`.github/workflows/deploy.yml` runs when a PR is merged into `main` (or by hand: Actions → Deploy → Run workflow). Direct pushes to `main` do not deploy.
+`.github/workflows/deploy-homeplan.yml` (repo root) runs when a PR that touches `apps/homeplan/**`, `packages/**`, the lockfile or the workspace file is merged into `main` (or by hand: Actions → Deploy Homeplan → Run workflow). Direct pushes to `main` do not deploy. A new app gets its own workflow with its own `paths` filter.
 
-- Job `plan` runs `node scripts/workers.mjs`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
+- Job `plan` runs `node scripts/workers.mjs` in `apps/homeplan`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
 - Job `deploy` is a matrix over that list: one job per Worker, in parallel (`max-parallel: 10` against Cloudflare API rate limits). Total time stays ~one build, however many municipalities.
 - `fail-fast: false`: a failing Worker does not stop the others; that one stays on its previous version. Re-run only the failed jobs, or fix forward with a new PR.
 - A new env in `wrangler.jsonc` is deployed automatically; no workflow change. GitHub caps a matrix at 256 jobs.
@@ -39,7 +41,7 @@ Needs two GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template
 
 ## Managing the Workers (how-to)
 
-Run everything from the project root, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). The Worker name equals the slug. For the default Worker, leave out `--env <slug>` and use `homeplan` where a name is asked.
+Run everything from `apps/homeplan`, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). The Worker name equals the slug. For the default Worker, leave out `--env <slug>` and use `homeplan` where a name is asked.
 
 **Deploy**
 

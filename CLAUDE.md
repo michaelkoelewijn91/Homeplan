@@ -4,6 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Always** use `pnpm` — never `npm` or `yarn`.
 
+## Monorepo
+
+pnpm workspace + Turborepo. Apps live in `apps/<name>` (Homeplan: `apps/homeplan`), shared code in `packages/` (empty for now). Run app scripts in the app folder or with `pnpm --filter <app> <script>`; root `pnpm dev|build|typecheck|lint|test` runs them for every app via turbo. Apps never import from each other.
+
+The docs and skills below are about **Homeplan**: their file paths (`app/…`, `public/…`, `wrangler.jsonc`, …) are relative to `apps/homeplan`.
+
 ## Index
 
 Read the relevant file before working in that area:

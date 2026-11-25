@@ -5,6 +5,8 @@ description: Build the Homeplan app and publish it as a claude.ai Artifact (or u
 
 # Build and publish the app as an Artifact
 
+Homeplan lives in `apps/homeplan`: every path and `pnpm` command in this skill is relative to that folder (or use `pnpm --filter homeplan <script>` from the root).
+
 The app is SSR (React Router). An Artifact can only host static files, so we render the home route once from the server build and publish that HTML plus `build/client` as a multi-file Artifact.
 
 ## Existing artifact
@@ -25,11 +27,11 @@ If it is gone, find it with `Artifact` `action: "list"`.
 
 1. Build:
    ```bash
-   pnpm build
+   pnpm --filter homeplan build
    ```
 2. Export to a folder in the scratchpad (never inside the repo):
    ```bash
-   node .claude/skills/publish-artifact/scripts/export-static.mjs <scratchpad>/site [--tenant <slug>] [--locale en]
+   (cd apps/homeplan && node scripts/export-static.mjs <scratchpad>/site [--tenant <slug>] [--locale en])
    ```
    Without `--tenant` it exports the default tenant (Homeplan); a municipality demo gets its own artifact, so never publish a tenant export to the default artifact's URL. The script renders `/`, rewrites `"/assets/` → `"./assets/` (and `/tenants/`, `/favicon.ico`) and the router `basename` → `location.pathname`, and copies `build/client` (assets + favicon) next to `index.html`.
 3. List the current files of the artifact (`Artifact` `action: "list"`, `scope: "files"`, `url`). Asset names are hashed, so compare with the new `site/assets/`.
@@ -45,5 +47,5 @@ If it is gone, find it with `Artifact` `action: "list"`.
 
 - `assets/manifest-*.js` keeps absolute `/assets/` paths. That's fine: route discovery is `initial`, so the inline manifest in `index.html` is what the router uses.
 - `house-world-*.js` is loaded with a relative dynamic `import()`, so it works from the sub path without rewriting.
-- Run the script from the project root: it resolves `react-router` and `build/` from there.
+- Run the script from `apps/homeplan` (the script lives in `apps/homeplan/scripts/`): it resolves `react-router` and `build/` from there. Pass an absolute `<scratchpad>` path.
 - The export sets `STATIC_EXPORT=1`, so the root loader returns `addressLookup: false`: the address check shows "not available" instead of calling the `/api/address` resource route, which needs the server.

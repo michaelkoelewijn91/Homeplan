@@ -1,10 +1,17 @@
-name: Deploy
+name: Deploy Homeplan
 
 # Only merged PRs deploy: a direct push to main does not trigger this workflow.
 on:
   pull_request:
     types: [closed]
     branches: [main]
+    # Only Homeplan changes (or the shared lockfile/workspace) deploy Homeplan. Other apps get their own workflow.
+    paths:
+      - apps/homeplan/**
+      - packages/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/deploy-homeplan.yml
   # Manual run (Actions → Deploy → Run workflow), e.g. to retry after a Cloudflare hiccup.
   workflow_dispatch:
 
@@ -13,7 +20,7 @@ permissions:
 
 # Never run two deploys at once; a running deploy is not cancelled.
 concurrency:
-  group: deploy-production
+  group: deploy-homeplan
   cancel-in-progress: false
 
 jobs:
@@ -30,8 +37,6 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.21.0
 
       - uses: actions/setup-node@v7
         with:
@@ -41,6 +46,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - id: list
+        working-directory: apps/homeplan
         run: echo "workers=$(node scripts/workers.mjs)" >> "$GITHUB_OUTPUT"
 
   # One job per Worker, in parallel. A failing Worker does not stop the others; re-run only the failed jobs.
@@ -61,8 +67,6 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.21.0
 
       - uses: actions/setup-node@v7
         with:
@@ -74,7 +78,7 @@ jobs:
       - name: Deploy ${{ matrix.worker.name }}
         run: |
           if [ -n "$WORKER_ENV" ]; then export CLOUDFLARE_ENV="$WORKER_ENV"; fi
-          pnpm run deploy
+          pnpm --filter homeplan run deploy
         env:
           WORKER_ENV: ${{ matrix.worker.env }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

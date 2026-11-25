@@ -5,6 +5,8 @@ description: Add a new municipality (gemeente / tenant) to the whitelabel planne
 
 # Add a municipality (tenant)
 
+Homeplan lives in `apps/homeplan`: every path and `pnpm` command in this skill is relative to that folder (or use `pnpm --filter homeplan <script>` from the root).
+
 Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/configs/kaag-en-braassem.ts` (real municipality). Every option and its default is in `app/tenants/schema.ts` and `app/tenants/default.ts`.
 
 Input: municipality name + website URL. Slug = kebab-case name (`kaag-en-braassem`).

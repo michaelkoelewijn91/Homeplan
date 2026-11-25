@@ -1,6 +1,6 @@
 // Renders the production build of the home route to a static folder that works as an Artifact.
-// Usage (from the project root, after `pnpm build`):
-//   node .claude/skills/publish-artifact/scripts/export-static.mjs <outDir> [--tenant <slug>] [--locale <nl|en>]
+// Usage (from apps/homeplan, after `pnpm build`):
+//   node scripts/export-static.mjs <outDir> [--tenant <slug>] [--locale <nl|en>]
 // Without --tenant the default tenant (Homeplan) is exported; without --locale, Dutch.
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
