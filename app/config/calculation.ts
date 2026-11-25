@@ -12,19 +12,19 @@ export type EnergyLabel = (typeof energyLabels)[number];
 export const defaultCalc = {
   /** standaard energietarieven die de gebruiker als startwaarde ziet */
   prices: {
-    /** € per kWh stroom */
-    electricity: 0.29,
-    /** € per m³ gas */
-    gas: 1.32,
+    /** € per kWh stroom (gemiddelde grote energiebedrijven 2025) */
+    electricity: 0.26,
+    /** € per m³ gas (ACM 2026) */
+    gas: 1.26,
   },
 
   energy: {
     /** kWh energie-inhoud per m³ aardgas */
-    gasKwhPerM3: 9.77,
-    /** rendement van een cv-ketel */
-    boilerEfficiency: 0.9,
-    /** € per jaar vastrecht voor de gasaansluiting (Milieu Centraal, nov. 2026) */
-    gasStandingCharge: 360,
+    gasKwhPerM3: 9.78,
+    /** rendement van een cv-ketel (ACM) */
+    boilerEfficiency: 0.87,
+    /** € per jaar vastrecht voor de gasaansluiting: netbeheer G4 (Stedin 2026, € 274) + levering (ACM 2026, € 98) */
+    gasStandingCharge: 372,
     /** € per kWh terugleververgoeding na het einde van de saldering (2027) */
     feedInTariff: 0.07,
     /** € per kWh bij publieke laadpalen */
@@ -211,9 +211,9 @@ export const defaultCalc = {
   heatPump: {
     /** aandeel van het gas dat een hybride warmtepomp vervangt */
     hybridGasShare: 0.6,
-    /** rendement (COP) hybride en volledig elektrische warmtepomp */
+    /** rendement (COP) hybride en volledig elektrische warmtepomp (volledig: SmartTwin-tarievencheck 2026) */
     hybridCop: 4,
-    fullCop: 3.5,
+    fullCop: 3.78,
     /** aanschafkosten en subsidie per type */
     none: { cost: 0, subsidy: 0 },
     hybrid: { cost: 6200, subsidy: 2125 },
