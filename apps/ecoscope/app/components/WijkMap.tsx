@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
 import { matches, type Filters } from "~/lib/filters";
-import { cellsFor, maxCells, minPandenZoom, pandenPath, type Pand, type PandenResult } from "~/lib/panden";
+import { pandenPath, radiusM, type Pand, type PandenResult } from "~/lib/panden";
 
 type Found = Extract<AddressResult, { status: "found" }>;
 type PandProps = Pick<Pand, "id" | "bouwjaar" | "woningen">;
@@ -25,27 +25,27 @@ type Handle = {
   /** The same woningen as clustered points, shown below `outlineZoom`. */
   clusters: MarkerClusterGroup;
 };
-type Note = "zoom" | "loading" | "error" | null;
+type Note = "loading" | "error" | null;
 
 /** The Netherlands, shown until an address is found. */
 const netherlands: [[number, number], [number, number]] = [
   [50.75, 3.36],
   [53.55, 7.23],
 ];
-const addressZoom = 17;
-/** Clusters until almost street level, outlines from here. Woningen already load from `minPandenZoom`. */
+/** Fitting the radius on a large screen never zooms in further than this. */
+const maxAddressZoom = 18;
+/** Clusters until almost street level, outlines from here. */
 const outlineZoom = 19;
 const fallbackBrand = "#1e5b44";
 
 const notes: Record<Exclude<Note, null>, string> = {
-  zoom: "Zoom in om woningen te laden",
   loading: "Woningen laden…",
   error: "Woningen laden lukt nu niet",
 };
 
 /**
- * OpenStreetMap with the found address, its CBS wijk and the woningen around it (BAG panden, loaded per
- * grid cell from zoom 16) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
+ * OpenStreetMap with the found address, its CBS wijk and the woningen within `radiusM` of it (BAG panden,
+ * loaded once per address) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
  * clickable: `onSelect` gets it. Fills its parent. Leaflet needs `window`, so it loads in an effect.
  */
 export function WijkMap({
@@ -63,7 +63,9 @@ export function WijkMap({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<Handle | null>(null);
-  const [note, setNote] = useState<Note>(null);
+  /** The address whose woningen finished loading, and whether that worked. */
+  const [loaded, setLoaded] = useState<{ found: Found; ok: boolean } | null>(null);
+  const note: Note = !found ? null : loaded?.found !== found ? "loading" : loaded.ok ? null : "error";
   // Read inside Leaflet callbacks, which are bound once.
   const selected = useRef(selectedId);
   const select = useRef(onSelect);
@@ -132,7 +134,7 @@ export function WijkMap({
     if (handle) show(handle, brand.current, found);
   }, [handle, found]);
 
-  // Load the woningen for the view whenever it moves, once an address is found.
+  // Load the woningen around the address, once per address.
   useEffect(() => {
     if (!handle || !found) return;
     const { L, map, panden, clusters } = handle;
@@ -143,12 +145,10 @@ export function WijkMap({
       map.removeLayer(detailed ? clusters : panden);
       map.addLayer(detailed ? panden : clusters);
     };
-    const loaded = new Set<string>();
     const all = new Map<string, Pand>();
-    const inFlight = new Map<string, AbortController>();
-    let failed = false;
+    const controller = new AbortController();
 
-    // Rebuilt as a whole: on a new cell and on every filter change.
+    // Rebuilt as a whole: once loaded and on every filter change.
     const draw = () => {
       panden.clearLayers();
       clusters.clearLayers();
@@ -173,47 +173,25 @@ export function WijkMap({
     };
     redraw.current = draw;
 
-    const update = () => setNote(inFlight.size ? "loading" : failed ? "error" : null);
-    const load = () => {
-      const bounds = map.getBounds();
-      const cells = cellsFor([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
-      if (map.getZoom() < minPandenZoom || cells.length > maxCells) return setNote("zoom");
-      failed = false;
-      for (const cell of cells) {
-        if (loaded.has(cell) || inFlight.has(cell)) continue;
-        const controller = new AbortController();
-        inFlight.set(cell, controller);
-        fetch(pandenPath(cell), { signal: controller.signal })
-          .then(async (response) => {
-            const result = (await response.json()) as PandenResult;
-            if (result.status !== "ok") throw new Error(`Panden ${cell}: ${result.status}`);
-            loaded.add(cell);
-            // Panden on a cell edge come back for both cells; the map keeps one.
-            for (const pand of result.panden) all.set(pand.id, pand);
-            draw();
-          })
-          .catch((error: unknown) => {
-            if (controller.signal.aborted) return;
-            console.warn(error);
-            failed = true; // Retried on the next move.
-          })
-          .finally(() => {
-            if (controller.signal.aborted) return;
-            inFlight.delete(cell);
-            update();
-          });
-      }
-      update();
-    };
+    fetch(pandenPath(found.point), { signal: controller.signal })
+      .then(async (response) => {
+        const result = (await response.json()) as PandenResult;
+        if (result.status !== "ok") throw new Error(`Panden: ${result.status}`);
+        for (const pand of result.panden) all.set(pand.id, pand);
+        draw();
+        setLoaded({ found, ok: true });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.warn(error);
+        setLoaded({ found, ok: false });
+      });
 
     map.on("zoomend", toggle);
-    map.on("moveend", load);
     toggle();
-    load();
     return () => {
       map.off("zoomend", toggle);
-      map.off("moveend", load);
-      for (const controller of inFlight.values()) controller.abort();
+      controller.abort();
       panden.clearLayers();
       clusters.clearLayers();
       pathsById.clear();
@@ -221,7 +199,6 @@ export function WijkMap({
       clusters.remove();
       redraw.current = null;
       count.current(null);
-      setNote(null);
     };
   }, [handle, found]);
 
@@ -306,5 +283,14 @@ function show({ L, map, layers }: Handle, brand: string, found: Found | null) {
       style: { color: brand, weight: 3, fill: false },
     }).addTo(layers);
   }
-  map.setView([lat, lon], addressZoom);
+  // The area the woningen load from.
+  const area = L.circle([lat, lon], {
+    radius: radiusM,
+    interactive: false,
+    color: brand,
+    weight: 2,
+    dashArray: "6 6",
+    fillOpacity: 0.04,
+  }).addTo(layers);
+  map.fitBounds(area.getBounds(), { padding: [40, 40], maxZoom: maxAddressZoom });
 }

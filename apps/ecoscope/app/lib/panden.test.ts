@@ -1,35 +1,46 @@
 import { describe, expect, it } from "vitest";
 
-import { cellBbox, cellSchema, cellsFor } from "./panden";
-import { isResidential } from "./panden.server";
+import { bboxAround, isWithin, pointSchema } from "./panden";
+import { isResidential } from "./panden.server"// 2719HV 4 (Zoetermeer).
+const point: [number, number] = [4.4665, 52.0442];
+const square = (lon: number, lat: number) => ({
+  type: "Polygon" as const,
+  coordinates: [[[lon, lat], [lon + 0.0001, lat], [lon + 0.0001, lat + 0.0001], [lon, lat + 0.0001], [lon, lat]]],
+});
 
-describe("cellsFor", () => {
-  it("covers a view with whole cells", () => {
-    // Around 2719HV 4 (Zoetermeer).
-    expect(cellsFor([4.4655, 52.0432, 4.4685, 52.0452])).toEqual(["1116,20817", "1116,20818", "1117,20817", "1117,20818"]);
-  });
-  it("returns one cell for a view inside it", () => {
-    expect(cellsFor([4.4641, 52.0426, 4.4642, 52.0427])).toEqual(["1116,20817"]);
+describe("bboxAround", () => {
+  it("gives a square of 2 × 100 m around the point, without floating point noise", () => {
+    const [west, south, east, north] = bboxAround(point);
+    expect((east - west) * 111_320 * Math.cos((52.0442 * Math.PI) / 180)).toBeCloseTo(200, 0);
+    expect((north - south) * 111_320).toBeCloseTo(200, 0);
+    expect(bboxAround(point)).toEqual(bboxAround(point).map((value) => Number(value.toFixed(6))));
   });
 });
 
-describe("cellBbox", () => {
-  it("gives the cell bounds without floating point noise", () => {
-    expect(cellBbox([1116, 20817])).toEqual([4.464, 52.0425, 4.468, 52.045]);
+describe("isWithin", () => {
+  it("keeps panden with a corner inside the radius", () => {
+    expect(isWithin(square(4.4665, 52.0442), point)).toBe(true);
+    expect(isWithin(square(4.4665, 52.0442 + 0.0008), point)).toBe(true); // ≈ 89 m north
+  });
+  it("drops panden in the bbox corners, outside the radius", () => {
+    const [west, south] = bboxAround(point);
+    expect(isWithin(square(west, south), point)).toBe(false);
   });
 });
 
-describe("cellSchema", () => {
-  it("accepts a cell in the Netherlands", () => {
-    expect(cellSchema.safeParse("1116,20817").data).toEqual([1116, 20817]);
+describe("pointSchema", () => {
+  it("accepts a point in the Netherlands", () => {
+    expect(pointSchema.safeParse("4.4665,52.0442").data).toEqual(point);
   });
-  it("rejects bad or foreign cells", () => {
-    expect(cellSchema.safeParse("1116").success).toBe(false);
-    expect(cellSchema.safeParse("-1,20817").success).toBe(false);
-    expect(cellSchema.safeParse("100,20817").success).toBe(false);
-    expect(cellSchema.safeParse("1116,20817&x=1").success).toBe(false);
+  it("rejects bad or foreign points", () => {
+    expect(pointSchema.safeParse("4.4665").success).toBe(false);
+    expect(pointSchema.safeParse("-4.4665,52.0442").success).toBe(false);
+    expect(pointSchema.safeParse("2.35,48.85").success).toBe(false);
+    expect(pointSchema.safeParse("4.4665,52.0442&x=1").success).toBe(false);
   });
 });
+
+;
 
 describe("isResidential", () => {
   it("needs woonfunctie in the gebruiksdoel", () => {
