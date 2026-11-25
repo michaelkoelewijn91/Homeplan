@@ -3,14 +3,13 @@ import type { MultiPolygon, Polygon } from "geojson";
 import { bboxAround, isWithin, pointKey, type Pand } from "./panden";
 import { getJson } from "./pdok.server";
 
-// Kadaster BAG via PDOK (free, no key): the same `pand` collection Homeplan uses for the neighbours
-// (`homeTypeFor()` in its `app/lib/address-lookup.server.ts`). Default CRS is WGS84, which Leaflet draws as is.
-const pandApi = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand/items";
+// Kadaster BAG via the PDOK WFS (free, no key). The OGC API `pand` collection Homeplan uses for the neighbours
+// has the same data but takes 6–60 s for a 400 × 400 m bbox (and sometimes answers 500); the WFS takes < 0.5 s.
+const wfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
+/** The WFS returns at most 1000 features per request (sometimes a few fewer), so page with `startIndex`. */
 const pageSize = 1000;
-/** 200 m around an address is a few hundred to ~1000 panden; follow `next` a few times for the densest city centres. */
-const maxPages = 3;
-/** A 400 × 400 m bbox takes PDOK 4–10 s; longer than the default `getJson` timeout. */
-const timeoutMs = 20_000;
+/** 400 × 400 m is a few hundred panden, ~1300 in the densest city centres. */
+const maxPages = 5;
 /** Panden that are not (or no longer) standing. */
 const gone = new Set(["Pand gesloopt", "Niet gerealiseerd pand", "Pand ten onrechte opgevoerd"]);
 
@@ -24,29 +23,47 @@ type PandFeature = {
   };
   geometry: Polygon | MultiPolygon | null;
 };
-type PandPage = { features: PandFeature[]; links?: { rel: string; href: string }[] };
+type PandCollection = { features: PandFeature[] };
 
 /** Copy of Homeplan's `isResidential` (apps don't import from each other); keep the two in step. */
 export const isResidential = (gebruiksdoel: string | null) => gebruiksdoel?.split(",").includes("woonfunctie") ?? false;
 
 async function fetchAround(point: [number, number]): Promise<Pand[]> {
-  const panden: Pand[] = [];
-  let page = await getJson<PandPage>(pandApi, { f: "json", bbox: bboxAround(point).join(","), limit: String(pageSize) }, timeoutMs);
-  for (let pages = 1; ; pages++) {
-    for (const { properties, geometry } of page.features) {
+  const [west, south, east, north] = bboxAround(point);
+  const params = {
+    service: "WFS",
+    version: "2.0.0",
+    request: "GetFeature",
+    typeNames: "bag:pand",
+    outputFormat: "application/json",
+    // GeoJSON in WGS84 as [lon, lat], which Leaflet draws as is. The bbox CRS URN takes lat/lon order.
+    srsName: "EPSG:4326",
+    bbox: [south, west, north, east, "urn:ogc:def:crs:EPSG::4326"].join(","),
+    count: String(pageSize),
+  };
+
+  // By id: a pand can come back on two pages.
+  const panden = new Map<string, Pand>();
+  for (let page = 0; ; page++) {
+    if (page === maxPages) {
+      console.warn(`Panden around ${pointKey(point)}: stopped after ${maxPages} pages`);
+      break;
+    }
+    const { features } = await getJson<PandCollection>(wfs, { ...params, startIndex: String(page * pageSize) });
+    // The JSON has no reliable total (`numberMatched` is the page size), so read until a page is empty.
+    if (!features.length) break;
+    for (const { properties, geometry } of features) {
       if (!geometry || gone.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
       if (!isWithin(geometry, point)) continue; // The bbox corners lie outside the radius.
-      panden.push({
+      panden.set(properties.identificatie, {
         id: properties.identificatie,
         bouwjaar: properties.bouwjaar,
         woningen: properties.aantal_verblijfsobjecten ?? 1,
         geometry,
       });
     }
-    const next = page.links?.find((link) => link.rel === "next")?.href;
-    if (!next || pages >= maxPages) return panden;
-    page = await getJson<PandPage>(next, {}, timeoutMs);
   }
+  return [...panden.values()];
 }
 
 const cacheTtlMs = 24 * 60 * 60 * 1000;
