@@ -18,9 +18,9 @@ The home page asks for postcode + huisnummer (+ toevoeging) and shows the addres
 AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) ──▶ lookupAddress() (server)
   1. PDOK Locatieserver   postcode + huisnummer (+ addition filter) → weergavenaam, centroide_ll, wijkcode
   2. CBS Wijken en Buurten (PDOK OGC API) wijkcode → wijknaam, gemeentenaam, MultiPolygon (WGS84)
-WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline in the brand colour, zoomed in on the address (17)
-  on every map move (zoom ≥ 16) ──fetch──▶ /api/panden?cell=x,y ──▶ pandenIn() (server)
-  3. BAG OGC API v2 `pand` (PDOK), bbox of the cell (WGS84) → residential panden → outlined, clickable woningen
+WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline and a dashed 200 m circle in the brand colour, fitted to the circle
+  once per address ──fetch──▶ /api/panden?point=lon,lat ──▶ pandenAround() (server)
+  3. BAG WFS `bag:pand` + `bag:verblijfsobject`, 3DBAG WFS (radius + 30 m) → residential panden → clustered, clickable woningen
 ```
 
 - `app/lib/address-lookup.ts`: `addressQuerySchema` (client + server validation), `AddressResult`, `addressLookupPath()`.
@@ -32,11 +32,11 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline in the brand
 
 ### Woningen
 
-- **Why per cell**: a whole wijk is thousands of panden; the BAG API takes 8–60 s for ~1 km² (paginated per 1000). A cell of ≈ 270 × 280 m (`cellSize` in `app/lib/panden.ts`, 0.004° × 0.0025°) takes ~2 s and holds ~200–500 panden. So the map loads the cells that cover the view, only from zoom 16 and at most 16 cells; below that it shows the loaded woningen as clusters and "Zoom in om woningen te laden". A fixed grid keeps the URLs (and caches) the same while panning.
-- `app/lib/panden.ts` (client-safe): `Pand`, `PandenResult`, `cellsFor()`, `cellBbox()`, `cellSchema` (NL only), `pandenPath()`.
-- `app/lib/panden.server.ts`: `pandenIn(cell)` fetches the cell (follows `next` up to 3 pages), keeps panden with `woonfunctie` in `gebruiksdoel` (`isResidential`, a copy of Homeplan's; keep in step) that still stand, and caches them per cell for a day (max 300 cells). `api/panden` also sends `Cache-Control: public, max-age=86400`.
-- `WijkMap.tsx`: panden draw in their own pane above the wijk (outline only). Panden on a cell edge come back twice and are drawn once. Hover thickens the outline; click calls `onSelect(pandId)`, the selection is filled in the brand colour. Below zoom 19 (`outlineZoom`, the OSM max) the woningen loaded so far show as clusters (`leaflet.markercluster`, brand-coloured count), so from zoom 16 they load but still cluster, also right after a search (zoom 17); below 16 nothing new loads ("Zoom in om woningen te laden"). Clicking a single point selects that woning and zooms in to 19. The plugin extends the global `L`, so `loadLeaflet()` sets `window.L` before importing it. `home.tsx` keeps `selectedPand` (reset per search); the details of the woning are a later feature. Leaflet paths are not keyboard-focusable: solve that with the detail feature (e.g. a list of woningen).
-- Test: `curl "localhost:5173/api/panden?cell=1116,20817"` (around 2719HV 4) → `status: "ok"` with ~140 panden; `cell=1,1` → 400.
+- **Why a radius**: a whole wijk is thousands of panden. The map loads the residential panden within `radiusM` (200 m, `app/lib/panden.ts`) of the address, once per search; panning loads nothing new. A pand counts when any corner of its footprint lies inside the circle (`isWithin()`).
+- **Why the WFS**: PDOK's BAG OGC API (`api.pdok.nl/kadaster/bag/ogc/v2/collections/pand`) took 6–40 s for the 400 × 400 m bbox and answered 500 after 60 s in a city centre. The BAG WFS has the same panden and fields and answers in < 0.5 s; it leaves out demolished panden. It returns at most 1000 features per request and its JSON has no reliable total, so the server pages with `startIndex` until a page is empty (max 5) and dedupes by id. See "BAG WFS" in [address-lookup.md](../../.claude/docs/address-lookup.md).
+- `app/lib/panden.ts` (client-safe): `Pand`, `PandenResult`, `radiusM`, `pointSchema` (NL only), `pointKey()`, `bboxAround()`, `isWithin()`, `classify()`, `pandenPath()`.
+- `app/lib/panden.server.ts`: `pandenAround(point)` (see [Filters](#filters) for the calls), keeps panden with `woonfunctie` in `gebruiksdoel` (`isResidential`, a copy of Homeplan's; keep in step) that still stand, and caches them per point for a day (max 300 points, per isolate). `api/panden` also sends `Cache-Control: public, max-age=86400`. For fresh data: disable the browser cache and redeploy (new isolates).
+- `WijkMap.tsx`: one fetch per address ("Woningen laden…", or "Woningen laden lukt nu niet" on failure). Panden draw in their own pane above the wijk (outline only). Hover thickens the outline; click calls `onSelect(pand)`, the selection is filled in the brand colour. Below zoom 19 (`outlineZoom`, the OSM max) the woningen show as clusters (`leaflet.markercluster`, brand-coloured count); clicking a single point selects that woning and zooms in to 19. The plugin extends the global `L`, so `loadLeaflet()` sets `window.L` before importing it. `home.tsx` keeps the selected woning (reset per search) and shows it in `WoningCard`. Leaflet paths are not keyboard-focusable: solve that with a list of woningen later.
 - Test: `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="` → wijk `WK063710` Rokkeveen (Zoetermeer). `8224JW 1X` → not-found with additions A, B.
 
 ### Filters
