@@ -1,7 +1,13 @@
+import { useState } from "react";
+
+import { AddressCheck } from "~/components/AddressCheck";
+import { WijkMap } from "~/components/WijkMap";
+import type { AddressResult } from "~/lib/address-lookup";
 import { nl, useTenant } from "~/tenants/context";
 
 export default function Home() {
   const { brand, copy, meta } = useTenant();
+  const [found, setFound] = useState<Extract<AddressResult, { status: "found" }> | null>(null);
   return (
     <div className="flex min-h-screen flex-col font-sans">
       <title>{nl(meta.title)}</title>
@@ -15,6 +21,10 @@ export default function Home() {
 
       <main className="container mx-auto flex-1 p-4 pt-16">
         <h1 className="font-display text-3xl font-bold text-ink">{nl(brand.name)}</h1>
+        <section className="mt-8 flex flex-col gap-6">
+          <AddressCheck onFound={setFound} />
+          <WijkMap found={found} />
+        </section>
         {copy.help && (
           <section className="mt-8 max-w-xl rounded-lg bg-ink p-6 text-white">
             <h2 className="font-display text-lg font-semibold">{nl(copy.help.title)}</h2>
