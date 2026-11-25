@@ -43,7 +43,11 @@ Out of scope so far: accounts, saving a scan, a server-generated report, a feedb
 1. **Heat demand**: transmission per building part (area / Rc, or area × U for glass) plus ventilation. Floors count for `floorLossFactor` because a crawl space is warmer than outside.
 2. **Calibration**: the assumed home uses exactly the gas that belongs to its label (`estimateUsage`). A better answer on the score step then lowers usage. Real gas usage from the bill scales the result.
 3. **Stacking**: measures switch on one by one in `measureOrder` (insulation → installations → charger → heat pump → solar → battery), so per-measure savings add up to the total. Keep that invariant; a test guards it.
-4. **Label after**: the current label's gas intensity scaled by the change in building energy.
+4. **Label after (NTA 8800)**: the class follows from EP2, primary fossil energy in kWh/m² per year (`calc.nta8800.bands`, A++++ … G).
+   - Start: the registered EP2 from EP-Online (form field `ep2`) while `label` is still in its class, else `fallbackEp2` (middle of the class).
+   - Each scenario returns `primaryUse` (heating, standard hot water `hotWaterKwhPerM2`, fans; gas × 1, electricity × 1,45) and `primarySolar` (all panels on the building, also fed back, × 1,45). Cooking, appliances, the car and the battery don't count, and neither does real usage from the bill.
+   - `ep2After = (ep2Now + solarNow/m²) × primaryUse ratio − solarAfter/m²`. A ratio, not a difference, because NTA 8800 assumes standard use that is often far above our calibrated real use.
+   - `label`/`labelAfter` use all 11 classes. Everything keyed on A–G (`gasPerM2`, `labelByYear`, `assumedBuilding`, package `labelIn`) uses `baseLabel()`, which counts A+ … A++++ as A.
 
 The gas standing charge only disappears when no gas is left, so a full heat pump needs electric cooking to save it.
 
@@ -77,6 +81,8 @@ Rates and limits are in `calc.measures` and `calc.heatPump`.
 | Gas and electricity price, gas standing charge, m³ → kWh, boiler efficiency, full heat pump COP | Published tariffs (ACM 2026, Stedin 2026; electricity price is the 2025 average of the large suppliers) | SmartTwin tarievencheck sheet (tab Woonlasten), November 2026 |
 | Heat pump and induction cost, shower heat recovery | Published averages | Milieu Centraal: [hybride](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/hybride-warmtepomp/), [volledig](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/volledig-elektrische-warmtepomp/), [inductie](https://www.milieucentraal.nl/energie-besparen/apparaten-en-verlichting/huishoudelijke-apparaten/inductie-kookplaat/), [douche-wtw](https://www.milieucentraal.nl/energie-besparen/duurzaam-warm-water/douche-wtw/) |
 | Solar boiler cost, subsidy example, 45% hot water saving | Published averages | [Milieu Centraal zonneboiler](https://www.milieucentraal.nl/energie-besparen/duurzaam-warm-water/zonneboiler/) |
+| NTA 8800 label classes (EP2 limits), primary energy factors gas 1 and electricity 1,45 | Official | NTA 8800, Regeling energieprestatie gebouwen |
+| NTA 8800 hot water per m², start EP2 per class, ratio method for the label after | **Own estimate, unverified** | None |
 | Flat roof, facade without cavity, ventilation cost | **Own estimate, unverified** | None |
 | Facade outside, crawl space, flat roof inside, attic floor, triple glass, new frames, balanced and decentral ventilation (cost and effect), air sealing, low-temperature heating | **Own estimate, unverified** | None |
 | Pitched roof outside | Same price as inside, Milieu Centraal publishes one price | [dak](https://www.milieucentraal.nl/energie-besparen/isoleren-en-besparen/dakisolatie/) |

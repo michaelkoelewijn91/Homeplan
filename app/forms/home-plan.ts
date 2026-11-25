@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { energyLabels, type CalcConfig, type EnergyLabel } from "~/config/calculation";
+import { baseLabel, energyLabels, type BaseLabel, type CalcConfig, type EnergyLabel } from "~/config/calculation";
 import {
   assumedBuilding,
   baseBuildingDefaults,
@@ -87,6 +87,8 @@ export const homePlanSchema = z.object({
   year: z.number().int().min(1900).refine((year) => year <= maxBuildYear(), error("yearInFuture")),
   area: z.number().min(30).max(350),
   label: z.enum([...energyLabels, "unknown"]),
+  /** EP2 (kWh/m² per jaar) of the registered label; only used while `label` still matches its class. */
+  ep2: z.number().min(-500).max(2000).nullable(),
   woz: z
     .number({ error: error("wozRequired") })
     .min(50_000, error("wozMin"))
@@ -131,6 +133,7 @@ const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
   year: 1985,
   area: 120,
   label: "C",
+  ep2: null,
   woz: 385_000,
   persons: 3,
   elec: null,
@@ -255,17 +258,17 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     return { ...(result as HomePlanInput), ...forced };
   }
 
-  function labelForYear(year: number): EnergyLabel {
+  function labelForYear(year: number): BaseLabel {
     const { labelByYear, labelNewest } = calc.usageEstimate;
     return labelByYear.find((step) => year < step.before)?.label ?? labelNewest;
   }
 
   function estimateUsage(input: { type: HomeType; year: number; area: number; label: EnergyLabel | "unknown"; persons: number }) {
-    const label = input.label === "unknown" ? labelForYear(input.year) : input.label;
+    const label: EnergyLabel = input.label === "unknown" ? labelForYear(input.year) : input.label;
     const { gasPerM2, elecBase, elecPerPerson, elecPerM2 } = calc.usageEstimate;
     return {
       label,
-      gas: Math.round((input.area * gasPerM2[label] * factor[input.type]) / 10) * 10,
+      gas: Math.round((input.area * gasPerM2[baseLabel(label)] * factor[input.type]) / 10) * 10,
       elec: Math.round((elecBase + elecPerPerson * input.persons + input.area * elecPerM2) / 50) * 50,
     };
   }
@@ -273,7 +276,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
   /** The home as we assume it, with the user's answers on top. */
   function buildingFor(input: HomePlanInput) {
     const typicalLabel = labelForYear(input.year);
-    const label = input.label === "unknown" ? typicalLabel : input.label;
+    const label = input.label === "unknown" ? typicalLabel : baseLabel(input.label);
     const assumed = assumedBuilding({ year: input.year, type: input.type, label, typicalLabel, roofKind: input.roofKind });
     return { assumed, building: resolveBuilding(input, assumed) };
   }
@@ -282,7 +285,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
   function selectionFor(input: HomePlanInput) {
     const { building } = buildingFor(input);
     const label = estimateUsage(input).label;
-    const recommended = recommendedPackage(packages, { label, year: input.year });
+    const recommended = recommendedPackage(packages, { label: baseLabel(label), year: input.year });
     const active = packages.find((p) => p.id === input.packageId) ?? recommended;
     const hasHeatPump = building.heating !== "boiler";
     const usable = (key: MeasureKey) => {
@@ -351,10 +354,10 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     };
   }
 
-  /** Label after measures: scale the current label's gas intensity by the change in building energy. */
-  function labelAfter(current: EnergyLabel, ratio: number): EnergyLabel {
-    const intensity = calc.usageEstimate.gasPerM2[current] * ratio;
-    return energyLabels.find((l) => intensity <= calc.usageEstimate.gasPerM2[l]) ?? "G";
+  /** NTA 8800 class for an EP2 value (kWh/m² per jaar). */
+  function labelForEp2(ep2: number): EnergyLabel {
+    const { bands } = calc.nta8800;
+    return energyLabels.find((l) => l !== "G" && ep2 <= bands[l]) ?? "G";
   }
 
   function calculatePlan(rawInput: HomePlanInput) {
@@ -398,6 +401,11 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     };
 
     const splitNow = heatSplit(heatNow, building.heating);
+
+    // NTA 8800 view of the same home: standard hot water instead of the residents', no cooking or household use,
+    // and all solar on the building credited (also what is fed back).
+    const nta = calc.nta8800;
+    const hotWaterNta = (input.area * nta.hotWaterKwhPerM2) / (energy.gasKwhPerM3 * energy.boilerEfficiency);
     const modelGasNow = splitNow.gas + cookingNow;
     // Real usage from the energy bill overrides the model; measures then save the same share of it.
     const gasScale = rawInput.gas !== null && modelGasNow > 0 ? rawInput.gas / modelGasNow : 1;
@@ -432,6 +440,10 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
         selfUse += Math.min(input.battery * calc.battery.shiftPerKwh, production - selfUse);
       }
       selfUse = Math.min(selfUse, demand * solar.maxSelfUseShareOfDemand);
+      const ntaHeat =
+        spaceHeatM3(input, after, active.has("airSealing")) * calibration +
+        hotWaterNta * (after.showerRecovery ? 1 - c.showerRecoverySaving : 1) * (active.has("solarBoiler") ? 1 - calc.measures.solarBoilerHotWaterSaving : 1);
+      const ntaSplit = heatSplit(ntaHeat, system, active.has("lowTemp") ? calc.measures.lowTempCopBonus : 0);
       const imported = demand - selfUse;
       const exported = production - selfUse;
       return {
@@ -447,7 +459,12 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
         demand,
         production,
         selfUse,
-        buildingEnergy: gasLeft * energy.gasKwhPerM3 + Math.max(0, heatPumpKwh + fans + cookingKwh - production) * 1.45,
+        /** Primary fossil energy for heating, hot water and fans per NTA 8800, before solar (kWh per year). */
+        primaryUse:
+          ntaSplit.gas * energy.gasKwhPerM3 * nta.primaryFactor.gas +
+          (ntaSplit.kwh + c.ventilation[after.ventilation].kwh) * nta.primaryFactor.electricity,
+        /** Primary energy credited for all solar on the building, also what is fed back (kWh per year). */
+        primarySolar: production * nta.primaryFactor.electricity,
       };
     };
 
@@ -590,11 +607,22 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const yearlySavings = c0.cost - end.cost;
     const productionAll = (existingKwp + systemKwp) * orientYield;
     const labelNow = estimate.label;
-    const energyRatio = current.buildingEnergy > 0 ? end.buildingEnergy / current.buildingEnergy : 1;
+    // Start from the registered EP2 while the label still matches it, else from the middle of the class.
+    const ep2Registered = input.ep2 !== null && input.label !== "unknown" && labelForEp2(input.ep2) === labelNow;
+    const ep2Now = ep2Registered ? input.ep2! : nta.fallbackEp2[labelNow];
+    // NTA 8800 assumes standard use, often well above real use, so the building part scales by our model's ratio;
+    // solar is a physical yield and counts in full.
+    const useNow = ep2Now + current.primarySolar / input.area;
+    const useRatio = current.primaryUse > 0 ? end.primaryUse / current.primaryUse : 1;
+    const ep2After = useNow * useRatio - end.primarySolar / input.area;
 
     return {
       label: labelNow,
-      labelAfter: labelAfter(labelNow, energyRatio),
+      labelAfter: labelForEp2(ep2After),
+      /** EP2 (kWh/m² per jaar) now and after the plan; the change comes from our model, NTA 8800 style. */
+      ep2Now,
+      ep2After,
+      ep2Registered,
       estimate,
       building,
       assumed,

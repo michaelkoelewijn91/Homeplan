@@ -19,9 +19,11 @@ export type AddressResult =
       /** Latest vastgestelde WOZ-waarde (LV WOZ) and its peildatum (YYYY-MM-DD). */
       woz?: number;
       wozPeildatum?: string;
-      /** Latest registered energielabel (EP-Online), A+ and up as A, and its end date (YYYY-MM-DD). */
+      /** Latest registered energielabel (EP-Online) and its end date (YYYY-MM-DD). */
       label?: EnergyLabel;
       labelValidUntil?: string;
+      /** EP2 of that label (primair fossiel energiegebruik, kWh/m² per jaar); only on NTA 8800 labels. */
+      ep2?: number;
       /** From the 3DBAG: estimated number of storeys, roof shape, steepest roof face (degrees), ridge height (m). */
       floors?: number;
       roofType?: RoofType;

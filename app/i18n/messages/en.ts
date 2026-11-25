@@ -424,6 +424,9 @@ export const en: Messages = {
       electricity: "Electricity",
       production: "Generation",
       co2: "CO₂",
+      ep2: "Energy use (NTA 8800)",
+      ep2Hint: (registered: boolean) =>
+        `The energy label follows from primary fossil energy use per m² per year, calculated under NTA 8800. ${registered ? "We start from the value of your registered label" : "We start from an average value for your label"} and add the effect of the package. The label after the package is an indication, not an official label.`,
       payback: "Payback time",
       includesCar: "Energy costs include charging your car.",
     },

@@ -59,7 +59,13 @@ type CityJson = {
   };
 };
 
-type EpLabel = { Energieklasse: string | null; Geldig_tot: string | null; Registratiedatum: string | null };
+type EpLabel = {
+  Energieklasse: string | null;
+  Geldig_tot: string | null;
+  Registratiedatum: string | null;
+  /** EP2 in kWh/m² per jaar; only on NTA 8800 labels (from 2021). */
+  PrimaireFossieleEnergie: number | null;
+};
 
 type Pand = { identificatie: string; bouwjaar: number | null; aantal_verblijfsobjecten: number | null; gebruiksdoel: string | null };
 
@@ -196,14 +202,14 @@ async function bag3dFor(pandId: string): Promise<Bag3d | undefined> {
   }
 }
 
-/** "A++++" → "A"; anything outside A–G → undefined. */
+/** "a++" → "A++"; anything outside A++++ … G → undefined. */
 const toEnergyLabel = (klasse: string | null): EnergyLabel | undefined => {
-  const label = klasse?.trim().toUpperCase().replace(/\++$/, "");
+  const label = klasse?.trim().toUpperCase();
   return energyLabels.find((l) => l === label);
 };
 
 /** Latest registered energielabel for a verblijfsobject. Skipped without EP_ONLINE_API_KEY; never rejects. */
-async function labelFor(adresseerbaarObjectId: string): Promise<{ label: EnergyLabel; labelValidUntil?: string } | undefined> {
+async function labelFor(adresseerbaarObjectId: string): Promise<{ label: EnergyLabel; labelValidUntil?: string; ep2?: number } | undefined> {
   const key = process.env.EP_ONLINE_API_KEY;
   if (!key) return undefined;
   try {
@@ -219,7 +225,12 @@ async function labelFor(adresseerbaarObjectId: string): Promise<{ label: EnergyL
       .filter((entry) => toEnergyLabel(entry.Energieklasse))
       .sort((a, b) => (b.Registratiedatum ?? "").localeCompare(a.Registratiedatum ?? ""))[0];
     if (!latest) return undefined;
-    return { label: toEnergyLabel(latest.Energieklasse)!, labelValidUntil: latest.Geldig_tot?.slice(0, 10) };
+    const ep2 = latest.PrimaireFossieleEnergie;
+    return {
+      label: toEnergyLabel(latest.Energieklasse)!,
+      labelValidUntil: latest.Geldig_tot?.slice(0, 10),
+      ...(typeof ep2 === "number" && Number.isFinite(ep2) ? { ep2 } : {}),
+    };
   } catch (error) {
     console.warn("EP-Online lookup failed", error);
     return undefined;
