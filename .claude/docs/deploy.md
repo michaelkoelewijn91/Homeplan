@@ -1,6 +1,6 @@
 # Deploy (Cloudflare Workers)
 
-All paths here are relative to `apps/homeplan`.
+All paths here are relative to `apps/homeplan`. **Ecoscope** (`apps/ecoscope`) has the same setup; see "Ecoscope" at the end.
 
 One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serves every municipality. The `@cloudflare/vite-plugin` in `vite.config.ts` makes `pnpm dev` and `pnpm build` run on workerd, so dev matches production. React Router uses its web entry (`renderToReadableStream`); `@react-router/node`/`serve` are gone.
 
@@ -138,3 +138,16 @@ curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braass
 - The address-lookup cache (`Map` in `address-lookup.server.ts`) lives per isolate: volatile and not shared. Fine for now; Cache API/KV if hit rate matters.
 - Server bundle is ~1.1 MB + three.js (~600 kB gzip total), well within the Worker size limit.
 - The same per-tenant Worker setup (env with `TENANT=<slug>`) also serves a municipality that needs isolation later.
+
+## Ecoscope
+
+`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts, `scripts/workers.mjs`, and its own workflow `.github/workflows/deploy-ecoscope.yml` (runs on merged PRs touching `apps/ecoscope/**`, `packages/**`, lockfile, workspace file; same GitHub secrets). Run the commands above from `apps/ecoscope`.
+
+Worker names are prefixed with `ecoscope-` so they don't clash with Homeplan's Workers on the same account:
+
+| Worker                        | URL                                                       |
+| ----------------------------- | --------------------------------------------------------- |
+| `ecoscope-homeplan` (default) | `https://ecoscope-homeplan.michaelkoelewijn91.workers.dev` |
+| `ecoscope-<slug>`             | `https://ecoscope-<slug>.michaelkoelewijn91.workers.dev`   |
+
+So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new env block is `"<slug>": { "name": "ecoscope-<slug>", "vars": { … "TENANT": "<slug>" } }`. Ecoscope uses no secrets (no `EP_ONLINE_API_KEY`).
