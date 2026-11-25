@@ -23,7 +23,7 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
   1. PDOK Locatieserver   postcode + huisnummer (+ addition filter) → adresseerbaarobject_id, nummeraanduiding_id
   2. BAG verblijfsobject  identificatie=<id>  → gebruiksdoel, oppervlakte, pand.href
   3. BAG pand             pand.href (crs=RD)  → bouwjaar, aantal_verblijfsobjecten, footprint
-  4. BAG pand bbox        footprint + 30 m (RD) → residential neighbours → home type
+  4. BAG WFS pand bbox    footprint + 30 m (RD) → residential neighbours → home type
   5. LV WOZ               nummeraanduiding_id → latest WOZ-waarde (runs in parallel with 2–4)
   6. EP-Online            adresseerbaarobject_id → latest energielabel (parallel with 2–4, only with EP_ONLINE_API_KEY)
   7. 3DBAG                pand identificatie → bouwlagen, daktype, roof faces (parallel with 4)
@@ -100,6 +100,11 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
   - Filtering `verblijfsobject` on `postcode`+`huisnummer` works, but takes **~7.5 s** (and timed out). Filtering on `identificatie` takes ~60 ms. That is why the Locatieserver comes first.
   - For metres, pass `crs` and `bbox-crs` = `http://www.opengis.net/def/crs/EPSG/0/28992` (RD). The default is WGS84.
   - `pand` has `aantal_verblijfsobjecten` and `bouwjaar`. `verblijfsobject.pand.href` is a full URL you can fetch directly.
+  - Do **not** use it for a bbox of panden: that takes 2–20 s even for 100 × 100 m (60 s and a 500 for a city centre), and it includes demolished panden. Use the BAG WFS below.
+- **BAG WFS**: `https://service.pdok.nl/lv/bag/wfs/v2_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json`. Used for the neighbours in `homeTypeFor()` (and by Ecoscope for the woningen around an address). Tested Nov 2026.
+  - ~0.1 s for the home + 30 m, < 0.5 s for 400 × 400 m. Same fields as the OGC `pand` collection (`identificatie`, `bouwjaar`, `status`, `gebruiksdoel`, `aantal_verblijfsobjecten`), only standing panden.
+  - RD: `srsName=EPSG:28992&bbox=<minx>,<miny>,<maxx>,<maxy>,urn:ogc:def:crs:EPSG::28992`. WGS84: `srsName=EPSG:4326` gives GeoJSON as [lon, lat], but the bbox with `urn:ogc:def:crs:EPSG::4326` is in **lat/lon** order.
+  - At most 1000 features per request (sometimes a few fewer). Page with `startIndex`; the JSON has no reliable total (`numberMatched` equals the page), so read until a page is empty and dedupe by `identificatie`. `resultType=hits` gives the real count.
 - **LV WOZ**: `https://api.kadaster.nl/lvwoz/wozwaardeloket-api/v1/wozwaarde/nummeraanduiding/{nummeraanduiding_id}`.
   - This is the undocumented API behind wozwaardeloket.nl (Waarderingskamer). It needs no key, but it can change or be rate-limited without notice.
   - It is optional: a 3 s timeout, and on any failure `woz` is left out while the rest of the result stands.

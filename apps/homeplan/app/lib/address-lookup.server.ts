@@ -7,6 +7,9 @@ import { faceOf, solarRoof, type Point3, type RoofFace } from "./roof";
 // gives the details (filtering the BAG on postcode + huisnummer takes ~8 s, by id it takes ~60 ms).
 const locatieserver = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
 const bagApi = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections";
+// The BAG WFS for the panden around the home: the OGC API takes 2–20 s for a bbox, the WFS ~0.1 s,
+// and the WFS leaves out panden that are demolished or never built.
+const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
 // LV WOZ, the (undocumented, keyless) API behind wozwaardeloket.nl. Optional: if it fails, the lookup still succeeds.
 const wozApi = "https://api.kadaster.nl/lvwoz/wozwaardeloket-api/v1/wozwaarde/nummeraanduiding";
 const wozTimeoutMs = 3000;
@@ -101,12 +104,16 @@ async function homeTypeFor(pand: Feature<Pand>): Promise<HomeType | undefined> {
   const bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
     .map((value, i) => value + (i < 2 ? -neighbourhoodMargin : neighbourhoodMargin))
     .join(",");
-  const around = await getJson<FeatureCollection<Pand>>(`${bagApi}/pand/items`, {
-    f: "json",
-    crs: rd,
-    "bbox-crs": rd,
-    bbox,
-    limit: "1000",
+  // At most 1000 features per request; a home plus 30 m is a few dozen panden.
+  const around = await getJson<FeatureCollection<Pand>>(bagWfs, {
+    service: "WFS",
+    version: "2.0.0",
+    request: "GetFeature",
+    typeNames: "bag:pand",
+    outputFormat: "application/json",
+    srsName: "EPSG:28992",
+    bbox: `${bbox},urn:ogc:def:crs:EPSG::28992`,
+    count: "1000",
   });
   const residential = around.features.filter((feature) => isResidential(feature.properties.gebruiksdoel)).map(toFootprint);
   return classifyHomeType(home, residential);
