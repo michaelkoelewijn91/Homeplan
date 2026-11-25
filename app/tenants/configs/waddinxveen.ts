@@ -83,6 +83,7 @@ export default defineTenant({
         { label: { nl: "Toegankelijkheid", en: "Accessibility" }, url: "https://www.waddinxveen.nl/toegankelijkheidsverklaring/" },
       ],
     },
+    consent: { terms: null, privacy: "https://www.waddinxveen.nl/privacy-en-cookies/" },
   },
 
   // Het warmtenet zelf zit niet in de berekening: aansluitkosten en tarieven zijn niet bekend.

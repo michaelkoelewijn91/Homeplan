@@ -245,6 +245,13 @@ export const en: Messages = {
     houseNumber: "House number",
     addition: "Addition",
     search: "Find my home",
+    consent: {
+      before: "By looking up your home, you agree to our ",
+      terms: "terms of use",
+      middle: ". How we handle your data is explained in the ",
+      privacy: "privacy statement",
+      after: ".",
+    },
     searching: "Searching…",
     unavailable:
       "Looking up home details automatically is not available here. Continue and fill in your home details by hand in the next step.",

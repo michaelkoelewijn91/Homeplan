@@ -97,6 +97,8 @@ export const tenantSchema = z
       /** call-to-action card on the overview, e.g. the municipal energy desk */
       help: z.object({ title: text, text, link }).nullable(),
       footer: z.object({ text: text.nullable(), links: z.array(link) }),
+      /** consent line under the address fields; the words "gebruiksvoorwaarden" / "privacyverklaring" link here when set */
+      consent: z.object({ terms: url.nullable(), privacy: url.nullable() }),
     }),
 
     /** energy measures that are available (solar, battery, heatPump, ev); the scan steps are always on */

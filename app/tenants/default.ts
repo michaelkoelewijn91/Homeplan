@@ -62,6 +62,7 @@ export const defaultTenant: Tenant = tenantSchema.parse({
     disclaimer: null,
     help: null,
     footer: { text: null, links: [] },
+    consent: { terms: null, privacy: null },
   },
 
   steps: [...optionalSteps],
