@@ -27,6 +27,7 @@ Read the relevant file before working in that area:
 - [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
 - [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`
 - [Publish as Artifact](.claude/skills/publish-artifact/SKILL.md) — read before building and publishing the app as a claude.ai Artifact
+- [Turborepo](.claude/skills/turborepo/SKILL.md) — read before touching `turbo.json`, workspace scripts, caching or CI (points to the docs bundled in `node_modules/turbo/docs`)
 - [Code style](.claude/docs/code-style.md) — path alias and ESLint rules
 - [Git workflow](.claude/docs/git-workflow.md) — read before any commit or push
 - [Response style](.claude/docs/response-style.md) — always follow: how compact replies should be
