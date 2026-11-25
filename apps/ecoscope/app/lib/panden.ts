@@ -13,35 +13,38 @@ export type Pand = {
 /** Answer of the `/api/panden` resource route. */
 export type PandenResult = { status: "ok"; panden: Pand[] } | { status: "invalid" } | { status: "error" };
 
-/**
- * Panden load per cell of a fixed grid (≈ 270 × 280 m), so the server and HTTP caches are reused
- * while panning. A whole wijk at once takes the BAG API 8–60 s; one cell ~2 s.
- */
-export const cellSize = { lon: 0.004, lat: 0.0025 };
-/** Below this zoom there are too many panden to draw: the map asks to zoom in. */
-export const minPandenZoom = 16;
-/** Never load more cells than this for one view (a large screen at zoom 16 needs ~12). */
-export const maxCells = 16;
+/** Woningen load once per address: the panden within this many metres of it. */
+export const radiusM = 100;
 
-/** The Netherlands, in cells. Anything outside is rejected by the route. */
-const bounds = { x: [800, 1825], y: [20280, 21440] } as const;
+/** The Netherlands, [lon, lat]. Anything outside is rejected by the route. */
+const bounds = { lon: [3.2, 7.3], lat: [50.7, 53.6] } as const;
 
-export const cellSchema = z
+const metresPerDegreeLat = 111_320;
+const metresPerDegreeLon = (lat: number) => metresPerDegreeLat * Math.cos((lat * Math.PI) / 180);
+
+/** "lon,lat" with at most 6 decimals (≈ 10 cm), so floating point never leaks into the cache key or URL. */
+export const pointKey = ([lon, lat]: [number, number]) => `${lon.toFixed(6)},${lat.toFixed(6)}`;
+
+export const pointSchema = z
   .string()
-  .regex(/^\d{3,5},\d{3,5}$/)
+  .regex(/^\d{1,2}\.\d{1,6},\d{2}\.\d{1,6}$/)
   .transform((value) => value.split(",").map(Number) as [number, number])
-  .refine(([x, y]) => x >= bounds.x[0] && x <= bounds.x[1] && y >= bounds.y[0] && y <= bounds.y[1]);
+  .refine(([lon, lat]) => lon >= bounds.lon[0] && lon <= bounds.lon[1] && lat >= bounds.lat[0] && lat <= bounds.lat[1]);
 
-/** The cell keys ("x,y") that cover a view, given as [west, south, east, north]. */
-export function cellsFor([west, south, east, north]: [number, number, number, number]): string[] {
-  const keys: string[] = [];
-  for (let x = Math.floor(west / cellSize.lon); x <= Math.floor(east / cellSize.lon); x++)
-    for (let y = Math.floor(south / cellSize.lat); y <= Math.floor(north / cellSize.lat); y++) keys.push(`${x},${y}`);
-  return keys;
+/** [west, south, east, north] of the square of `radius` metres around `point`. */
+export function bboxAround([lon, lat]: [number, number], radius = radiusM) {
+  const dLon = radius / metresPerDegreeLon(lat);
+  const dLat = radius / metresPerDegreeLat;
+  return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((value) => Number(value.toFixed(6)));
 }
 
-/** [west, south, east, north] of a cell. Rounded so floating point never leaks into the cache key or URL. */
-export const cellBbox = ([x, y]: [number, number]) =>
-  [x * cellSize.lon, y * cellSize.lat, (x + 1) * cellSize.lon, (y + 1) * cellSize.lat].map((value) => Number(value.toFixed(6)));
+/** Whether any corner of the footprint lies within `radius` metres of `point` (flat-earth, fine at this scale). */
+export function isWithin(geometry: Polygon | MultiPolygon, [lon, lat]: [number, number], radius = radiusM) {
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  const kx = metresPerDegreeLon(lat);
+  return polygons.some((rings) =>
+    rings[0].some(([x, y]) => Math.hypot((x - lon) * kx, (y - lat) * metresPerDegreeLat) <= radius),
+  );
+}
 
-export const pandenPath = (cell: string) => `/api/panden?${new URLSearchParams({ cell })}`;
+export const pandenPath = (point: [number, number]) => `/api/panden?${new URLSearchParams({ point: pointKey(point) })}`;
