@@ -10,7 +10,7 @@ Everything except the energielabel works without configuration. For the label:
 
 1. Request a key at https://epbdwebservices.rvo.nl/ (free, self-service, takes a minute). Fill in your details. The key appears **once** on screen and is not mailed, so copy it straight away into a password manager.
 2. Wait ~5 minutes before the first call.
-3. Set it as `EP_ONLINE_API_KEY`: locally in `.env` (git-ignored; see `.env.example`; `vite.config.ts` loads it into `process.env` for `pnpm dev`), and as a Worker secret in production (`pnpm wrangler secret put EP_ONLINE_API_KEY`, see [deploy.md](deploy.md)).
+3. Set it as `EP_ONLINE_API_KEY`: locally in `.env` (git-ignored; see `.env.example`; `vite.config.ts` loads it into `process.env` for `pnpm dev`), and as a Worker secret in production (CI uploads it from the GitHub secret `EP_ONLINE_API_KEY` on every deploy, see [deploy.md](deploy.md)).
 4. Restart the dev server (the env is read per call, but the 24 h cache keeps answers without a label).
 5. Check: `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="` should include `"label":"B"`. A `EP-Online lookup failed … HTTP 401` warning in the server log means the key is wrong or not active yet.
 
