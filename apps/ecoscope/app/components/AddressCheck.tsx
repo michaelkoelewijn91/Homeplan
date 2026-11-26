@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import {
@@ -34,7 +34,8 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
   const [showResult, setShowResult] = useState(false);
   const loading = fetcher.state !== "idle";
   const result = showResult && !loading ? fetcher.data : undefined;
-  const suggestions = suggest.data?.status === "ok" ? suggest.data.suggestions : [];
+  // Postcodes first, like the groups the list shows, so the keyboard order matches.
+  const suggestions = suggest.data?.status === "ok" ? groupByKind(suggest.data.suggestions) : [];
   const expanded = open && suggestions.length > 0;
 
   useEffect(() => {
@@ -137,24 +138,39 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
             aria-label="Suggesties"
             className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-[14px] border border-line bg-white py-1 shadow-lg"
           >
-            {suggestions.map((suggestion, index) => (
-              <li
-                key={suggestion.id}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === active}
-                className="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-[14px] text-ink aria-selected:bg-surface"
-                // mousedown, not click: it runs before the input's blur closes the list.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  choose(suggestion);
-                }}
-                onMouseEnter={() => setActive(index)}
-              >
-                <span className="min-w-0 truncate">{suggestion.label}</span>
-                {suggestion.kind === "postcode" && <span className="shrink-0 text-[12px] text-muted">postcode</span>}
-              </li>
-            ))}
+            {suggestions.map((suggestion, index) => {
+              const postcode = suggestion.kind === "postcode" ? splitPostcode(suggestion.label) : null;
+              return (
+                <Fragment key={suggestion.id}>
+                  {suggestion.kind !== suggestions[index - 1]?.kind && (
+                    <li role="presentation" className="px-3 pt-2 pb-1 text-[12px] font-semibold text-muted">
+                      {suggestion.kind === "postcode" ? "Postcode" : "Adres"}
+                    </li>
+                  )}
+                  <li
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={index === active}
+                    className="flex cursor-pointer items-baseline gap-2 px-3 py-2 text-[14px] text-ink aria-selected:bg-surface"
+                    // mousedown, not click: it runs before the input's blur closes the list.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      choose(suggestion);
+                    }}
+                    onMouseEnter={() => setActive(index)}
+                  >
+                    {postcode ? (
+                      <>
+                        <span className="shrink-0 font-semibold">{postcode.code}</span>
+                        {postcode.rest && <span className="min-w-0 truncate text-[13px] text-muted">{postcode.rest}</span>}
+                      </>
+                    ) : (
+                      <span className="min-w-0 truncate">{suggestion.label}</span>
+                    )}
+                  </li>
+                </Fragment>
+              );
+            })}
           </ul>
         )}
         {error && (
@@ -174,6 +190,22 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
       <div aria-live="polite">{result && <LookupNote result={result} />}</div>
     </form>
   );
+}
+
+/** Postcodes before addresses, each in the order the Locatieserver ranked them. */
+const groupByKind = (suggestions: AddressSuggestion[]) => [
+  ...suggestions.filter((suggestion) => suggestion.kind === "postcode"),
+  ...suggestions.filter((suggestion) => suggestion.kind !== "postcode"),
+];
+
+/** "Spireaweide, 2742GC Waddinxveen" → { code: "2742 GC", rest: "Spireaweide, Waddinxveen" }; null without a postcode. */
+function splitPostcode(label: string) {
+  const match = /\b(\d{4}) ?([A-Z]{2})\b/.exec(label);
+  if (!match) return null;
+  const rest = (label.slice(0, match.index) + label.slice(match.index + match[0].length))
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,]+|[\s,]+$/g, "");
+  return { code: `${match[1]} ${match[2]}`, rest };
 }
 
 function LookupNote({ result }: { result: AddressResult }) {
