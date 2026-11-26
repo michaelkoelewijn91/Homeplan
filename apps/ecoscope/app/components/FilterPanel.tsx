@@ -9,7 +9,9 @@ import {
   woningTypeLabels,
   woningTypes,
   zonnepanelenOptions,
+  type Bounds,
   type Filters,
+  type RangeBounds,
   type Zonnepanelen,
 } from "~/lib/filters";
 
@@ -22,8 +24,16 @@ const zonnepanelenLabels: Record<Zonnepanelen, string> = { alle: "Alle", met: "M
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
-/** The filters beside the map, in categories that fold open and closed. */
-export function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (next: Filters) => void }) {
+/** The filters beside the map, in categories that fold open and closed; `ranges` (from the loaded woningen) adds sliders. */
+export function FilterPanel({
+  filters,
+  ranges,
+  onChange,
+}: {
+  filters: Filters;
+  ranges: RangeBounds | null;
+  onChange: (next: Filters) => void;
+}) {
   const active = activeCounts(filters);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
 
@@ -42,6 +52,7 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
           legend="Bouwjaar"
           id="bouwjaar"
           maxLength={4}
+          bounds={ranges?.bouwjaar}
           van={filters.bouwjaarVan}
           tot={filters.bouwjaarTot}
           onChange={(van, tot) => set({ bouwjaarVan: van, bouwjaarTot: tot })}
@@ -50,6 +61,7 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
           legend="Woonoppervlakte (m²)"
           id="oppervlakte"
           maxLength={4}
+          bounds={ranges?.oppervlakte}
           van={filters.oppervlakteVan}
           tot={filters.oppervlakteTot}
           onChange={(van, tot) => set({ oppervlakteVan: van, oppervlakteTot: tot })}
@@ -77,6 +89,7 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
           legend="Hoogte (m)"
           id="hoogte"
           maxLength={3}
+          bounds={ranges?.hoogte}
           van={filters.hoogteVan}
           tot={filters.hoogteTot}
           onChange={(van, tot) => set({ hoogteVan: van, hoogteTot: tot })}
@@ -124,6 +137,7 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
           legend="Label geregistreerd in"
           id="label-jaar"
           maxLength={4}
+          bounds={ranges?.labelJaar}
           van={filters.labelJaarVan}
           tot={filters.labelJaarTot}
           onChange={(van, tot) => set({ labelJaarVan: van, labelJaarTot: tot })}
@@ -187,11 +201,12 @@ function Chips<T extends string>({
   );
 }
 
-/** "Van" and "tot en met" number inputs; empty means no limit. */
+/** "Van" and "tot en met" number inputs, with a min/max slider when given `bounds`; empty means no limit. */
 function Range({
   legend,
   id,
   maxLength,
+  bounds,
   van,
   tot,
   onChange,
@@ -199,12 +214,14 @@ function Range({
   legend: string;
   id: string;
   maxLength: number;
+  bounds?: Bounds | null;
   van: string;
   tot: string;
   onChange: (van: string, tot: string) => void;
 }) {
   return (
     <Group legend={legend}>
+      {bounds && <DualSlider legend={legend} bounds={bounds} van={van} tot={tot} onChange={onChange} />}
       <div className="flex items-center gap-2">
         <label className="sr-only" htmlFor={`${id}-van`}>
           {legend} van
@@ -235,6 +252,68 @@ function Range({
         />
       </div>
     </Group>
+  );
+}
+
+/** Two thumbs on one track, kept in step with the typed inputs: a thumb at the end clears that limit. */
+function DualSlider({
+  legend,
+  bounds: { min, max, step },
+  van,
+  tot,
+  onChange,
+}: {
+  legend: string;
+  bounds: Bounds;
+  van: string;
+  tot: string;
+  onChange: (van: string, tot: string) => void;
+}) {
+  const parse = (value: string, fallback: number) => {
+    const number = /^\d+$/.test(value.trim()) ? Number(value.trim()) : fallback;
+    return Math.min(max, Math.max(min, number));
+  };
+  const low = parse(van, min);
+  const high = Math.max(low, parse(tot, max));
+  const percent = (value: number) => ((value - min) / (max - min)) * 100;
+  const thumb = "range-thumb absolute inset-0 m-0 h-full w-full";
+
+  return (
+    <div className="relative mb-3 h-6">
+      <div className="absolute inset-x-[11px] top-1/2 h-1 -translate-y-1/2 rounded-full bg-line">
+        <div
+          className="absolute h-full rounded-full bg-brand"
+          style={{ left: `${percent(low)}%`, right: `${100 - percent(high)}%` }}
+        />
+      </div>
+      <input
+        type="range"
+        aria-label={`${legend} van`}
+        min={min}
+        max={max}
+        step={step}
+        value={low}
+        onChange={(event) => {
+          const value = Math.min(Number(event.target.value), high);
+          onChange(value <= min ? "" : String(value), tot);
+        }}
+        // Both thumbs at the top end: the "van" thumb lies on top, so it can still be dragged back.
+        className={`${thumb} ${low >= max - step ? "z-20" : "z-10"}`}
+      />
+      <input
+        type="range"
+        aria-label={`${legend} tot en met`}
+        min={min}
+        max={max}
+        step={step}
+        value={high}
+        onChange={(event) => {
+          const value = Math.max(Number(event.target.value), low);
+          onChange(van, value >= max ? "" : String(value));
+        }}
+        className={`${thumb} z-10`}
+      />
+    </div>
   );
 }
 

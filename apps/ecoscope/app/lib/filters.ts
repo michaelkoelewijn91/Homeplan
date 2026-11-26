@@ -116,3 +116,37 @@ export function activeCounts(filters: Filters) {
       Number(filters.zonnepanelen !== "alle"),
   };
 }
+
+/** Slider bounds for a range filter: whole numbers, `max - min` a multiple of `step`. */
+export type Bounds = { min: number; max: number; step: number };
+export type RangeBounds = {
+  bouwjaar: Bounds | null;
+  oppervlakte: Bounds | null;
+  hoogte: Bounds | null;
+  labelJaar: Bounds | null;
+};
+
+/** The lowest and highest known value, widened to whole `step`s; null without two distinct values. */
+function boundsOf(values: Iterable<number | null>, step: number): Bounds | null {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const value of values) {
+    if (value === null || !Number.isFinite(value)) continue;
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  const min = Math.floor(low / step) * step;
+  const max = Math.ceil(high / step) * step;
+  return Number.isFinite(min) && Number.isFinite(max) && max > min ? { min, max, step } : null;
+}
+
+/** Slider bounds from the loaded woningen (all of them, so filtering never moves the sliders). */
+export function rangeBounds(panden: Iterable<Pick<Pand, "bouwjaar" | "oppervlakte" | "hoogte" | "labelJaar">>): RangeBounds {
+  const list = [...panden];
+  return {
+    bouwjaar: boundsOf(list.map((pand) => pand.bouwjaar), 1),
+    oppervlakte: boundsOf(list.map((pand) => pand.oppervlakte), 5),
+    hoogte: boundsOf(list.map((pand) => pand.hoogte), 1),
+    labelJaar: boundsOf(list.map((pand) => pand.labelJaar), 1),
+  };
+}

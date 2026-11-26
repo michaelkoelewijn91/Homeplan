@@ -74,3 +74,50 @@ body {
 .leaflet-container {
   font-family: var(--font-sans);
 }
+
+/*
+ * Dual-thumb range slider (FilterPanel): two native range inputs stacked on one track.
+ * The inputs ignore the pointer; only their thumbs take it, so both thumbs stay draggable.
+ */
+.range-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.range-thumb::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.range-thumb::-moz-range-track {
+  background: transparent;
+}
+.range-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-brand);
+  background: #fff;
+  box-shadow: 0 1px 3px var(--color-shadow-soft);
+  cursor: grab;
+}
+.range-thumb::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-brand);
+  background: #fff;
+  box-shadow: 0 1px 3px var(--color-shadow-soft);
+  cursor: grab;
+}
+.range-thumb:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.range-thumb:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
