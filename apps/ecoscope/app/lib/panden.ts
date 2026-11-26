@@ -1,6 +1,8 @@
 import type { MultiPolygon, Polygon } from "geojson";
 import { z } from "zod";
 
+import type { EnergieLabel, LabelCounts } from "./energielabel";
+
 export const woningTypes = ["vrijstaand", "twee-onder-een-kap", "hoekwoning", "tussenwoning", "appartement"] as const;
 export type WoningType = (typeof woningTypes)[number];
 
@@ -21,6 +23,11 @@ export type Pand = {
   bouwlagen: number | null;
   /** 3DBAG `b3_dak_type`; unknown when the 3DBAG could not tell. */
   dak: DakType | null;
+  /** Registered EP-Online labels of its woningen (count per class); empty when none is registered. */
+  labels: LabelCounts;
+  /** The most common registered label, else an estimate from the bouwjaar (`labelGeschat`); null without either. */
+  label: EnergieLabel | null;
+  labelGeschat: boolean;
   geometry: Polygon | MultiPolygon;
 };
 
@@ -119,4 +126,9 @@ export function classify(footprints: Footprint[]): Map<string, WoningType> {
   );
 }
 
-export const pandenPath = (point: [number, number]) => `/api/panden?${new URLSearchParams({ point: pointKey(point) })}`;
+/**
+ * The panden route for a point. The energielabels differ per tenant: in dev the tenant comes from `?tenant=` (see
+ * `resolveTenant`), so pass it on; in production the host or `TENANT` decides.
+ */
+export const pandenPath = (point: [number, number], tenant?: string) =>
+  `/api/panden?${new URLSearchParams({ point: pointKey(point), ...(import.meta.env.DEV && tenant ? { tenant } : {}) })}`;

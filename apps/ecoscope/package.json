@@ -12,6 +12,7 @@
     "deploy:zoeterwoude": "CLOUDFLARE_ENV=zoeterwoude pnpm run deploy",
     "deploy:all": "node scripts/workers.mjs --deploy",
     "cf-typegen": "wrangler types",
+    "energielabels": "node --env-file-if-exists=.env scripts/energielabels.mjs",
     "typecheck": "wrangler types && react-router typegen && tsc",
     "lint": "eslint .",
     "test": "vitest run"

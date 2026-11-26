@@ -1,5 +1,6 @@
 import type { MultiPolygon, Point, Polygon } from "geojson";
 
+import { pandLabel, type LabelsByPand } from "./energielabel";
 import { bboxAround, classify, isWithin, pointKey, radiusM, toMetres, type DakType, type Pand } from "./panden";
 import { getJson } from "./pdok.server";
 
@@ -119,7 +120,10 @@ async function bag3d(point: [number, number]): Promise<Map<string, { bouwlagen: 
   }
 }
 
-async function fetchAround(point: [number, number]): Promise<Pand[]> {
+/** A pand before its energielabel is added (the labels differ per tenant; the BAG part is cached per point). */
+type BagPand = Omit<Pand, "labels" | "label" | "labelGeschat">;
+
+async function fetchAround(point: [number, number]): Promise<BagPand[]> {
   const [bagPanden, areas, heights] = await Promise.all([
     // GeoJSON in WGS84 as [lon, lat], which Leaflet draws as is.
     features<PandFeature>(bagWfs, "bag:pand", point, { srsName: "EPSG:4326" }),
@@ -143,7 +147,7 @@ async function fetchAround(point: [number, number]): Promise<Pand[]> {
     })),
   );
 
-  const panden: Pand[] = [];
+  const panden: BagPand[] = [];
   for (const { properties, geometry } of residential.values()) {
     if (!isWithin(geometry, point)) continue;
     const id = properties.identificatie;
@@ -163,10 +167,9 @@ async function fetchAround(point: [number, number]): Promise<Pand[]> {
 
 const cacheTtlMs = 24 * 60 * 60 * 1000;
 const cacheLimit = 300;
-const cache = new Map<string, { at: number; panden: Pand[] }>();
+const cache = new Map<string, { at: number; panden: BagPand[] }>();
 
-/** The residential BAG panden within `radiusM` of an address point, with 3DBAG and verblijfsobject details. Cached per point for a day. */
-export async function pandenAround(point: [number, number]): Promise<Pand[]> {
+async function bagAround(point: [number, number]): Promise<BagPand[]> {
   const key = pointKey(point);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < cacheTtlMs) return hit.panden;
@@ -175,4 +178,13 @@ export async function pandenAround(point: [number, number]): Promise<Pand[]> {
   if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
   cache.set(key, { at: Date.now(), panden });
   return panden;
+}
+
+/**
+ * The residential BAG panden within `radiusM` of an address point, with 3DBAG and verblijfsobject details (cached
+ * per point for a day) and the energielabel: registered from `labels`, else estimated from the bouwjaar.
+ */
+export async function pandenAround(point: [number, number], labels: LabelsByPand | Promise<LabelsByPand>): Promise<Pand[]> {
+  const [panden, byPand] = await Promise.all([bagAround(point), labels]);
+  return panden.map((pand) => ({ ...pand, ...pandLabel(byPand[pand.id], pand.bouwjaar) }));
 }

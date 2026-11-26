@@ -1,3 +1,4 @@
+import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
 import { dakTypes, woningTypes, type DakType, type Pand, type WoningType } from "~/lib/panden";
 
 export { dakTypes, woningTypes, type DakType, type WoningType };
@@ -17,9 +18,7 @@ export const bouwlagenOptions = ["1", "2", "3", "4+"] as const;
 export type Bouwlagen = (typeof bouwlagenOptions)[number];
 const bouwlagenOption = (bouwlagen: number): Bouwlagen => (bouwlagen >= 4 ? "4+" : (String(bouwlagen) as Bouwlagen));
 
-/** Energielabel classes under NTA 8800 (the method since 2021, as EP-Online registers them), best first. */
-export const energieLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
-export type EnergieLabel = (typeof energieLabels)[number];
+export { energieLabels, type EnergieLabel };
 
 export const zonnepanelenOptions = ["alle", "met", "zonder"] as const;
 export type Zonnepanelen = (typeof zonnepanelenOptions)[number];
@@ -33,8 +32,9 @@ export type Filters = {
   oppervlakteTot: string;
   bouwlagen: Bouwlagen[];
   daken: DakType[];
-  /** Not applied yet: the map has no energielabel data (EP-Online answers per address only). */
   labels: EnergieLabel[];
+  /** Count woningen without a registered label by their estimate (from the bouwjaar); off = registered labels only. */
+  geschat: boolean;
   /** Not applied yet: there is no open data on where panels lie. */
   zonnepanelen: Zonnepanelen;
 };
@@ -48,6 +48,7 @@ export const defaultFilters: Filters = {
   bouwlagen: [...bouwlagenOptions],
   daken: [...dakTypes],
   labels: [...energieLabels],
+  geschat: true,
   zonnepanelen: "alle",
 };
 
@@ -67,16 +68,18 @@ function inSet<T>(value: T | null, chosen: readonly T[], all: readonly T[]) {
   return value !== null && chosen.includes(value);
 }
 
-type Filterable = Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak">;
+type Filterable = Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak" | "label" | "labelGeschat">;
 
-/** Whether a pand passes the filters the map has data for (all but energielabel and zonnepanelen). */
+/** Whether a pand passes the filters the map has data for (all but zonnepanelen). */
 export function matches(pand: Filterable, filters: Filters): boolean {
   return (
     filters.types.includes(pand.type) &&
     inRange(pand.bouwjaar, year(filters.bouwjaarVan), year(filters.bouwjaarTot)) &&
     inRange(pand.oppervlakte, whole(filters.oppervlakteVan), whole(filters.oppervlakteTot)) &&
     inSet(pand.bouwlagen === null ? null : bouwlagenOption(pand.bouwlagen), filters.bouwlagen, bouwlagenOptions) &&
-    inSet(pand.dak, filters.daken, dakTypes)
+    inSet(pand.dak, filters.daken, dakTypes) &&
+    inSet(pand.label, filters.labels, energieLabels) &&
+    (filters.geschat || (pand.label !== null && !pand.labelGeschat))
   );
 }
 
@@ -88,6 +91,7 @@ export function activeCounts(filters: Filters) {
       Number(year(filters.bouwjaarVan) !== null || year(filters.bouwjaarTot) !== null) +
       Number(whole(filters.oppervlakteVan) !== null || whole(filters.oppervlakteTot) !== null),
     gebouw: Number(filters.bouwlagen.length < bouwlagenOptions.length) + Number(filters.daken.length < dakTypes.length),
-    energie: Number(filters.labels.length < energieLabels.length) + Number(filters.zonnepanelen !== "alle"),
+    energie:
+      Number(filters.labels.length < energieLabels.length) + Number(!filters.geschat) + Number(filters.zonnepanelen !== "alle"),
   };
 }

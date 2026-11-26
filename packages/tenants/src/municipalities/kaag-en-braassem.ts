@@ -7,6 +7,7 @@ import type { Municipality } from "../municipality";
 export const kaagEnBraassem: Municipality = {
   slug: "kaag-en-braassem",
   name: "Kaag en Braassem",
+  gemeentecode: "1884",
 
   brand: {
     logo: {

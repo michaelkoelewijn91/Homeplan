@@ -47,7 +47,7 @@ file $A/*.bin   # then rename to the real extension (.svg/.png/.ico)
 
 **Root level** (both apps):
 
-- `slug`, `name` ("Kaag en Braassem").
+- `slug`, `name` ("Kaag en Braassem"), `gemeentecode` (CBS code without "GM", e.g. "1884"; check it in the CBS gemeenten collection, see Ecoscope's README "Energielabels").
 - `brand`: logo (`/tenants/<slug>/…`, `height` ~36–40, `alt` "Gemeente …"), favicon.
 - `theme.colors`: `ink` (very dark, tinted to brand), `brand`, `brandContrast`, `accent`, `accentContrast`, `surface` (very light brand tint), `line`, `muted`. Leave danger/notice at default. `fonts`: sans, display, stylesheet.
 - `copy`: `help` (energieloket, link to the municipality's energieloket page), `footer` (text + Privacy/Cookies/Toegankelijkheid links that exist), `consent`.
