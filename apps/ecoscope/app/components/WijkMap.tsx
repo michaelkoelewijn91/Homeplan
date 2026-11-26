@@ -110,7 +110,7 @@ export function WijkMap({
       brand.current = css.getPropertyValue("--color-brand").trim() || fallbackBrand;
       for (const label of energieLabels) labelColors.current.set(label, css.getPropertyValue(labelToken[label]).trim());
       instance = L.map(container.current, { zoomControl: false }).fitBounds(netherlands);
-      L.control.zoom({ position: "topright", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
+      L.control.zoom({ position: "bottomleft", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-bijdragers',
@@ -278,7 +278,8 @@ export function WijkMap({
       >
         {note && notes[note]}
       </p>
-      {found && <Legend />}
+      {/* The woning panel takes its place. */}
+      {found && !selectedId && <Legend />}
     </div>
   );
 }

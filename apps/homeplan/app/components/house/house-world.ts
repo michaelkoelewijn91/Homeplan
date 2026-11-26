@@ -1,10 +1,10 @@
+import type { HomePlanInput } from "@sustainability/homescan";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 import type { HousePart } from "~/components/planner/steps/types";
-import type { HomePlanInput } from "~/forms/home-plan";
 import { paverTexture, skyTexture, solarCellTexture } from "./textures";
 
 type HouseState = Pick<HomePlanInput, "type" | "solarOn" | "panels" | "battery" | "ev" | "home" | "hp">;

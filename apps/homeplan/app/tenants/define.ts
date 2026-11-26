@@ -1,6 +1,6 @@
-import { createDefineTenant, deepMerge, isPlainObject } from "@sustainability/tenants";
+import { withDefaultPackages } from "@sustainability/homescan";
+import { createDefineTenant, isPlainObject } from "@sustainability/tenants";
 
-import { defaultPackages } from "~/forms/building";
 import { defaultTenant } from "./default";
 import { tenantSchema } from "./schema";
 
@@ -15,15 +15,6 @@ export function invalidCalcNumbers(value: unknown, path = "calc"): string[] {
 const define = createDefineTenant(tenantSchema, defaultTenant, (t) =>
   invalidCalcNumbers(t.calc).map((p) => `${p}: moet een getal ≥ 0 zijn`),
 );
-
-/** A package with the id of a default package is merged over that package (`{ id: "basis" }` = unchanged). */
-function withDefaultPackages(packages: unknown): unknown {
-  if (!Array.isArray(packages)) return packages;
-  return packages.map((p: unknown) => {
-    const base = defaultPackages.find((d) => isPlainObject(p) && d.id === p.id);
-    return base ? deepMerge(base, p) : p;
-  });
-}
 
 /** Builds a full, validated tenant from a municipality override. Throws with a readable message when invalid. */
 export const defineTenant: typeof define = (override) =>

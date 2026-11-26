@@ -1,7 +1,7 @@
+import { deepMerge, isPlainObject, localized } from "@sustainability/tenants";
 import { z } from "zod";
 
-import { baseLabels, type BaseLabel, type CalcConfig } from "~/config/calculation";
-import { localized } from "~/i18n/localized";
+import { baseLabels, type BaseLabel, type CalcConfig } from "./calculation";
 
 // Static metadata for the home scan: building parts, installations, measures and packages.
 // Every number lives in the tenant's CalcConfig.
@@ -347,4 +347,16 @@ export function recommendedPackage(packages: readonly ImprovementPackage[], home
     return true;
   });
   return match ?? packages[0];
+}
+
+/**
+ * A tenant's package list with the defaults filled in: a package with the id of a default package is merged over that
+ * package (`{ id: "basis" }` = unchanged). Anything that is not an array passes through for the schema to reject.
+ */
+export function withDefaultPackages(packages: unknown): unknown {
+  if (!Array.isArray(packages)) return packages;
+  return packages.map((p: unknown) => {
+    const base = defaultPackages.find((d) => isPlainObject(p) && d.id === p.id);
+    return base ? deepMerge(base, p) : p;
+  });
 }

@@ -1,8 +1,8 @@
+import type { HomePlan, HomePlanInput, MeasureKey } from "@sustainability/homescan";
 import { Checkbox } from "radix-ui";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 
-import type { HomePlan, HomePlanInput, MeasureKey } from "~/forms/home-plan";
 import { useFormat, useLocalized, useT } from "~/i18n/context";
 import { measureDetail, measureLabel, measureName } from "~/i18n/labels";
 import { usePlanModel } from "~/tenants/context";

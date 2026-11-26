@@ -1,7 +1,3 @@
-import { useState } from "react";
-import { useFormContext } from "react-hook-form";
-
-import type { CalcConfig } from "~/config/calculation";
 import {
   cookingTypes,
   glassTypes,
@@ -10,12 +6,17 @@ import {
   insulationThicknessMm,
   roofLevels,
   ventilationTypes,
+  type CalcConfig,
   type BuildingInput,
   type GlassType,
   type InsulationLevel,
   type ScoreStatus,
-} from "~/forms/building";
-import type { HomePlan, HomePlanInput } from "~/forms/home-plan";
+  type HomePlan,
+  type HomePlanInput,
+} from "@sustainability/homescan";
+import { useState } from "react";
+import { useFormContext } from "react-hook-form";
+
 import { useFormat, useT } from "~/i18n/context";
 import type { Messages } from "~/i18n/messages";
 import type { Format } from "~/lib/format";

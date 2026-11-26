@@ -1,6 +1,6 @@
+import type { HomePlanInput } from "@sustainability/homescan";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import type { HomePlanInput } from "~/forms/home-plan";
 import { useFormat, useT } from "~/i18n/context";
 import { Card, hintClass, MoneyInput, questionClass, RangeField, StepHeading, Stepper } from "../fields";
 import type { StepProps } from "./types";

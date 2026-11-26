@@ -1,4 +1,5 @@
-import { energyLabels, maxBuildYear, type EnergyLabel, type HomeType } from "~/forms/home-plan";
+import { energyLabels, maxBuildYear, type EnergyLabel, type HomeType } from "@sustainability/homescan";
+
 import type { AddressQuery, AddressResult, RoofType } from "./address-lookup";
 import { classifyHomeType, type Footprint } from "./home-type";
 import { faceOf, solarRoof, type Point3, type RoofFace } from "./roof";

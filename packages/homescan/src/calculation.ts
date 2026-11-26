@@ -13,7 +13,7 @@ export const baseLabel = (label: EnergyLabel): BaseLabel => (label.startsWith("A
  * Bedragen in euro's, energie in kWh, gas in m³, CO₂ in kg.
  *
  * Dit zijn de standaardwaarden. Een gemeente (tenant) kan elk getal overschrijven
- * via `calc` in haar tenant-config; zie app/tenants/.
+ * via `calc` in haar tenant-config; zie apps/homeplan/app/tenants/.
  */
 export const defaultCalc = {
   /** standaard energietarieven die de gebruiker als startwaarde ziet */

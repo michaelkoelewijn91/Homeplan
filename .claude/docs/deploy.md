@@ -136,7 +136,7 @@ curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braass
 
 ## Caveats
 
-- **No time at module level.** Workers freeze the clock at 1970 while a module loads (`new Date()` / `Date.now()` outside a request). Read the time inside a function that runs per request, like `maxBuildYear()` in `app/forms/home-plan.ts`. `pnpm dev` does not show this; a production build under `wrangler dev` does.
+- **No time at module level.** Workers freeze the clock at 1970 while a module loads (`new Date()` / `Date.now()` outside a request). Read the time inside a function that runs per request, like `maxBuildYear()` in `packages/homescan/src/plan.ts`. `pnpm dev` does not show this; a production build under `wrangler dev` does.
 
 - The address-lookup cache (`Map` in `address-lookup.server.ts`) lives per isolate: volatile and not shared. Fine for now; Cache API/KV if hit rate matters.
 - Server bundle is ~1.1 MB + three.js (~600 kB gzip total), well within the Worker size limit.

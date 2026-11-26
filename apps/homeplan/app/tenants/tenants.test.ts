@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { createPlanModel, defaultCalc, optionalSteps } from "@sustainability/homescan";
 import { tenantAssetsDir } from "@sustainability/tenants/vite";
 import { describe, expect, it } from "vitest";
 
 import { defineTenant, invalidCalcNumbers } from "./define";
-import { registryProblems, tenants } from "./registry";
+import { registryProblems, tenants, tenantsBySlug } from "./registry";
 import { tenantSchema, type Tenant } from "./schema";
 import { missingTranslations } from "./translations";
 
@@ -111,5 +112,16 @@ describe("defineTenant", () => {
     expect(t.calc.solar.costFixed).toBe(1);
     expect(t.calc.solar.costPerPanel).toBe(320);
     expect(t.brand.favicon).toBe("/favicon.ico");
+  });
+});
+
+describe("tenant packages", () => {
+  it("recommends the heat network package only where a municipality has it", () => {
+    const base = createPlanModel({ calc: defaultCalc, steps: optionalSteps, schemes: [] });
+    const waddinxveen = tenantsBySlug.get("waddinxveen")!;
+    const model = createPlanModel({ calc: waddinxveen.calc, steps: waddinxveen.steps, schemes: [], packages: waddinxveen.packages });
+    const insulated = { ...model.defaults, year: 2000, label: "C" } as const;
+    expect(model.selectionFor(insulated).active.id).toBe("warmtenet");
+    expect(base.selectionFor({ ...base.defaults, year: 2000, label: "C" }).active.id).toBe("warmtepomp");
   });
 });

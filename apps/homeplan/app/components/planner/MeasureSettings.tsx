@@ -1,9 +1,17 @@
+import {
+  measureVariants,
+  variantMeasures,
+  batterySizes,
+  orientations,
+  type VariantMeasure,
+  type HomePlan,
+  type HomePlanInput,
+  type MeasureKey,
+} from "@sustainability/homescan";
 import { Label, Switch } from "radix-ui";
 import { useEffect } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { measureVariants, variantMeasures, type VariantMeasure } from "~/forms/building";
-import { batterySizes, orientations, type HomePlan, type HomePlanInput, type MeasureKey } from "~/forms/home-plan";
 import { useFormat, useT } from "~/i18n/context";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";

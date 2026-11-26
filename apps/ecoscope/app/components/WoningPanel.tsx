@@ -1,0 +1,381 @@
+import { useEffect, useMemo } from "react";
+import { useFetcher } from "react-router";
+
+import { energieVoor, maatregelNamen, planModelFor, type Energie, type EnergieStand } from "~/lib/energie";
+import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
+import { dakTypeLabels, woningTypeLabels } from "~/lib/filters";
+import { pandDetailPath, wozSummary, type PandDetail, type PandDetailResult } from "~/lib/pand-detail";
+import { nl, useTenant } from "~/tenants/context";
+
+import { labelFill } from "./label-style";
+import type { SelectedPand } from "./WijkMap";
+
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const number = new Intl.NumberFormat("nl-NL");
+const decimal = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 });
+const coordinate = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 6 });
+const euro = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+// UTC, so 2025-01-01 never shifts to 31-12.
+const peildatum = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+const formatPeildatum = (date: string) => peildatum.format(new Date(`${date}T00:00:00Z`));
+
+/**
+ * The clicked woning, on the right of the map: what the map knows straight away (type, bouwjaar, label…), then the
+ * details from `/api/pand` (addresses, BAG ids, ligging, WOZ) in sections, like a cartotheek.
+ */
+export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: () => void }) {
+  const { slug } = useTenant();
+  const fetcher = useFetcher<PandDetailResult>({ key: "pand-detail" });
+  const { load } = fetcher;
+  useEffect(() => {
+    void load(pandDetailPath(pand.id, slug));
+  }, [load, pand.id, slug]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // The answer of an earlier woning stays in the fetcher until the new one is in.
+  const result = fetcher.data?.status === "ok" && fetcher.data.pand.id !== pand.id ? undefined : fetcher.data;
+  const loading = fetcher.state !== "idle" || !result;
+  const detail = result?.status === "ok" ? result.pand : null;
+  const energie = useMemo(() => energieVoor(pand, planModelFor(slug)), [pand, slug]);
+  const title = pand.type === "appartement" ? "Appartementengebouw" : woningTypeLabels[pand.type];
+  const heading = detail ? (detail.adressenTotaal === 1 ? detail.adressen[0].adres.split(",")[0] : title) : title;
+  const subheading = detail
+    ? detail.adressenTotaal === 1
+      ? `${title} · ${detail.adressen[0].adres.split(", ")[1] ?? ""}`
+      : `${number.format(detail.adressenTotaal)} adressen`
+    : null;
+
+  return (
+    <section
+      aria-label="Gekozen woning"
+      className="absolute inset-x-3 bottom-3 z-10 flex max-h-[62%] flex-col overflow-hidden rounded-[20px] border border-line-soft bg-white shadow-[0_16px_40px_-16px_var(--color-shadow)] lg:inset-x-auto lg:top-5 lg:right-5 lg:bottom-5 lg:max-h-none lg:w-[380px]"
+    >
+      <div className="flex items-start justify-between gap-3 border-b border-line-soft px-5 pt-5 pb-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{heading}</h2>
+          <p className="text-[13px] text-muted" aria-live="polite">
+            {subheading ?? (loading ? "Gegevens laden…" : result?.status === "error" ? "Gegevens laden lukt nu niet" : null)}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Sluiten"
+          onClick={onClose}
+          className={`-mt-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink ${focus}`}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
+        <dl className="grid grid-cols-2 gap-2">
+          <Fact label="Bouwjaar" value={pand.bouwjaar ?? "Onbekend"} />
+          <Fact label="Woningen" value={pand.woningen} />
+          <Fact
+            label={pand.woningen > 1 ? "Gem. oppervlakte" : "Oppervlakte"}
+            value={pand.oppervlakte ? `${number.format(pand.oppervlakte)} m²` : "Onbekend"}
+          />
+          <Fact label="Bouwlagen" value={pand.bouwlagen ?? "Onbekend"} />
+          <Fact label="Daktype" value={pand.dak ? dakTypeLabels[pand.dak] : "Onbekend"} />
+          <Fact label="Hoogte" value={pand.hoogte ? `${decimal.format(pand.hoogte)} m` : "Onbekend"} />
+          <LabelFact pand={pand} />
+        </dl>
+
+        {energie && <EnergieSections energie={energie} apartment={pand.woningen > 1} />}
+
+        {detail ? (
+          <Details pand={pand} detail={detail} />
+        ) : loading ? (
+          <div className="flex flex-col gap-2" aria-hidden="true">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="h-[52px] animate-pulse rounded-2xl bg-surface" />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Details({ pand, detail }: { pand: SelectedPand; detail: PandDetail }) {
+  const { adressen, adressenTotaal, ligging } = detail;
+  const single = adressenTotaal === 1 ? adressen[0] : null;
+  const woz = wozSummary(adressen);
+  return (
+    <div className="flex flex-col gap-2">
+      <Section title="WOZ-waarde" open>
+        {!woz ? (
+          <p className="text-sm text-muted">Geen WOZ-waarde gevonden.</p>
+        ) : single ? (
+          <Rows
+            rows={[
+              ["WOZ-waarde", euro.format(woz.gemiddeld)],
+              ["Peildatum", formatPeildatum(woz.peildatum)],
+            ]}
+          />
+        ) : (
+          <Rows
+            rows={[
+              ["Gemiddeld", euro.format(woz.gemiddeld)],
+              ["Laagste – hoogste", woz.laagst === woz.hoogst ? euro.format(woz.laagst) : `${euro.format(woz.laagst)} – ${euro.format(woz.hoogst)}`],
+              ["Peildatum", formatPeildatum(woz.peildatum)],
+              ["Gebaseerd op", `${woz.aantal} van ${number.format(adressenTotaal)} adressen`],
+            ]}
+          />
+        )}
+        <p className="text-xs text-muted">Bron: WOZ-waardeloket</p>
+      </Section>
+
+      <Section title="Basisgegevens">
+        <Rows
+          rows={[
+            single && ["Adres", single.adres],
+            ["BAG pand ID", <Id key="pand" id={detail.id} note={detail.status} />],
+            single && ["BAG verblijfsobject ID", <Id key="vbo" id={single.vbo} note={single.status} />],
+            single?.nummeraanduiding && ["BAG adres ID", <Id key="adres" id={single.nummeraanduiding} />],
+            ["BAG functie", "Woonfunctie"],
+            ["Bouwjaar", pand.bouwjaar ?? "Onbekend"],
+            single && ["Gebruiksoppervlakte", single.oppervlakte ? `${number.format(single.oppervlakte)} m²` : "Onbekend"],
+          ]}
+        />
+        <a
+          href={`https://bagviewer.kadaster.nl/lvbag/bag-viewer/?objectId=${detail.id}`}
+          target="_blank"
+          rel="noreferrer"
+          className={`self-start text-sm font-semibold text-brand underline underline-offset-[3px] hover:text-ink ${focus}`}
+        >
+          Bekijk in de BAG-viewer<span className="sr-only"> (opent in nieuw venster)</span>
+        </a>
+      </Section>
+
+      {ligging && (
+        <Section title="Ligging">
+          <Rows
+            rows={[
+              ligging.buurt && ["Buurt", `${ligging.buurt.naam} (${ligging.buurt.code.replace(/^BU/, "")})`],
+              ligging.wijk && ["Wijk", `${ligging.wijk.naam} (${ligging.wijk.code.replace(/^WK/, "")})`],
+              ligging.gemeente && ["Gemeente", `${ligging.gemeente.naam} (${ligging.gemeente.code})`],
+              ligging.provincie && ["Provincie", `${ligging.provincie.naam} (${ligging.provincie.code.replace(/^PV/, "")})`],
+              ligging.percelen.length > 0 && ["Kadastraal perceel", ligging.percelen.join(", ")],
+              ligging.rd && ["RD x, y", `${decimal.format(ligging.rd[0])}, ${decimal.format(ligging.rd[1])}`],
+              ligging.ll && ["Lengte-, breedtegraad", `${coordinate.format(ligging.ll[0])}, ${coordinate.format(ligging.ll[1])}`],
+            ]}
+          />
+          {!single && <p className="text-xs text-muted">Van het eerste adres in het pand.</p>}
+        </Section>
+      )}
+
+      {!single && (
+        <Section title={`Adressen (${number.format(adressenTotaal)})`}>
+          <ul className="flex flex-col divide-y divide-line-soft text-sm">
+            {adressen.map((adres) => (
+              <li key={adres.vbo} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="min-w-0">{adres.adres.split(",")[0]}</span>
+                <span className="shrink-0 text-right text-muted tabular-nums">
+                  {[adres.oppervlakte && `${number.format(adres.oppervlakte)} m²`, adres.woz && euro.format(adres.woz.waarde)].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {adressen.length < adressenTotaal && (
+            <p className="text-xs text-muted">
+              De eerste {adressen.length} van {number.format(adressenTotaal)} adressen.
+            </p>
+          )}
+          <p className="text-xs text-muted">WOZ-waarde van de eerste {detail.wozGezocht} adressen.</p>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+const kwh = (value: number) => `${number.format(Math.round(value / 10) * 10)} kWh`;
+const m3 = (value: number) => `${number.format(Math.round(value / 10) * 10)} m³`;
+const kg = (value: number) => `${number.format(Math.round(value / 10) * 10)} kg`;
+const perJaar = (value: number) => `${euro.format(Math.round(value / 10) * 10)} per jaar`;
+
+/** Energy today and after each improvement package, from the planner's model (`~/lib/energie`). */
+function EnergieSections({ energie: { nu, scenarios }, apartment }: { energie: Energie; apartment: boolean }) {
+  const basis = apartment
+    ? "Schatting voor een gemiddelde woning in dit gebouw, met het rekenmodel van de Energiecheck."
+    : "Schatting met het rekenmodel van de Energiecheck.";
+  const aannames = "Op basis van bouwjaar, oppervlakte, woningtype en energielabel; met 3 bewoners, gemiddelde tarieven en nog geen zonnepanelen.";
+  return (
+    <div className="flex flex-col gap-2">
+      <Section title="Energie nu" open>
+        <Rows rows={standRows(nu)} />
+        <p className="text-xs text-muted">
+          {basis} {aannames}
+        </p>
+      </Section>
+
+      <Section title="Verbeteren">
+        <ul className="flex flex-col gap-3">
+          {scenarios.map((scenario) => (
+            <li key={scenario.id} className="flex flex-col gap-3 rounded-2xl bg-surface px-3.5 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[15px] leading-snug font-semibold">{nl(scenario.naam)}</h3>
+                <span className="flex shrink-0 items-center gap-1" aria-label={`Label ${nu.label} wordt ${scenario.label}`}>
+                  <LabelBadge label={nu.label} />
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="text-muted">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                  <LabelBadge label={scenario.label} />
+                </span>
+              </div>
+              <Rows
+                rows={[
+                  ["Besparing", perJaar(scenario.besparing)],
+                  ["Investering na subsidie", `${euro.format(Math.round(scenario.netto / 100) * 100)} (subsidie ${euro.format(Math.round(scenario.subsidie / 100) * 100)})`],
+                  ["Terugverdientijd", scenario.terugverdientijd ? `${Math.round(scenario.terugverdientijd)} jaar` : "Niet terug te verdienen"],
+                  ...standRows(scenario).filter(([label]) => label !== "Energielabel"),
+                ]}
+              />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] text-muted-strong">Maatregelen</span>
+                <ul className="flex flex-wrap gap-1.5">
+                  {scenario.maatregelen.map((key) => (
+                    <li key={key} className="rounded-full border border-line-mid bg-white px-2.5 py-1 text-[13px] font-medium">
+                      {maatregelNamen[key]}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">
+          Per pakket de vaste maatregelen die bij deze woning passen. Bedragen zijn gemiddelden, geen offerte; ISDE en
+          gemeentelijke subsidies zijn meegerekend.
+        </p>
+      </Section>
+    </div>
+  );
+}
+
+function standRows(stand: EnergieStand): [string, React.ReactNode][] {
+  return [
+    ["Energielabel", <LabelBadge key="label" label={stand.label} />],
+    ["Primair fossiel energiegebruik (EP2)", `${number.format(Math.round(stand.ep2))} kWh/m² per jaar`],
+    ["Gas", `${m3(stand.gas)} per jaar`],
+    ["Stroom", `${kwh(stand.stroom)} per jaar`],
+    ["CO₂-uitstoot", `${kg(stand.co2)} per jaar`],
+    ["Energiekosten", perJaar(stand.kosten)],
+  ];
+}
+
+function LabelBadge({ label }: { label: EnergieLabel }) {
+  return (
+    <span className={`inline-flex h-6 min-w-7 items-center justify-center rounded-[6px] border px-1.5 font-display text-[13px] font-bold ${labelFill[label]}`}>
+      {label}
+    </span>
+  );
+}
+
+/** A collapsible group of facts, closed by default. */
+function Section({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="group rounded-2xl border border-line-soft">
+      <summary
+        className={`flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 text-[15px] font-semibold hover:bg-surface [&::-webkit-details-marker]:hidden ${focus}`}
+      >
+        {title}
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="shrink-0 text-muted transition-transform group-open:rotate-180"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="flex flex-col gap-3 px-4 pt-1 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** Label–value rows; falsy rows are left out. */
+function Rows({ rows }: { rows: (readonly [string, React.ReactNode] | false | null | undefined | "")[] }) {
+  return (
+    <dl className="flex flex-col gap-2.5 text-sm">
+      {rows.filter(Boolean).map((row) => {
+        const [label, value] = row as readonly [string, React.ReactNode];
+        return (
+          <div key={label} className="flex flex-col gap-0.5">
+            <dt className="text-[13px] text-muted-strong">{label}</dt>
+            <dd className="font-medium break-words text-ink">{value}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** A BAG identificatie with its status. */
+function Id({ id, note }: { id: string; note?: string | null }) {
+  return (
+    <span>
+      <span className="tabular-nums">{id}</span>
+      {note && <span className="text-muted"> ({note})</span>}
+    </span>
+  );
+}
+
+/** The energielabel: registered (with the spread over the woningen of an apartment building) or estimated. */
+function LabelFact({ pand }: { pand: SelectedPand }) {
+  const registered = energieLabels.filter((label) => pand.labels[label]);
+  const total = registered.reduce((sum, label) => sum + pand.labels[label]!, 0);
+  const note = pand.labelGeschat
+    ? "Geschat op bouwjaar"
+    : !pand.label
+      ? null
+      : pand.woningen > 1
+        ? `${total} van ${pand.woningen} woningen geregistreerd${pand.labelJaar ? `, laatst in ${pand.labelJaar}` : ""}`
+        : `Geregistreerd${pand.labelJaar ? ` in ${pand.labelJaar}` : ""} (EP-Online)`;
+  return (
+    <div className="col-span-2 flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
+      <dt className="text-[13px] text-muted-strong">Energielabel</dt>
+      <dd className="flex flex-col gap-1.5">
+        {pand.label ? (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {(registered.length ? registered : [pand.label]).map((label) => (
+              <span
+                key={label}
+                className={`flex h-8 items-center rounded-[8px] border-[1.5px] px-2.5 font-display text-base font-bold ${labelFill[label]} ${
+                  pand.labelGeschat ? "border-dashed opacity-70" : ""
+                }`}
+              >
+                {label}
+                {registered.length > 1 && <span className="ml-1 text-xs font-semibold">×{pand.labels[label]}</span>}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="font-display text-xl font-semibold tracking-[-0.02em]">Onbekend</span>
+        )}
+        {note && <span className="text-[13px] text-muted">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
+      <dt className="text-[13px] text-muted-strong">{label}</dt>
+      <dd className="font-display text-xl font-semibold tracking-[-0.02em]">{value}</dd>
+    </div>
+  );
+}

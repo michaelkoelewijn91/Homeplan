@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@sustainability/homescan": "workspace:*",
     "@sustainability/tenants": "workspace:*",
     "isbot": "^5.1.36",
     "leaflet": "^1.9.4",

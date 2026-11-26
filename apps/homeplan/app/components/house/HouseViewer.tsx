@@ -1,7 +1,7 @@
+import type { HomePlanInput } from "@sustainability/homescan";
 import { useEffect, useRef } from "react";
 
 import type { HousePart } from "~/components/planner/steps/types";
-import type { HomePlanInput } from "~/forms/home-plan";
 import { useT } from "~/i18n/context";
 import type { Messages } from "~/i18n/messages";
 import { useTenant } from "~/tenants/context";

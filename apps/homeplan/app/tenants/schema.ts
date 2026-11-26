@@ -1,3 +1,4 @@
+import { packageSchema, homePlanSchema, measureKeys, optionalSteps, type CalcConfig } from "@sustainability/homescan";
 import {
   baseTenantSchema,
   copySchema,
@@ -8,10 +9,6 @@ import {
   url,
 } from "@sustainability/tenants";
 import { z } from "zod";
-
-import type { CalcConfig } from "~/config/calculation";
-import { packageSchema } from "~/forms/building";
-import { homePlanSchema, measureKeys, optionalSteps } from "~/forms/home-plan";
 
 const schemeSchema = z.object({
   id: z.string().min(1),

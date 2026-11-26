@@ -1,8 +1,6 @@
+import { defaultCalc, defaultPackages, optionalSteps } from "@sustainability/homescan";
 import { defaultTheme } from "@sustainability/tenants";
 
-import { defaultCalc } from "~/config/calculation";
-import { defaultPackages } from "~/forms/building";
-import { optionalSteps } from "~/forms/home-plan";
 import { tenantSchema, type Tenant } from "./schema";
 
 /**

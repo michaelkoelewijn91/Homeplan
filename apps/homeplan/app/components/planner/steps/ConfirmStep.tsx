@@ -1,7 +1,7 @@
+import { homeTypes, maxBuildYear, type HomePlanInput } from "@sustainability/homescan";
 import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
-import { homeTypes, maxBuildYear, type HomePlanInput } from "~/forms/home-plan";
 import { useFormat, useLocalized, useT } from "~/i18n/context";
 import { useTenant } from "~/tenants/context";
 import { EnergyLabelPicker, LabelBadge } from "../EnergyLabelPicker";

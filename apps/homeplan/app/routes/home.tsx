@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { allSteps, homePlanSchema, type HomePlanInput, type StepId } from "@sustainability/homescan";
 import { useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
@@ -16,7 +17,6 @@ import { HouseholdStep } from "~/components/planner/steps/HouseholdStep";
 import { PackageStep } from "~/components/planner/steps/PackageStep";
 import { ScoreStep } from "~/components/planner/steps/ScoreStep";
 import type { HousePart, StepProps } from "~/components/planner/steps/types";
-import { allSteps, homePlanSchema, type HomePlanInput, type StepId } from "~/forms/home-plan";
 import { defaultLocale, localePath, type Locale } from "~/i18n/config";
 import { useLocalized, useT } from "~/i18n/context";
 import { pickLocalized } from "~/i18n/localized";
