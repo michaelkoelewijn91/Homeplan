@@ -8,7 +8,7 @@ pnpm --filter ecoscope dev
 
 ## Tenants
 
-Whitelabel per municipality via `@sustainability/tenants`: `app/tenants/registry.ts` makes one tenant per shared municipality (logo, favicon, theme, help, footer come from the package). Preview with `?tenant=<slug>` in dev or `http://<slug>.localhost:<port>`. Resolution is the same as Homeplan (`TENANT`, `BASE_DOMAIN`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST`); `wrangler.jsonc` sets `DEFAULT_TENANT=default` so the workers.dev URL shows the default tenant. See [.claude/docs/tenants.md](../../.claude/docs/tenants.md).
+Whitelabel per municipality via `@sustainability/tenants`: `app/tenants/registry.ts` makes one tenant per municipality with an `ecoscope` section in `packages/tenants/src/municipalities/<slug>.ts` (logo, favicon, theme, help, footer from its root level; hosts, name, meta from the section). Preview with `?tenant=<slug>` in dev or `http://<slug>.localhost:<port>`. Resolution is the same as Homeplan (`TENANT`, `BASE_DOMAIN`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST`); `wrangler.jsonc` sets `DEFAULT_TENANT=default` so the workers.dev URL shows the default tenant. See [.claude/docs/tenants.md](../../.claude/docs/tenants.md).
 
 ## Adres + kaart
 

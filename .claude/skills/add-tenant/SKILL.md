@@ -7,7 +7,7 @@ description: Add a new municipality (gemeente / tenant) to the whitelabel planne
 
 Homeplan lives in `apps/homeplan`: every path and `pnpm` command in this skill is relative to that folder (or use `pnpm --filter homeplan <script>` from the root).
 
-Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `app/tenants/configs/kaag-en-braassem.ts` (real municipality). A municipality has two files: shared data (logo, favicon, colours, fonts, help, footer, consent) in `packages/tenants/src/municipalities/<slug>.ts` (repo root; reference `kaag-en-braassem.ts`), used by Homeplan **and** Ecoscope, and Homeplan settings in `app/tenants/configs/<slug>.ts`. Fields and defaults: `packages/tenants/src/schema.ts`, `app/tenants/schema.ts`, `app/tenants/default.ts`.
+Read [.claude/docs/tenants.md](../../docs/tenants.md) first for the rules, and [home-scan.md](../../docs/home-scan.md) for measures and packages. Reference example: `packages/tenants/src/municipalities/kaag-en-braassem.ts` (repo root, real municipality). A municipality is one file, `packages/tenants/src/municipalities/<slug>.ts`: shared data (logo, favicon, colours, fonts, help, footer, consent) at the root, used by Homeplan **and** Ecoscope, plus a `homeplan` and an `ecoscope` section with each app's own settings. Fields and defaults: `packages/tenants/src/schema.ts`, `app/tenants/schema.ts`, `app/tenants/default.ts`.
 
 Input: municipality name + website URL. Slug = kebab-case name (`kaag-en-braassem`).
 
@@ -41,27 +41,29 @@ curl -sL -o $A/favicon.bin "<favicon url>"
 file $A/*.bin   # then rename to the real extension (.svg/.png/.ico)
 ```
 
-## 3. Tenant files
+## 3. Tenant file
 
-**Shared municipality** — `packages/tenants/src/municipalities/<slug>.ts` (a `Municipality`), then add it to `municipalities/index.ts`:
+`packages/tenants/src/municipalities/<slug>.ts` (a `Municipality`), then add it to `municipalities/index.ts`. Both apps pick it up from there.
+
+**Root level** (both apps):
 
 - `slug`, `name` ("Kaag en Braassem").
 - `brand`: logo (`/tenants/<slug>/…`, `height` ~36–40, `alt` "Gemeente …"), favicon.
 - `theme.colors`: `ink` (very dark, tinted to brand), `brand`, `brandContrast`, `accent`, `accentContrast`, `surface` (very light brand tint), `line`, `muted`. Leave danger/notice at default. `fonts`: sans, display, stylesheet.
 - `copy`: `help` (energieloket, link to the municipality's energieloket page), `footer` (text + Privacy/Cookies/Toegankelijkheid links that exist), `consent`.
 
-**Homeplan** — `app/tenants/configs/<slug>.ts` with `defineTenant` (merges the shared municipality by slug). Only set what differs from default:
+**`homeplan`** section (merged over Homeplan's default tenant; unknown keys fail). Only set what differs from default:
 
-- `slug` (same as the package file), `hosts: ["<slug>.localhost"]` (+ real domain if the user gives one).
+- `hosts: ["<slug>.localhost"]` (+ real domain if the user gives one).
 - `brand`: `name: "Energiecheck <Gemeente>"`, `poweredBy: true`. `showName: false` when the logo already contains the municipality name.
 - `meta`: title + description. `theme.houseColor`: soft pastel of the brand/accent.
 - `copy`: `homeIntro` (and `disclaimer` if needed).
 
 All texts: write in **je/jouw** (the generic UI does), not u/uw. Give every text an English version as `{ nl: "…", en: "…" }` (plain strings work but show Dutch on `/en`); see [i18n.md](../../docs/i18n.md).
 - `schemes`: only real, current municipal regelingen that match a measure in `app/forms/building.ts` (insulation, installations, `solar`, `battery`, `hp`, `ev`), or `any`. A cap shared by several measures must not be modelled per measure, because that overstates the amount. Loans: `kind: "loan"`, amount `{ type: "fixed", value: 0 }` (info only). Skip schemes for measures the planner doesn't have (e.g. groene daken) and say so in a code comment. Never invent amounts; national ISDE is already in `calc`.
-- `steps`, `packages`, `calc`, `inputDefaults`: leave at default unless the site gives a reason. If a measure is switched off in `steps`, list `packages` without it. A municipality with a heat network plan can add its own package.
+- `steps`, `packages`, `calc`, `inputDefaults`: leave at default unless the site gives a reason. If a measure is switched off in `steps`, list `packages` without it. A municipality with a heat network plan can add its own package. Keep a default package with `{ id: "basis" }`, or change part of it with `{ id: "warmtepomp", recommendWhen: null }`.
 
-Then add it to the `tenants` array in `app/tenants/registry.ts`.
+**`ecoscope`** section: `hosts: ["<slug>.localhost"]`, `brand: { name: "Ecoscope" }`, `meta: { title: "Ecoscope <Gemeente>", description: "Ecoscope voor de gemeente <Gemeente>." }`.
 
 ## 4. Deploy config (workers.dev Worker)
 
@@ -102,4 +104,4 @@ Preview: `preview_start` `dev`, open `/?tenant=<slug>`, screenshot. Check logo s
 
 ## 6. Report
 
-Short: files added (package municipality + assets, Homeplan config, wrangler/package.json), colours/font used, which regelingen were included and which skipped (and why), that the production domain still needs to be in `hosts` if not given, and the workers.dev URL (or the `pnpm deploy:<slug>` command if not deployed yet). Don't commit unless asked.
+Short: files added (package municipality file + assets, wrangler/package.json), colours/font used, which regelingen were included and which skipped (and why), that the production domain still needs to be in `hosts` if not given, and the workers.dev URL (or the `pnpm deploy:<slug>` command if not deployed yet). Don't commit unless asked.

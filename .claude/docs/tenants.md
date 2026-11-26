@@ -4,32 +4,41 @@ Each app (Homeplan, Ecoscope) is one deployment serving many municipalities. "Ho
 
 ## Where things live
 
-The shared package **`@sustainability/tenants`** (`packages/tenants/`, repo root) holds the tenant core **and the municipality data both apps share**: logo, favicon, theme colours and fonts, energy-desk help, footer and consent links, plus their assets. Homeplan and Ecoscope each extend it with their own fields. `defineTenant` merges three layers: the app's default tenant → the shared municipality with the same slug → the app's own tenant file.
+The shared package **`@sustainability/tenants`** (`packages/tenants/`, repo root) holds the tenant core **and all configuration per municipality**, for both apps, in one file: `packages/tenants/src/municipalities/<slug>.ts`. The apps hold no municipality config; they keep only their schema, default tenant and code.
 
-| Shared (package `municipalities/<slug>.ts`) | Per app (`app/tenants/configs/<slug>.ts`) |
-| --- | --- |
-| `name`, `brand.logo`, `brand.favicon`, `theme.colors`, `theme.fonts`, `copy.help`, `copy.footer`, `copy.consent`; assets in `packages/tenants/assets/<slug>/` | `hosts`, `locales`, `brand.name` / `showName` / `poweredBy`, `meta`, Homeplan's `theme.houseColor`, `copy.homeIntro` / `wozHint` / `disclaimer`, `steps`, `packages`, `calc`, `inputDefaults`, `schemes` |
+```ts
+export const kaagEnBraassem: Municipality = {
+  slug, name, brand: { logo, favicon }, theme: { colors, fonts }, copy: { help, footer, consent }, // root: both apps
+  homeplan: { hosts, brand, meta, theme: { houseColor }, copy: { homeIntro, … }, schemes, packages, … },
+  ecoscope: { hosts, brand, meta },
+};
+```
+
+| Root level (both apps) | `homeplan` | `ecoscope` |
+| --- | --- | --- |
+| `name`, `brand.logo`, `brand.favicon`, `theme.colors`, `theme.fonts`, `copy.help`, `copy.footer`, `copy.consent`; assets in `packages/tenants/assets/<slug>/` | `hosts`, `locales`, `brand.name` / `showName` / `poweredBy`, `meta`, `theme.houseColor`, `copy.homeIntro` / `wozHint` / `disclaimer`, `steps`, `packages`, `calc`, `inputDefaults`, `schemes` | `hosts`, `locales`, `brand.name` / `showName` / `poweredBy`, `meta` |
+
+`defineTenant` merges three layers: the app's default tenant → the root level → the app's section. Leave a section out and the municipality is not offered in that app (`appTenantConfigs(app)` lists the sections). The sections are typed loosely in the package (`AppTenantConfig`: shared fields typed, app-only fields free) because the package cannot import app code; each app validates its section with its own schema when it builds the tenant, and **unknown keys are rejected** (`unknownKeys`), so a typo fails `pnpm test` and app start-up. In `homeplan.packages`, an entry with the id of a default package (`app/forms/building.ts`) is merged over it: `{ id: "basis" }` = unchanged, `{ id: "warmtepomp", recommendWhen: null }` = changed.
 
 | File | Role |
 | --- | --- |
-| `packages/tenants/src/municipalities/<slug>.ts` | Shared municipality data (`Municipality` type in `municipality.ts`); listed in `municipalities/index.ts` |
+| `packages/tenants/src/municipalities/<slug>.ts` | All config of one municipality: root level + `homeplan` + `ecoscope` (`Municipality` type in `municipality.ts`); listed in `municipalities/index.ts`, which also has `appTenantConfigs(app)` |
 | `packages/tenants/assets/<slug>/` | Logo, favicon, self-hosted fonts. Served at `/tenants/<slug>/…` by the `tenantAssets()` Vite plugin (`@sustainability/tenants/vite`) in dev and emitted into each app's client build |
-| `packages/tenants/src/schema.ts` | Shared primitives (`hex`, `url`, `text`, `requiredText`, `link`), `themeSchema`, `copySchema` and `baseTenantSchema` / `BaseTenant`: slug, hosts, locales, brand, meta, theme (colours, fonts), copy (help, footer, consent). `TenantOverride<T>` |
+| `packages/tenants/src/schema.ts` | Shared primitives (`hex`, `url`, `text`, `requiredText`, `link`), `themeSchema`, `copySchema` and `baseTenantSchema` / `BaseTenant`: slug, hosts, locales, brand, meta, theme (colours, fonts), copy (help, footer, consent). `TenantOverride<T>`, `AppTenantConfig` (an app section) |
 | `packages/tenants/src/theme.ts` | `defaultTheme` (platform colours and fonts) and `themeCss()` |
-| `packages/tenants/src/define.ts` | `deepMerge` (arrays replace) and `createDefineTenant(schema, base, extraIssues)` (merges the shared municipality by slug) |
+| `packages/tenants/src/define.ts` | `deepMerge` (arrays replace) and `createDefineTenant(schema, base, extraIssues)` (merges the municipality's root level by slug, rejects unknown keys) |
 | `packages/tenants/src/registry.ts` | `createRegistry(tenants)`: by slug / by host, duplicate check, `forHost(host, baseDomain)` |
 | `packages/tenants/src/resolve.ts` | `resolveTenant(request, registry, options)`: forced / dev param / host / fallback; returns `null` when not found. No env access: the app passes the values |
 | `packages/tenants/src/translations.ts`, `i18n.ts` | `missingTranslations(tenant, extraTexts)`, `locales` + `localized` text helpers |
 | `app/tenants/schema.ts` | Homeplan `tenantSchema` = `baseTenantSchema.extend({ theme: + houseColor, copy: + homeIntro/wozHint/disclaimer, steps, packages, calc, inputDefaults, schemes })` + refinements; `Tenant` / `TenantOverride` |
 | `app/tenants/default.ts` | The base product. New config keys get their default here |
-| `app/tenants/define.ts` | `defineTenant(override)` (package factory + calc number check), `invalidCalcNumbers` |
-| `app/tenants/configs/<slug>.ts` | Homeplan settings per municipality, on top of the shared data (`kaag-en-braassem.ts` is the reference example) |
-| `app/tenants/registry.ts` | List of all tenants (`createRegistry`) |
+| `app/tenants/define.ts` | `defineTenant(override)` (package factory + calc number check + default-package merge), `invalidCalcNumbers` |
+| `app/tenants/registry.ts` | Default tenant + `appTenantConfigs("homeplan")` (`createRegistry`) |
 | `app/tenants/resolve.server.ts` | Picks the tenant per request from env (used by the `root.tsx` loader); 404 when not found |
 | `app/tenants/context.tsx` | `useTenant()`, `usePlanModel()`, re-exports `themeCss()` |
-| `apps/ecoscope/app/tenants/` | Ecoscope: base schema only; `registry.ts` makes one tenant per shared municipality automatically |
+| `apps/ecoscope/app/tenants/` | Ecoscope: base schema only; `registry.ts` = default tenant + `appTenantConfigs("ecoscope")` |
 
-`app/i18n/config.ts` and `app/i18n/localized.ts` re-export the shared locale and text helpers, so `~/i18n/*` imports keep working. A field every app needs goes in the package's `baseTenantShape` (and its value per municipality in `municipalities/<slug>.ts`); a Homeplan-only field goes in `app/tenants/schema.ts`. After changing the package run `pnpm test` / `pnpm typecheck` from the repo root (both the package and the apps).
+`app/i18n/config.ts` and `app/i18n/localized.ts` re-export the shared locale and text helpers, so `~/i18n/*` imports keep working. A field every app needs goes in the package's `baseTenantShape` (its value per municipality at the root of `municipalities/<slug>.ts` when both apps show the same, otherwise in each app section); a Homeplan-only field goes in `app/tenants/schema.ts` (value in the `homeplan` section). After changing the package run `pnpm test` / `pnpm typecheck` from the repo root (both the package and the apps).
 
 ## Tenant resolution (per request)
 
@@ -42,13 +51,12 @@ The shared package **`@sustainability/tenants`** (`packages/tenants/`, repo root
 
 Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [add-tenant skill](../skills/add-tenant/SKILL.md).
 
-1. Shared data: copy `packages/tenants/src/municipalities/kaag-en-braassem.ts` to `<slug>.ts` (logo, favicon, colours, fonts, help, footer, consent) and list it in `municipalities/index.ts`. Ecoscope picks it up automatically.
+1. Copy `packages/tenants/src/municipalities/kaag-en-braassem.ts` (the reference example) to `<slug>.ts` and list it in `municipalities/index.ts`. Root level: logo, favicon, colours, fonts, help, footer, consent. `homeplan`: `hosts`, `brand.name`, `meta`, `houseColor`, intro and schemes. `ecoscope`: `hosts`, `meta`. Only specify what differs from each app's default.
 2. Put assets in `packages/tenants/assets/<slug>/` and reference them as `/tenants/<slug>/…`.
-3. Homeplan: copy `app/tenants/configs/kaag-en-braassem.ts` to `app/tenants/configs/<slug>.ts`; set `slug`, `hosts`, `brand.name`, `meta`, `houseColor`, intro and schemes. Only specify what differs.
-4. Add it to the `tenants` array in `app/tenants/registry.ts`.
-5. Run `pnpm test` from the repo root (package: assets, WCAG contrast; Homeplan `tenants:check`: schema, calc numbers ≥ 0, assets exist, unique hosts/slugs, WCAG AA contrast of the colour pairs).
-6. Preview with `?tenant=<slug>` in dev, in Homeplan and Ecoscope.
-7. Until there is a domain: add an `env.<slug>` block with `"name": "<slug>"` in `wrangler.jsonc`, a `deploy:<slug>` script (also in `deploy:all`), run `pnpm cf-typegen`, then `pnpm deploy:<slug>` and the EP-Online secret. Exact steps: [add-tenant skill](../skills/add-tenant/SKILL.md) step 4 and [deploy.md](deploy.md#managing-the-workers-how-to).
+3. Both apps pick it up automatically (no registry change).
+4. Run `pnpm test` from the repo root (package: assets, WCAG contrast; Homeplan `tenants:check`: schema, calc numbers ≥ 0, assets exist, unique hosts/slugs, WCAG AA contrast of the colour pairs).
+5. Preview with `?tenant=<slug>` in dev, in Homeplan and Ecoscope.
+6. Until there is a domain: add an `env.<slug>` block with `"name": "<slug>"` in `wrangler.jsonc`, a `deploy:<slug>` script (also in `deploy:all`), run `pnpm cf-typegen`, then `pnpm deploy:<slug>` and the EP-Online secret. Exact steps: [add-tenant skill](../skills/add-tenant/SKILL.md) step 4 and [deploy.md](deploy.md#managing-the-workers-how-to).
 
 ## What a tenant can change
 
@@ -66,7 +74,7 @@ Step-by-step from a municipality's website (huisstijl, logo, regelingen): the [a
 
 - Colours: use theme tokens only (`bg-brand`, `text-muted-strong`, …). ESLint fails on `[#hex]` / `rgba(` in `.tsx`. The EU energy-label colours are the one deliberate exception.
 - Numbers used in the calculation belong in `defaultCalc`, read through `usePlanModel().calc`, never imported statically in components.
-- Components never branch on the tenant (`if (tenant.slug === …)` is forbidden). They read `useTenant()` (brand, copy, theme) and `usePlanModel()` (calc, steps, defaults, calculation, packages, schemes). Anything that must differ per municipality becomes a field: in the package (`baseTenantShape`, value in `municipalities/<slug>.ts`, default in `defaultTheme` or each app's `default.ts`) when every app needs it, otherwise in the app's `app/tenants/schema.ts` with its default in `default.ts`. Tenant-specific text goes in `copy`.
+- Components never branch on the tenant (`if (tenant.slug === …)` is forbidden). They read `useTenant()` (brand, copy, theme) and `usePlanModel()` (calc, steps, defaults, calculation, packages, schemes). Anything that must differ per municipality becomes a field: in the package (`baseTenantShape`, value in `municipalities/<slug>.ts`, default in `defaultTheme` or each app's `default.ts`) when every app needs it, otherwise in the app's `app/tenants/schema.ts` with its default in `default.ts` and per-municipality values in that app's section. Tenant-specific text goes in `copy`.
 - Steps have fixed ids and positions (`allSteps` in `app/forms/home-plan.ts`), and the 3D scene uses that index. See [home-scan.md](home-scan.md) for the flow.
 - Everything in a tenant must stay serializable: it travels from the root loader to the client.
 - After changing tenants, municipalities or a schema: `pnpm test`, `pnpm typecheck`, `pnpm lint` from the repo root (runs the package and both apps; Homeplan's `pnpm tenants:check` is part of its `test`). Human-facing docs: [README](../../README.md).

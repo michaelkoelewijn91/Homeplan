@@ -23,7 +23,7 @@ Gebruik altijd `pnpm`, nooit `npm` of `yarn`.
 
 ## Hoe tenants werken
 
-Een **tenant** is één klant, meestal een gemeente. "Homeplan" zelf is de **standaard-tenant** ([app/tenants/default.ts](app/tenants/default.ts)). Een gemeente bestaat uit twee bestanden die alleen beschrijven wat afwijkt van die standaard: de gedeelde gegevens (ook voor Ecoscope) in `packages/tenants/src/municipalities/<slug>.ts` en de Homeplan-instellingen in `app/tenants/configs/<slug>.ts`. De rest erft ze automatisch.
+Een **tenant** is één klant, meestal een gemeente. "Homeplan" zelf is de **standaard-tenant** ([app/tenants/default.ts](app/tenants/default.ts)). Een gemeente is één bestand dat alleen beschrijft wat afwijkt van die standaard: `packages/tenants/src/municipalities/<slug>.ts` in het gedeelde pakket. Op het hoogste niveau staat wat Homeplan en Ecoscope delen, onder `homeplan` de Homeplan-instellingen en onder `ecoscope` die van Ecoscope. De rest erft ze automatisch.
 
 Per request kiest de server welke tenant het is, op basis van de hostnaam. Componenten weten niet welke gemeente ze tonen. Ze gebruiken alleen thema-kleuren (`bg-brand`, `text-ink`, …) en de hooks `useTenant()` en `usePlanModel()`.
 
@@ -32,14 +32,12 @@ app/tenants/
   schema.ts            Homeplan-velden (stappen, pakketten, calc, regelingen) bovenop de gedeelde basis
   default.ts           de basis (Homeplan)
   define.ts            defineTenant(): voegt een override samen met de basis en valideert
-  registry.ts          lijst van alle tenants
+  registry.ts          standaard-tenant + elke gemeente met een `homeplan`-sectie
   resolve.server.ts    kiest de tenant per request
   context.tsx          useTenant(), usePlanModel()
-  configs/             één bestand per gemeente
-    kaag-en-braassem.ts  echte gemeente, gebruik als voorbeeld
 ```
 
-Het gedeelde pakket `@sustainability/tenants` (`packages/tenants/` in de root van de repo) bevat de tenant-kern én de gegevens per gemeente die Homeplan en Ecoscope delen: logo, favicon, kleuren, fonts, energieloket, footer- en privacylinks (`src/municipalities/<slug>.ts`, assets in `assets/<slug>/`, geserveerd op `/tenants/<slug>/`). `app/tenants/configs/<slug>.ts` bevat alleen de Homeplan-instellingen.
+Het gedeelde pakket `@sustainability/tenants` (`packages/tenants/` in de root van de repo) bevat de tenant-kern én de gegevens per gemeente die Homeplan en Ecoscope delen: logo, favicon, kleuren, fonts, energieloket, footer- en privacylinks (`src/municipalities/<slug>.ts`, assets in `assets/<slug>/`, geserveerd op `/tenants/<slug>/`), plus per app een sectie (`homeplan`, `ecoscope`). De app zelf bevat geen gemeente-configuratie, alleen het schema, de standaard-tenant en de code.
 
 ### Welke tenant krijg je?
 
@@ -55,15 +53,17 @@ De server kijkt in deze volgorde:
 
 ## Een gemeente toevoegen
 
-1. **Gedeeld** (Homeplan én Ecoscope): kopieer `packages/tenants/src/municipalities/kaag-en-braassem.ts` (repo-root) naar `<slug>.ts`: naam, logo, favicon, kleuren, fonts, energieloket (`help`), footer en privacylinks. Zet hem in de lijst in `municipalities/index.ts`.
+1. Kopieer `packages/tenants/src/municipalities/kaag-en-braassem.ts` (repo-root) naar `<slug>.ts` en zet hem in de lijst in `municipalities/index.ts`.
+   - **Hoogste niveau** (Homeplan én Ecoscope): naam, logo, favicon, kleuren, fonts, energieloket (`help`), footer en privacylinks.
+   - **`homeplan`**: `hosts`, `brand.name`, `meta`, `theme.houseColor` en `copy.homeIntro`, en daarnaast alleen wat afwijkt (regelingen, pakketten, rekenwaarden).
+   - **`ecoscope`**: `hosts` en `meta`.
 2. Zet logo en favicon in `packages/tenants/assets/<slug>/`. Verwijs ernaar als `/tenants/<slug>/logo.svg`; de `tenantAssets()`-plugin in `vite.config.ts` serveert ze daar.
-3. **Homeplan**: kopieer [app/tenants/configs/kaag-en-braassem.ts](app/tenants/configs/kaag-en-braassem.ts) naar `app/tenants/configs/<slug>.ts` (zelfde `slug`). Vul `hosts`, `brand.name`, `meta`, `theme.houseColor` en `copy.homeIntro` in, en daarnaast alleen wat afwijkt (regelingen, pakketten, rekenwaarden).
-4. Voeg de tenant toe aan de `tenants`-lijst in [app/tenants/registry.ts](app/tenants/registry.ts). Ecoscope hoeft niets: die maakt zelf een tenant per gedeelde gemeente.
-5. Draai `pnpm test` in de root (gedeelde gegevens én `tenants:check`).
-6. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
-7. Zolang er geen eigen domein is: geef de gemeente een eigen Worker op `<slug>.<account>.workers.dev` (`env`-blok met `"name": "<slug>"` in `wrangler.jsonc`, script `deploy:<slug>`, zie [deploy.md](../../.claude/docs/deploy.md#managing-the-workers-how-to)). Met een eigen domein staat de gemeente na een deploy direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
+3. Beide apps pikken de gemeente vanzelf op; de registry hoeft niet aangepast.
+4. Draai `pnpm test` in de root (gedeelde gegevens én `tenants:check`).
+5. Bekijk het resultaat lokaal via `http://localhost:5173/?tenant=<slug>`.
+6. Zolang er geen eigen domein is: geef de gemeente een eigen Worker op `<slug>.<account>.workers.dev` (`env`-blok met `"name": "<slug>"` in `wrangler.jsonc`, script `deploy:<slug>`, zie [deploy.md](../../.claude/docs/deploy.md#managing-the-workers-how-to)). Met een eigen domein staat de gemeente na een deploy direct op `<slug>.<BASE_DOMAIN>`. Een eigen domein van de gemeente (bijv. `verduurzamen.gemeente.nl`) moet in `hosts` staan en via Cloudflare for SaaS naar ons wijzen.
 
-Minimaal voorbeeld, gedeeld (`packages/tenants/src/municipalities/voorbeeldstad.ts`):
+Minimaal voorbeeld (`packages/tenants/src/municipalities/voorbeeldstad.ts`):
 
 ```ts
 import type { Municipality } from "../municipality";
@@ -74,26 +74,16 @@ export const voorbeeldstad: Municipality = {
   brand: { logo: { src: "/tenants/voorbeeldstad/logo.svg", alt: "Gemeente Voorbeeldstad", height: 36 }, favicon: "/tenants/voorbeeldstad/favicon.svg" },
   theme: { colors: { brand: "#0b5fa5", accent: "#ffc93c" }, fonts: { sans: "Arial, sans-serif", display: "Arial, sans-serif", stylesheet: null } },
   copy: {},
+  homeplan: { hosts: ["verduurzamen.voorbeeldstad.nl"], brand: { name: "Energiecheck Voorbeeldstad" } },
+  ecoscope: { hosts: ["voorbeeldstad.localhost"], brand: { name: "Ecoscope" } },
 };
 ```
 
-en Homeplan (`app/tenants/configs/voorbeeldstad.ts`):
-
-```ts
-import { defineTenant } from "../define";
-
-export default defineTenant({
-  slug: "voorbeeldstad",
-  hosts: ["verduurzamen.voorbeeldstad.nl"],
-  brand: { name: "Energiecheck Voorbeeldstad" },
-});
-```
-
-`defineTenant` voegt samen in drie lagen: de standaard-tenant, dan de gedeelde gemeente met dezelfde `slug`, dan het Homeplan-bestand. Objecten worden diep gemerged. Lijsten (`hosts`, `steps`, `packages`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
+`defineTenant` voegt samen in drie lagen: de standaard-tenant van de app, dan het hoogste niveau van de gemeente, dan de sectie van de app (`homeplan`). Laat je een sectie weg, dan zit de gemeente niet in die app. Onbekende sleutels (bijv. een typfout) geven een foutmelding. Objecten worden diep gemerged. Lijsten (`hosts`, `steps`, `packages`, `schemes`, footer-`links`) vervangen de standaard in zijn geheel.
 
 ## Wat je per gemeente kunt instellen
 
-**Gedeeld** = in `packages/tenants/src/municipalities/<slug>.ts` (ook Ecoscope), de rest in `app/tenants/configs/<slug>.ts`.
+Alles in `packages/tenants/src/municipalities/<slug>.ts`. **Gedeeld** = op het hoogste niveau (ook Ecoscope), de rest onder `homeplan`.
 
 | Onderdeel | Velden | Toelichting |
 | --- | --- | --- |
