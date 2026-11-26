@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { addressQuerySchema, formatPostcode } from "./address-lookup";
-import { additionFilter, parsePoint } from "./address-lookup.server";
+import { addressSearchSchema, locationIdSchema } from "./address-lookup";
+import { cleanQuery, parsePoint } from "./address-lookup.server";
 
-describe("addressQuerySchema", () => {
-  it("accepts a postcode with or without space", () => {
-    expect(addressQuerySchema.safeParse({ postcode: "2719HV", houseNumber: "4", houseNumberAddition: "" }).success).toBe(true);
-    expect(addressQuerySchema.safeParse({ postcode: "2719 hv", houseNumber: "4", houseNumberAddition: "A" }).success).toBe(true);
+describe("addressSearchSchema", () => {
+  it("accepts an address or postcode", () => {
+    expect(addressSearchSchema.safeParse("2719HV").success).toBe(true);
+    expect(addressSearchSchema.safeParse(" Hazelaarzoom 4, Zoetermeer ").success).toBe(true);
   });
-  it("rejects bad input", () => {
-    expect(addressQuerySchema.safeParse({ postcode: "0719HV", houseNumber: "4", houseNumberAddition: "" }).success).toBe(false);
-    expect(addressQuerySchema.safeParse({ postcode: "2719HV", houseNumber: "4a", houseNumberAddition: "" }).success).toBe(false);
-    expect(addressQuerySchema.safeParse({ postcode: "2719HV", houseNumber: "4", houseNumberAddition: 'A"' }).success).toBe(false);
+  it("rejects empty or very long input", () => {
+    expect(addressSearchSchema.safeParse("   ").success).toBe(false);
+    expect(addressSearchSchema.safeParse("a".repeat(101)).success).toBe(false);
   });
 });
 
-describe("formatPostcode", () => {
-  it("adds the space and uppercases", () => expect(formatPostcode(" 2719hv")).toBe("2719 HV"));
+describe("locationIdSchema", () => {
+  it("accepts adres and postcode ids", () => {
+    expect(locationIdSchema.safeParse("adr-f8cb40ed23cf25567b07b7efa3cd99f9").success).toBe(true);
+    expect(locationIdSchema.safeParse("pcd-8104ee8c3aa49944c7f7736106240dc8").success).toBe(true);
+  });
+  it("rejects anything else", () => expect(locationIdSchema.safeParse("gem-8104ee8c3aa49944c7f7736106240dc8").success).toBe(false));
 });
 
-describe("additionFilter", () => {
-  it("matches no addition", () => expect(additionFilter("")).toBe("*:* -huisletter:[* TO *] -huisnummertoevoeging:[* TO *]"));
-  it("matches a letter as huisletter or toevoeging", () =>
-    expect(additionFilter("B")).toBe('huisnummertoevoeging:"B" OR huisletter:"B"'));
-  it("splits a letter + number", () =>
-    expect(additionFilter("S27")).toBe('huisnummertoevoeging:"S27" OR (huisletter:"S" AND huisnummertoevoeging:"27")'));
+describe("cleanQuery", () => {
+  it("keeps address text", () => expect(cleanQuery("  's-Gravenweg 12-A,  Rotterdam ")).toBe("'s-Gravenweg 12-A, Rotterdam"));
+  it("drops Solr syntax", () => expect(cleanQuery('postcode:2719HV* OR "x"')).toBe("postcode 2719HV OR x"));
 });
 
 describe("parsePoint", () => {
