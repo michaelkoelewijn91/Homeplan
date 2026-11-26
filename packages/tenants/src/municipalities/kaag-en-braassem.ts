@@ -113,4 +113,11 @@ export const kaagEnBraassem: Municipality = {
       },
     ],
   },
+
+  /** Ecoscope: naam en meta (overige instellingen komen van de standaard-tenant van Ecoscope). */
+  ecoscope: {
+    hosts: ["kaag-en-braassem.localhost"],
+    brand: { name: "Ecoscope" },
+    meta: { title: "Ecoscope Kaag en Braassem", description: "Ecoscope voor de gemeente Kaag en Braassem." },
+  },
 };

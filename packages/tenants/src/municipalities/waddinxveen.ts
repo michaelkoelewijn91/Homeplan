@@ -129,4 +129,11 @@ export const waddinxveen: Municipality = {
       },
     ],
   },
+
+  /** Ecoscope: naam en meta (overige instellingen komen van de standaard-tenant van Ecoscope). */
+  ecoscope: {
+    hosts: ["waddinxveen.localhost"],
+    brand: { name: "Ecoscope" },
+    meta: { title: "Ecoscope Waddinxveen", description: "Ecoscope voor de gemeente Waddinxveen." },
+  },
 };
