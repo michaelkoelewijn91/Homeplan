@@ -318,7 +318,9 @@ const kg = (value: number) => `${number.format(Math.round(value / 10) * 10)} kg`
 const perJaar = (value: number) => `${euro.format(Math.round(value / 10) * 10)} per jaar`;
 
 /** Energy today and after each improvement package, from the planner's model (`~/lib/energie`). */
-function EnergieSections({ energie: { nu, scenarios }, apartment }: { energie: Energie; apartment: boolean }) {
+function EnergieSections({ energie: { nu, scenarios: alle }, apartment }: { energie: Energie; apartment: boolean }) {
+  // A package that saves nothing (e.g. an A+++ home that has it all) is no improvement: leave it out.
+  const scenarios = alle.filter((scenario) => Math.round(scenario.besparing / 10) * 10 > 0);
   const basis = apartment
     ? "Schatting voor een gemiddelde woning in dit gebouw, met het rekenmodel van de Energiecheck."
     : "Schatting met het rekenmodel van de Energiecheck.";
@@ -333,6 +335,13 @@ function EnergieSections({ energie: { nu, scenarios }, apartment }: { energie: E
       </Section>
 
       <Section title="Verbeteren">
+        {scenarios.length === 0 ? (
+          <p className="text-[15px] leading-snug">
+            Er zijn geen verbeteringen gevonden die op deze woning nog besparen. De woning is al zo zuinig als de
+            pakketten haar kunnen maken.
+          </p>
+        ) : (
+        <>
         <ul className="flex flex-col gap-2">
           {scenarios.map((scenario) => (
             <li key={scenario.id}>
@@ -393,6 +402,8 @@ function EnergieSections({ energie: { nu, scenarios }, apartment }: { energie: E
           Per pakket de vaste maatregelen die bij deze woning passen. Bedragen zijn gemiddelden, geen offerte; ISDE en
           gemeentelijke subsidies zijn meegerekend.
         </p>
+        </>
+        )}
       </Section>
     </div>
   );
