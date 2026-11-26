@@ -9,28 +9,15 @@ import {
   woningTypeLabels,
   woningTypes,
   zonnepanelenOptions,
-  type EnergieLabel,
   type Filters,
   type Zonnepanelen,
 } from "~/lib/filters";
 
+import { labelFill } from "./label-style";
+
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const inputClass = `h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-white px-3.5 text-[15px] font-medium text-ink placeholder:text-muted ${focus}`;
 
-/** Filled swatch per label; full class names so Tailwind sees them. */
-const labelOn: Record<EnergieLabel, string> = {
-  "A++++": "border-label-a4 bg-label-a4 text-white",
-  "A+++": "border-label-a3 bg-label-a3 text-white",
-  "A++": "border-label-a2 bg-label-a2 text-white",
-  "A+": "border-label-a1 bg-label-a1 text-white",
-  A: "border-label-a bg-label-a text-white",
-  B: "border-label-b bg-label-b text-ink",
-  C: "border-label-c bg-label-c text-ink",
-  D: "border-label-d bg-label-d text-ink",
-  E: "border-label-e bg-label-e text-ink",
-  F: "border-label-f bg-label-f text-ink",
-  G: "border-label-g bg-label-g text-white",
-};
 const zonnepanelenLabels: Record<Zonnepanelen, string> = { alle: "Alle", met: "Met", zonder: "Zonder" };
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
@@ -104,7 +91,7 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
                   className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display font-bold transition ${focus} ${
                     label.length > 1 ? "col-span-7 text-sm" : "col-span-4 text-base"
                   } ${
-                    on ? labelOn[label] : "border-dashed border-line-strong bg-white text-muted"
+                    on ? labelFill[label] : "border-dashed border-line-strong bg-white text-muted"
                   }`}
                 >
                   {label}
@@ -112,6 +99,18 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
               );
             })}
           </div>
+          <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] text-ink">
+            <input
+              type="checkbox"
+              checked={filters.geschat}
+              onChange={(event) => set({ geschat: event.target.checked })}
+              className={`mt-0.5 size-4 shrink-0 accent-brand ${focus}`}
+            />
+            <span>
+              Ook geschatte labels
+              <span className="block text-muted">Zonder geregistreerd label schatten we het label op bouwjaar.</span>
+            </span>
+          </label>
         </Group>
         <Group legend="Zonnepanelen">
           <div className="grid grid-cols-3 gap-0.5 rounded-full bg-surface-strong p-[3px]">

@@ -4,17 +4,36 @@ import { activeCounts, defaultFilters, matches, type Filters } from "~/lib/filte
 import type { Pand } from "~/lib/panden";
 
 const with_ = (patch: Partial<Filters>): Filters => ({ ...defaultFilters, ...patch });
-const pand = (patch: Partial<Pand> = {}): Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak"> => ({
+const pand = (
+  patch: Partial<Pand> = {},
+): Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak" | "label" | "labelGeschat"> => ({
   type: "tussenwoning",
   bouwjaar: 1990,
   oppervlakte: 120,
   bouwlagen: 2,
   dak: "schuin",
+  label: "C",
+  labelGeschat: false,
   ...patch,
 });
-const unknown = pand({ bouwjaar: null, oppervlakte: null, bouwlagen: null, dak: null });
+const unknown = pand({ bouwjaar: null, oppervlakte: null, bouwlagen: null, dak: null, label: null });
 
 describe("matches", () => {
+  it("filters on energielabel and drops unknown labels once a class is left out", () => {
+    const filters = with_({ labels: ["A", "B", "C"] });
+    expect(matches(pand(), filters)).toBe(true);
+    expect(matches(pand({ label: "D" }), filters)).toBe(false);
+    expect(matches(pand({ label: null }), filters)).toBe(false);
+  });
+
+  it("counts estimated labels unless geschat is off", () => {
+    const estimated = pand({ label: "B", labelGeschat: true });
+    expect(matches(estimated, with_({ labels: ["B"] }))).toBe(true);
+    expect(matches(estimated, with_({ labels: ["B"], geschat: false }))).toBe(false);
+    expect(matches(estimated, with_({ geschat: false }))).toBe(false);
+    expect(matches(pand(), with_({ geschat: false }))).toBe(true);
+  });
+
   it("passes every pand with the defaults, unknown values too", () => {
     expect(matches(pand(), defaultFilters)).toBe(true);
     expect(matches(unknown, defaultFilters)).toBe(true);

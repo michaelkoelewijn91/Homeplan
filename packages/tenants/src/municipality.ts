@@ -18,6 +18,8 @@ export type Municipality = {
   slug: string;
   /** display name, e.g. "Kaag en Braassem" */
   name: string;
+  /** CBS gemeentecode without "GM", e.g. "0627"; Ecoscope's energielabel import selects the panden within this gemeente */
+  gemeentecode: string;
   brand: Pick<BaseTenant["brand"], "logo" | "favicon">;
   /** colours not listed (danger, notice) keep the default theme */
   theme: { colors: Partial<ThemeColors>; fonts: BaseTenant["theme"]["fonts"] };

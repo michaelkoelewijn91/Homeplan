@@ -135,6 +135,10 @@ function contrast(a: string, b: string) {
 describe.each(municipalities.map((m) => [m.slug, m] as const))("municipality %s", (slug, m) => {
   const tenant = defineTenant({ slug, hosts: [], brand: { name: m.name } });
 
+  it("has a CBS gemeentecode", () => {
+    expect(m.gemeentecode).toMatch(/^\d{4}$/);
+  });
+
   it("merges into a valid tenant", () => {
     expect(tenant.brand.favicon).toBe(m.brand.favicon);
     expect(tenant.theme.colors.brand).toBe(m.theme.colors.brand);

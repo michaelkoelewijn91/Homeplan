@@ -6,8 +6,12 @@ import type { GeoJSON, LayerGroup, Map as LeafletMap, MarkerClusterGroup, Polygo
 import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
+import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
 import { matches, type Filters } from "~/lib/filters";
 import { pandenPath, radiusM, type Pand, type PandenResult } from "~/lib/panden";
+import { useTenant } from "~/tenants/context";
+
+import { labelFill, labelToken } from "./label-style";
 
 type Found = Extract<AddressResult, { status: "found" }>;
 type PandProps = Omit<Pand, "geometry">;
@@ -37,6 +41,14 @@ const maxAddressZoom = 18;
 /** Clusters until almost street level, outlines from here. */
 const outlineZoom = 19;
 const fallbackBrand = "#1e5b44";
+/** Outline of every woning; the fill is its energielabel colour. */
+const outlineColor = "#15201a";
+/** Woningen without any label (no registration, no bouwjaar). */
+const noLabelColor = "#9aa29d";
+
+/** Hover text of a woning on the map. */
+const describe = ({ bouwjaar, label, labelGeschat }: PandProps) =>
+  [bouwjaar && `Bouwjaar ${bouwjaar}`, label && `Label ${label}${labelGeschat ? " (geschat)" : ""}`].filter(Boolean).join(" · ");
 
 const notes: Record<Exclude<Note, null>, string> = {
   loading: "Woningen laden…",
@@ -61,6 +73,7 @@ export function WijkMap({
   onSelect: (pand: SelectedPand) => void;
   onCount: (count: PandenCount | null) => void;
 }) {
+  const { slug } = useTenant();
   const container = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<Handle | null>(null);
   /** The address whose woningen finished loading, and whether that worked. */
@@ -74,6 +87,9 @@ export function WijkMap({
   /** Redraws the loaded woningen with the current filters; set while an address is shown. */
   const redraw = useRef<(() => void) | null>(null);
   const brand = useRef(fallbackBrand);
+  /** Hex per label, read from the `--color-label-*` tokens (Leaflet styles take plain colours). */
+  const labelColors = useRef(new Map<EnergieLabel, string>());
+  const fillOf = (label: EnergieLabel | null) => (label && labelColors.current.get(label)) || noLabelColor;
   const paths = useRef(new Map<string, Outline>());
   useEffect(() => {
     select.current = onSelect;
@@ -89,7 +105,9 @@ export function WijkMap({
     let instance: LeafletMap | undefined;
     void loadLeaflet().then((L) => {
       if (cancelled || !container.current) return;
-      brand.current = getComputedStyle(container.current).getPropertyValue("--color-brand").trim() || fallbackBrand;
+      const css = getComputedStyle(container.current);
+      brand.current = css.getPropertyValue("--color-brand").trim() || fallbackBrand;
+      for (const label of energieLabels) labelColors.current.set(label, css.getPropertyValue(labelToken[label]).trim());
       instance = L.map(container.current, { zoomControl: false }).fitBounds(netherlands);
       L.control.zoom({ position: "topright", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -98,10 +116,15 @@ export function WijkMap({
       }).addTo(instance);
       // Stacking: wijk (overlayPane, 400) < woningen.
       instance.createPane("panden").style.zIndex = "410";
-      const style = (feature?: Feature<Geometry, PandProps>) =>
-        feature?.properties.id === selected.current
-          ? { color: brand.current, weight: 3, fillColor: brand.current, fillOpacity: 0.5 }
-          : { color: brand.current, weight: 1, fillColor: brand.current, fillOpacity: 0.08 };
+      // Filled in the label colour: solid for a registered label, paler and dashed for an estimate.
+      const style = (feature?: Feature<Geometry, PandProps>) => {
+        const pand = feature?.properties;
+        const fillColor = fillOf(pand?.label ?? null);
+        if (pand?.id === selected.current) return { color: brand.current, weight: 4, opacity: 1, dashArray: undefined, fillColor, fillOpacity: 0.9 };
+        return pand?.labelGeschat
+          ? { color: outlineColor, weight: 1, opacity: 0.6, dashArray: "3 3", fillColor, fillOpacity: 0.45 }
+          : { color: outlineColor, weight: 1, opacity: 0.6, dashArray: undefined, fillColor, fillOpacity: 0.85 };
+      };
       const panden: Handle["panden"] = L.geoJSON<PandProps>(undefined, {
         pane: "panden",
         style,
@@ -109,7 +132,8 @@ export function WijkMap({
         onEachFeature: ({ properties }, layer) => {
           const path = layer as Outline;
           paths.current.set(properties.id, path);
-          if (properties.bouwjaar) path.bindTooltip(`Bouwjaar ${properties.bouwjaar}`, { sticky: true });
+          const text = describe(properties);
+          if (text) path.bindTooltip(text, { sticky: true });
           path.on({
             click: () => select.current(properties),
             mouseover: () => properties.id !== selected.current && path.setStyle({ weight: 2 }),
@@ -139,7 +163,6 @@ export function WijkMap({
     if (!handle || !found) return;
     const { L, map, panden, clusters } = handle;
     const pathsById = paths.current;
-    const point = L.divIcon({ className: "", iconSize: [12, 12], html: dot(brand.current, 12) });
     const toggle = () => {
       const detailed = map.getZoom() >= outlineZoom;
       map.removeLayer(detailed ? clusters : panden);
@@ -161,8 +184,9 @@ export function WijkMap({
         panden.addData(feature);
         const center = pathsById.get(pand.id)?.getBounds().getCenter();
         if (!center) continue;
+        const icon = L.divIcon({ className: "", iconSize: [12, 12], html: dot(fillOf(pand.label), 12, pand.labelGeschat) });
         markers.push(
-          L.marker(center, { icon: point, keyboard: false, title: pand.bouwjaar ? `Bouwjaar ${pand.bouwjaar}` : "" }).on("click", () => {
+          L.marker(center, { icon, keyboard: false, title: describe(properties) }).on("click", () => {
             select.current(properties);
             map.setView(center, outlineZoom);
           }),
@@ -173,7 +197,7 @@ export function WijkMap({
     };
     redraw.current = draw;
 
-    fetch(pandenPath(found.point), { signal: controller.signal })
+    fetch(pandenPath(found.point, slug), { signal: controller.signal })
       .then(async (response) => {
         const result = (await response.json()) as PandenResult;
         if (result.status !== "ok") throw new Error(`Panden: ${result.status}`);
@@ -200,7 +224,7 @@ export function WijkMap({
       redraw.current = null;
       count.current(null);
     };
-  }, [handle, found]);
+  }, [handle, found, slug]);
 
   // Restyle the old and the new selection.
   useEffect(() => {
@@ -248,6 +272,32 @@ export function WijkMap({
       >
         {note && notes[note]}
       </p>
+      {found && <Legend />}
+    </div>
+  );
+}
+
+/** What the woning colours mean. */
+function Legend() {
+  return (
+    <div className="absolute right-5 bottom-8 z-10 flex flex-col gap-2 rounded-2xl border border-line-soft bg-white px-3.5 py-3 text-xs text-ink">
+      <span className="font-semibold">Energielabel</span>
+      <ul className="flex gap-0.5" aria-label="Kleuren per energielabel">
+        {energieLabels.map((label) => (
+          <li
+            key={label}
+            title={`Label ${label}`}
+            className={`flex h-5 min-w-5 items-center justify-center rounded-[5px] border px-0.5 text-[10px] font-bold ${labelFill[label]}`}
+          >
+            {/* A+ … A++++ as plain swatches: their names don't fit. */}
+            {label.length > 1 ? <span className="sr-only">{label}</span> : label}
+          </li>
+        ))}
+      </ul>
+      <span className="flex items-center gap-2 text-muted-strong">
+        <span aria-hidden="true" className="h-3 w-5 rounded-[3px] border border-dashed border-ink/60 bg-label-b/30" />
+        Gestippeld: geschat op bouwjaar
+      </span>
     </div>
   );
 }
@@ -260,8 +310,9 @@ async function loadLeaflet() {
   return L;
 }
 
-const dot = (brand: string, size: number) =>
-  `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${brand};border:2px solid #fff;box-shadow:0 1px 3px rgb(0 0 0 / .3)"></span>`;
+/** A woning as a point in its label colour; an estimated label is paler with a dashed ring. */
+const dot = (color: string, size: number, geschat: boolean) =>
+  `<span style="display:block;width:${size}px;height:${size}px;border-radius:9999px;background:${color};opacity:${geschat ? 0.6 : 1};border:2px ${geschat ? "dashed" : "solid"} #fff;box-shadow:0 1px 3px rgb(0 0 0 / .3)"></span>`;
 
 /** A brand-coloured circle with the number of woningen, sized by count. */
 function clusterIcon(L: Handle["L"], brand: string, count: number) {

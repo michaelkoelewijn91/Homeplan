@@ -49,8 +49,21 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline and a dashed
 | Bouwjaar | BAG WFS `bag:pand` | `bouwjaar` |
 | Woonoppervlakte | BAG WFS `bag:verblijfsobject` | `oppervlakte` of the woonfunctie verblijfsobjecten per `pandidentificatie`; the rounded mean for an apartment building |
 | Bouwlagen, daktype | 3DBAG WFS `BAG3D:lod12` (`data.3dbag.nl/api/BAG3D/wfs`, ~0.2 s) | `b3_bouwlagen`, `b3_dak_type` (`slanted` = schuin, `*horizontal` = plat, the rest unknown) |
-| Energielabel, zonnepanelen | none yet | EP-Online answers per address only (and needs a key); there is no open data on installed panels. The filters show but do nothing |
+| Energielabel | EP-Online totaalbestand → KV (see [Energielabels](#energielabels)) | Most common registered label per pand, else estimated from `bouwjaar` |
+| Zonnepanelen | none yet | There is no open data on installed panels. The filter shows but does nothing |
 
 - The verblijfsobject and 3DBAG calls never reject: when they fail, those fields are `null` (and cached that way for a day).
 - A range left empty or all chips on = no filter, and then unknown values pass. Once a limit is set, unknown values drop out.
 - Test: `curl "localhost:5173/api/panden?point=4.466835,52.041263"` → ~225 woningen; 2719HV 4 is pand `0637100000145840`: hoekwoning, 1991, 139 m², 3 bouwlagen, schuin.
+
+### Energielabels
+
+EP-Online answers per address (with a key), too slow for a few hundred panden per search. So `pnpm energielabels` imports the monthly **totaalbestand** (≈ 240 MB zip, 1.6 GB CSV, `/api/v5/Mutatiebestand/DownloadInfo?fileType=csv`) into KV, one key per tenant (`labels:<slug>`, ~200 kB): `{ "<pand id>": { "B": 3, "C": 1 } }`.
+
+- **Only the tenant's gemeente**: `gemeentecode` in `packages/tenants/src/municipalities/<slug>.ts` → CBS gemeente boundary → BAG WFS panden whose footprint lies inside it. Not by pand-id prefix: after a herindeling (Kaag en Braassem) old panden keep the old gemeentecode. Panden over the border get an estimate.
+- **Which labels**: woningen (`Gebouwklasse` W), not expired (`GeldigTot`), no permit calculations (`Status` Vergunningsaanvraag…), newest per verblijfsobject. Labels from before 2021 have no `BAGPandIDs`, so the BAG verblijfsobjecten link them to their pand. Private labels are not in the public file. `A+++++` (NTA 8800:2025) counts as A++++.
+- **Per pand** (`pandLabel()`, `app/lib/energielabel.ts`): the most common registered class (the worse one on a tie); without any, an estimate from the bouwjaar (`labelGeschat`, a copy of Homeplan's `labelByYear`; keep in step). The map fills each pand in its label colour (dashed and paler when estimated), the WoningCard shows the spread for an apartment building, and the filter's "Ook geschatte labels" (off = registered labels only).
+- **Server**: `labelsFor(slug)` (`energielabel.server.ts`) reads KV (cached an hour per isolate; a failure means every label is estimated); `pandenAround()` adds the labels to the cached BAG panden. In dev, `?tenant=<slug>` is passed on to `/api/panden`.
+- **Run it** (monthly, after the 1st): `EP_ONLINE_API_KEY` in `apps/ecoscope/.env` (see `.env.example`), then `pnpm energielabels` (remote KV), `pnpm energielabels waddinxveen --local` (dev KV), `--file <zip>` to reuse a download, `--dry` for only `.wrangler/energielabels/<slug>.json`. Needs `unzip`. Takes about a minute.
+- **Terms**: the EP-Online key is personal and stays out of the Worker. RVO allows indirect use of individual labels (like housing sites), not passing on (parts of) the file itself; confirm a public map with RVO (beheer-eponline@rvo.nl) before going live.
+

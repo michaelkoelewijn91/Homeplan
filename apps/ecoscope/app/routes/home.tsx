@@ -3,7 +3,9 @@ import { useState } from "react";
 import { AddressCheck } from "~/components/AddressCheck";
 import { FilterPanel } from "~/components/FilterPanel";
 import { WijkMap, type PandenCount, type SelectedPand } from "~/components/WijkMap";
+import { labelFill } from "~/components/label-style";
 import type { AddressResult } from "~/lib/address-lookup";
+import { energieLabels } from "~/lib/energielabel";
 import { dakTypeLabels, defaultFilters, woningTypeLabels } from "~/lib/filters";
 import { nl, useTenant } from "~/tenants/context";
 
@@ -121,8 +123,47 @@ function WoningCard({ pand, onClose }: { pand: SelectedPand; onClose: () => void
         />
         <Fact label="Bouwlagen" value={pand.bouwlagen ?? "Onbekend"} />
         <Fact label="Daktype" value={pand.dak ? dakTypeLabels[pand.dak] : "Onbekend"} />
+        <LabelFact pand={pand} />
       </dl>
     </section>
+  );
+}
+
+/** The energielabel: registered (with the spread over the woningen of an apartment building) or estimated. */
+function LabelFact({ pand }: { pand: SelectedPand }) {
+  const registered = energieLabels.filter((label) => pand.labels[label]);
+  const total = registered.reduce((sum, label) => sum + pand.labels[label]!, 0);
+  const note = pand.labelGeschat
+    ? "Geschat op bouwjaar"
+    : !pand.label
+      ? null
+      : pand.woningen > 1
+        ? `${total} van ${pand.woningen} woningen geregistreerd`
+        : "Geregistreerd (EP-Online)";
+  return (
+    <div className="col-span-2 flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
+      <dt className="text-[13px] text-muted-strong">Energielabel</dt>
+      <dd className="flex flex-col gap-1.5">
+        {pand.label ? (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {(registered.length ? registered : [pand.label]).map((label) => (
+              <span
+                key={label}
+                className={`flex h-8 items-center rounded-[8px] border-[1.5px] px-2.5 font-display text-base font-bold ${labelFill[label]} ${
+                  pand.labelGeschat ? "border-dashed opacity-70" : ""
+                }`}
+              >
+                {label}
+                {registered.length > 1 && <span className="ml-1 text-xs font-semibold">×{pand.labels[label]}</span>}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="font-display text-xl font-semibold tracking-[-0.02em]">Onbekend</span>
+        )}
+        {note && <span className="text-[13px] text-muted">{note}</span>}
+      </dd>
+    </div>
   );
 }
 

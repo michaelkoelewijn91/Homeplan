@@ -7,6 +7,7 @@ import type { Municipality } from "../municipality";
 export const waddinxveen: Municipality = {
   slug: "waddinxveen",
   name: "Waddinxveen",
+  gemeentecode: "0627",
 
   brand: {
     logo: {
