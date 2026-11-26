@@ -24,6 +24,10 @@ export type Wijk = { code: string; name: string; municipality: string; geometry:
 export type AddressResult =
   | {
       status: "found";
+      /** Locatieserver id: the scope `/api/panden` loads the woningen of. */
+      id: string;
+      /** An adres shows its own woning, a postcode every woning at that postcode. */
+      kind: AddressSuggestion["kind"];
       address: string;
       /** The address point (for a postcode: its centre), [lon, lat] (WGS84). */
       point: [number, number];
@@ -34,7 +38,15 @@ export type AddressResult =
   | { status: "invalid" }
   | { status: "error" };
 
-/** Look up a chosen suggestion (`id`) or the best match for typed text (`q`). */
-export const addressLookupPath = (by: { id: string } | { q: string }) => `/api/address?${new URLSearchParams(by)}`;
+/**
+ * Searches stay within the tenant's gemeente. In dev the tenant comes from `?tenant=` (see `resolveTenant`), so pass
+ * it on; in production the host or `TENANT` decides.
+ */
+const withTenant = (params: Record<string, string>, tenant?: string) =>
+  new URLSearchParams({ ...params, ...(import.meta.env.DEV && tenant ? { tenant } : {}) });
 
-export const addressSuggestPath = (q: string) => `/api/address/suggest?${new URLSearchParams({ q })}`;
+/** Look up a chosen suggestion (`id`) or the best match for typed text (`q`). */
+export const addressLookupPath = (by: { id: string } | { q: string }, tenant?: string) =>
+  `/api/address?${withTenant(by, tenant)}`;
+
+export const addressSuggestPath = (q: string, tenant?: string) => `/api/address/suggest?${withTenant({ q }, tenant)}`;

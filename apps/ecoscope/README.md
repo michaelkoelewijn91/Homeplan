@@ -12,19 +12,22 @@ Whitelabel per municipality via `@sustainability/tenants`: `app/tenants/registry
 
 ## Adres + kaart
 
-The home page asks for postcode + huisnummer (+ toevoeging) and shows the address and its CBS wijk on an OpenStreetMap map.
+The home page has one "Zoek op adres of postcode" field and shows the woningen of that address or postcode, with its CBS wijk, on an OpenStreetMap map. **Everything stays within the tenant's gemeente** (`gemeentecode` of its municipality, `gemeentecodeOf()` in `app/tenants/gemeente.ts`): suggestions, lookups and woningen. Waddinxveen cannot search Lisse. The default tenant (dev only) has no gemeente and searches all of the Netherlands.
 
 ```
-AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) ──▶ lookupAddress() (server)
-  1. PDOK Locatieserver   postcode + huisnummer (+ addition filter) → weergavenaam, centroide_ll, wijkcode
+AddressCheck.tsx (combobox) ──fetch──▶ /api/address/suggest?q= ──▶ PDOK Locatieserver suggest (type adres|postcode, gemeentecode)
+  choose / submit ──useFetcher.load──▶ /api/address?id= | ?q= ──▶ lookupAddress() (server)
+  1. PDOK Locatieserver lookup id → weergavenaam, gemeentecode (checked), centroide_ll, wijkcode (postcode: from one of its addresses)
   2. CBS Wijken en Buurten (PDOK OGC API) wijkcode → wijknaam, gemeentenaam, MultiPolygon (WGS84)
-WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline and a dashed 200 m circle in the brand colour, fitted to the circle
-  once per address ──fetch──▶ /api/panden?point=lon,lat ──▶ pandenAround() (server)
-  3. BAG WFS `bag:pand` + `bag:verblijfsobject`, 3DBAG WFS (radius + 30 m) → residential panden → clustered, clickable woningen
+WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline, then fitted to the woningen
+  once per search ──fetch──▶ /api/panden?scope=<adr-…|pcd-…> ──▶ pandenFor() (server)
+  3. Locatieserver free: the scope's addresses (an adres: itself; a postcode: all, gemeentecode filter, paged per 100)
+  4. BAG WFS `bag:pand` + `bag:verblijfsobject`, 3DBAG WFS over the bbox of those addresses + 30 m
+     → the residential panden that hold the scope's addresses → clustered, clickable woningen
 ```
 
-- `app/lib/address-lookup.ts`: `addressQuerySchema` (client + server validation), `AddressResult`, `addressLookupPath()`.
-- `app/lib/address-lookup.server.ts`: the Locatieserver part is a trimmed copy of Homeplan's lookup (apps don't import from each other); keep both in step. In-memory cache: 24 h per address, wijk geometry per wijkcode.
+- `app/lib/address-lookup.ts`: `addressSearchSchema`, `locationIdSchema` (`adr-`/`pcd-` + 32 hex), `AddressResult` (`found` carries the `id` that `/api/panden` loads), `addressLookupPath()`, `addressSuggestPath()`. In dev both pass `?tenant=`.
+- `app/lib/locatieserver.server.ts`: `suggest()`, `locate()` (null outside the gemeente), `addressesOf()`, `cleanQuery()` (drops Solr syntax). `app/lib/address-lookup.server.ts`: CBS wijk + in-memory cache (24 h per gemeente + id, wijk geometry per wijkcode).
 - The CBS dataset is yearly (`wijken-en-buurten-2025`); bump the year in `wijkenApi` when PDOK publishes a new one. A failing CBS call never fails the lookup: `wijk` is `null` and the map zooms to the address.
 - Leaflet needs `window`, so `WijkMap` imports it in an effect; the server renders an empty box.
 - Tiles come from `tile.openstreetmap.org` and must keep the "© OpenStreetMap contributors" attribution ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)). For heavy production traffic, switch to a tile provider with an SLA.
@@ -32,16 +35,16 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline and a dashed
 
 ### Woningen
 
-- **Why a radius**: a whole wijk is thousands of panden. The map loads the residential panden within `radiusM` (200 m, `app/lib/panden.ts`) of the address, once per search; panning loads nothing new. A pand counts when any corner of its footprint lies inside the circle (`isWithin()`).
+- **Only the searched scope, no radius**: an address shows its own pand, a postcode every pand with an address at that postcode (within the gemeente; a postcode can cross the border). The Locatieserver lists the addresses (fast, already filtered on gemeentecode). The BAG WFS could filter `verblijfsobject` on `postcode` too, but took 4–5 s per page. The WFS calls then cover only the bbox of those addresses + 30 m (`marginM`): the margin lets the panden at the edge see their neighbours for the woningtype. Panning loads nothing new.
 - **Why the WFS**: PDOK's BAG OGC API (`api.pdok.nl/kadaster/bag/ogc/v2/collections/pand`) took 6–40 s for the 400 × 400 m bbox and answered 500 after 60 s in a city centre. The BAG WFS has the same panden and fields and answers in < 0.5 s; it leaves out demolished panden. It returns at most 1000 features per request and its JSON has no reliable total, so the server pages with `startIndex` until a page is empty (max 5) and dedupes by id. See "BAG WFS" in [address-lookup.md](../../.claude/docs/address-lookup.md).
-- `app/lib/panden.ts` (client-safe): `Pand`, `PandenResult`, `radiusM`, `pointSchema` (NL only), `pointKey()`, `bboxAround()`, `isWithin()`, `classify()`, `pandenPath()`.
-- `app/lib/panden.server.ts`: `pandenAround(point)` (see [Filters](#filters) for the calls), keeps panden with `woonfunctie` in `gebruiksdoel` (`isResidential`, a copy of Homeplan's; keep in step) that still stand, and caches them per point for a day (max 300 points, per isolate). `api/panden` also sends `Cache-Control: public, max-age=86400`. For fresh data: disable the browser cache and redeploy (new isolates).
-- `WijkMap.tsx`: one fetch per address ("Woningen laden…", or "Woningen laden lukt nu niet" on failure). Panden draw in their own pane above the wijk (outline only). Hover thickens the outline; click calls `onSelect(pand)`, the selection is filled in the brand colour. Below zoom 19 (`outlineZoom`, the OSM max) the woningen show as clusters (`leaflet.markercluster`, brand-coloured count); clicking a single point selects that woning and zooms in to 19. The plugin extends the global `L`, so `loadLeaflet()` sets `window.L` before importing it. `home.tsx` keeps the selected woning (reset per search) and shows it in `WoningCard`. Leaflet paths are not keyboard-focusable: solve that with a list of woningen later.
-- Test: `curl "localhost:5173/api/address?postcode=2719HV&houseNumber=4&houseNumberAddition="` → wijk `WK063710` Rokkeveen (Zoetermeer). `8224JW 1X` → not-found with additions A, B.
+- `app/lib/panden.ts` (client-safe): `Pand`, `PandenResult`, `bboxAround(points, margin)`, `classify()`, `pandenPath(scope)`.
+- `app/lib/panden.server.ts`: `pandenFor(scope, gemeentecode)` (see [Filters](#filters) for the calls; null = unknown or another gemeente → 404 `invalid`), keeps panden with `woonfunctie` in `gebruiksdoel` (`isResidential`, a copy of Homeplan's; keep in step) that still stand, and caches them per gemeente + scope for a day (max 300, per isolate). `api/panden` also sends `Cache-Control: public, max-age=86400`. For fresh data: disable the browser cache and redeploy (new isolates).
+- `WijkMap.tsx`: one fetch per search ("Woningen laden…", "Woningen laden lukt nu niet" on failure, "Geen woningen op dit adres" for e.g. a shop), then fits the map to all loaded woningen (max zoom 18). Panden draw in their own pane above the wijk (outline only). Hover thickens the outline; click calls `onSelect(pand)`, the selection is filled in the brand colour. Below zoom 19 (`outlineZoom`, the OSM max) the woningen show as clusters (`leaflet.markercluster`, brand-coloured count); clicking a single point selects that woning and zooms in to 19. The plugin extends the global `L`, so `loadLeaflet()` sets `window.L` before importing it. `home.tsx` keeps the selected woning (reset per search) and shows it in `WoningCard`. Leaflet paths are not keyboard-focusable: solve that with a list of woningen later.
+- Test: `curl "localhost:5173/api/address/suggest?q=2742gc&tenant=waddinxveen"` → postcode `pcd-15e98b2f27481412b283fcc5dfcab6bb` (Spireaweide) first; `?q=hazelaarzoom&tenant=waddinxveen` → none (Zoetermeer).
 
 ### Filters
 
-`/api/panden?point=lon,lat` loads the woningen within `radiusM` (200 m) once per address; `app/lib/filters.ts` (`matches()`) filters them on the client. Three WFS calls run in parallel, each over the radius + 30 m (`marginM`), paged per 1000:
+`/api/panden?scope=` loads the woningen of the searched address or postcode once per search; `app/lib/filters.ts` (`matches()`) filters them on the client. Three WFS calls run in parallel, each over the bbox of the scope's addresses + 30 m (`marginM`), paged per 1000:
 
 | Filter | Source | Field |
 | --- | --- | --- |
@@ -52,9 +55,9 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline and a dashed
 | Energielabel | EP-Online totaalbestand → KV (see [Energielabels](#energielabels)) | Most common registered label per pand, else estimated from `bouwjaar` |
 | Zonnepanelen | none yet | There is no open data on installed panels. The filter shows but does nothing |
 
-- The verblijfsobject and 3DBAG calls never reject: when they fail, those fields are `null` (and cached that way for a day).
+- The 3DBAG call never rejects: when it fails, those fields are `null` (and cached that way for a day). The verblijfsobject call must work: it links the addresses to their panden.
 - A range left empty or all chips on = no filter, and then unknown values pass. Once a limit is set, unknown values drop out.
-- Test: `curl "localhost:5173/api/panden?point=4.466835,52.041263"` → ~225 woningen; 2719HV 4 is pand `0637100000145840`: hoekwoning, 1991, 139 m², 3 bouwlagen, schuin.
+- Test: `curl "localhost:5173/api/panden?scope=pcd-15e98b2f27481412b283fcc5dfcab6bb&tenant=waddinxveen"` → 8 woningen (2742GC, 1977, hoek- and tussenwoningen). The Zoetermeer postcode `pcd-8104ee8c3aa49944c7f7736106240dc8` with that tenant → 404.
 
 ### Energielabels
 
@@ -63,7 +66,7 @@ EP-Online answers per address (with a key), too slow for a few hundred panden pe
 - **Only the tenant's gemeente**: `gemeentecode` in `packages/tenants/src/municipalities/<slug>.ts` → CBS gemeente boundary → BAG WFS panden whose footprint lies inside it. Not by pand-id prefix: after a herindeling (Kaag en Braassem) old panden keep the old gemeentecode. Panden over the border get an estimate.
 - **Which labels**: woningen (`Gebouwklasse` W), not expired (`GeldigTot`), no permit calculations (`Status` Vergunningsaanvraag…), newest per verblijfsobject. Labels from before 2021 have no `BAGPandIDs`, so the BAG verblijfsobjecten link them to their pand. Private labels are not in the public file. `A+++++` (NTA 8800:2025) counts as A++++.
 - **Per pand** (`pandLabel()`, `app/lib/energielabel.ts`): the most common registered class (the worse one on a tie); without any, an estimate from the bouwjaar (`labelGeschat`, a copy of Homeplan's `labelByYear`; keep in step). The map fills each pand in its label colour (dashed and paler when estimated), the WoningCard shows the spread for an apartment building, and the filter's "Ook geschatte labels" (off = registered labels only).
-- **Server**: `labelsFor(slug)` (`energielabel.server.ts`) reads KV (cached an hour per isolate; a failure means every label is estimated); `pandenAround()` adds the labels to the cached BAG panden. In dev, `?tenant=<slug>` is passed on to `/api/panden`.
+- **Server**: `labelsFor(slug)` (`energielabel.server.ts`) reads KV (cached an hour per isolate; a failure means every label is estimated); `pandenFor()` adds the labels to the cached BAG panden. In dev, `?tenant=<slug>` is passed on to `/api/panden`.
 - **Run it** (monthly, after the 1st): `EP_ONLINE_API_KEY` in `apps/ecoscope/.env` (see `.env.example`), then `pnpm energielabels` (remote KV), `pnpm energielabels waddinxveen --local` (dev KV), `--file <zip>` to reuse a download, `--dry` for only `.wrangler/energielabels/<slug>.json`. Needs `unzip`. Takes about a minute.
 - **Check KV**: dashboard Storage & Databases → Workers KV → `ENERGIELABELS`, or `wrangler kv key list --binding ENERGIELABELS --remote`; see "Ecoscope energielabels (KV)" in [deploy.md](../../.claude/docs/deploy.md).
 - **Terms**: the EP-Online key is personal and stays out of the Worker. RVO allows indirect use of individual labels (like housing sites), not passing on (parts of) the file itself; confirm a public map with RVO (beheer-eponline@rvo.nl) before going live.

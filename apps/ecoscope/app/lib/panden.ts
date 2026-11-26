@@ -1,5 +1,4 @@
 import type { MultiPolygon, Polygon } from "geojson";
-import { z } from "zod";
 
 import type { EnergieLabel, LabelCounts } from "./energielabel";
 
@@ -31,41 +30,21 @@ export type Pand = {
   geometry: Polygon | MultiPolygon;
 };
 
-/** Answer of the `/api/panden` resource route. */
+/** Answer of the `/api/panden` resource route. `invalid` also when the scope lies outside the tenant's gemeente. */
 export type PandenResult = { status: "ok"; panden: Pand[] } | { status: "invalid" } | { status: "error" };
-
-/** Woningen load once per address: the panden within this many metres of it. */
-export const radiusM = 200;
-
-/** The Netherlands, [lon, lat]. Anything outside is rejected by the route. */
-const bounds = { lon: [3.2, 7.3], lat: [50.7, 53.6] } as const;
 
 const metresPerDegreeLat = 111_320;
 const metresPerDegreeLon = (lat: number) => metresPerDegreeLat * Math.cos((lat * Math.PI) / 180);
 
-/** "lon,lat" with at most 6 decimals (≈ 10 cm), so floating point never leaks into the cache key or URL. */
-export const pointKey = ([lon, lat]: [number, number]) => `${lon.toFixed(6)},${lat.toFixed(6)}`;
-
-export const pointSchema = z
-  .string()
-  .regex(/^\d{1,2}\.\d{1,6},\d{2}\.\d{1,6}$/)
-  .transform((value) => value.split(",").map(Number) as [number, number])
-  .refine(([lon, lat]) => lon >= bounds.lon[0] && lon <= bounds.lon[1] && lat >= bounds.lat[0] && lat <= bounds.lat[1]);
-
-/** [west, south, east, north] of the square of `radius` metres around `point`. */
-export function bboxAround([lon, lat]: [number, number], radius = radiusM) {
-  const dLon = radius / metresPerDegreeLon(lat);
-  const dLat = radius / metresPerDegreeLat;
-  return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((value) => Number(value.toFixed(6)));
-}
-
-/** Whether any corner of the footprint lies within `radius` metres of `point` (flat-earth, fine at this scale). */
-export function isWithin(geometry: Polygon | MultiPolygon, [lon, lat]: [number, number], radius = radiusM) {
-  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-  const kx = metresPerDegreeLon(lat);
-  return polygons.some((rings) =>
-    rings[0].some(([x, y]) => Math.hypot((x - lon) * kx, (y - lat) * metresPerDegreeLat) <= radius),
-  );
+/** [west, south, east, north] around `points`, `margin` metres wider on every side, rounded to 6 decimals (≈ 10 cm). */
+export function bboxAround(points: [number, number][], margin: number): [number, number, number, number] {
+  const lons = points.map(([lon]) => lon);
+  const lats = points.map(([, lat]) => lat);
+  const [south, north] = [Math.min(...lats), Math.max(...lats)];
+  const dLon = margin / metresPerDegreeLon((south + north) / 2);
+  const dLat = margin / metresPerDegreeLat;
+  const round = (value: number) => Number(value.toFixed(6));
+  return [round(Math.min(...lons) - dLon), round(south - dLat), round(Math.max(...lons) + dLon), round(north + dLat)];
 }
 
 /** Outer rings of a footprint in metres around `origin` (flat-earth, fine at this scale). */
@@ -127,8 +106,9 @@ export function classify(footprints: Footprint[]): Map<string, WoningType> {
 }
 
 /**
- * The panden route for a point. The energielabels differ per tenant: in dev the tenant comes from `?tenant=` (see
- * `resolveTenant`), so pass it on; in production the host or `TENANT` decides.
+ * The panden route for a search scope (a Locatieserver adres or postcode id). Woningen stay within the tenant's
+ * gemeente: in dev the tenant comes from `?tenant=` (see `resolveTenant`), so pass it on; in production the host or
+ * `TENANT` decides.
  */
-export const pandenPath = (point: [number, number], tenant?: string) =>
-  `/api/panden?${new URLSearchParams({ point: pointKey(point), ...(import.meta.env.DEV && tenant ? { tenant } : {}) })}`;
+export const pandenPath = (scope: string, tenant?: string) =>
+  `/api/panden?${new URLSearchParams({ scope, ...(import.meta.env.DEV && tenant ? { tenant } : {}) })}`;
