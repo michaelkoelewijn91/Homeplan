@@ -1,7 +1,7 @@
+import { deepMerge } from "@sustainability/tenants";
 import { describe, expect, it } from "vitest";
 
 import { defaultCalc, energyLabels } from "~/config/calculation";
-import { deepMerge } from "~/tenants/define";
 import { tenantsBySlug } from "~/tenants/registry";
 import { createPlanModel, optionalSteps, type LocalScheme } from "./home-plan";
 

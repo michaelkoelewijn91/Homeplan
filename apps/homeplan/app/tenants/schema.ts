@@ -6,7 +6,6 @@ import {
   text,
   themeSchema,
   url,
-  type TenantOverride as BaseTenantOverride,
 } from "@sustainability/tenants";
 import { z } from "zod";
 
@@ -82,6 +81,3 @@ export const tenantSchema = baseTenantSchema
   });
 
 export type Tenant = z.infer<typeof tenantSchema>;
-
-/** What a municipality file provides: only what differs from the default tenant (arrays replace). */
-export type TenantOverride = BaseTenantOverride<Tenant>;

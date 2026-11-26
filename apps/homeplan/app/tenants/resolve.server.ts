@@ -26,6 +26,3 @@ export function resolveTenant(request: Request): Tenant {
   if (!tenant) throw data("Onbekende gemeente", { status: 404 });
   return tenant;
 }
-
-/** Explicit `hosts` first, then `<slug>.<baseDomain>`; `baseDomain` itself (and `www.`) is the default tenant. */
-export const tenantForHost = registry.forHost;

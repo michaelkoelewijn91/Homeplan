@@ -1,13 +1,8 @@
-import { createDefineTenant, deepMerge } from "@sustainability/tenants";
+import { createDefineTenant, deepMerge, isPlainObject } from "@sustainability/tenants";
 
 import { defaultPackages } from "~/forms/building";
 import { defaultTenant } from "./default";
 import { tenantSchema } from "./schema";
-
-export { deepMerge };
-
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Every number in the calc config must be finite and non-negative. Returns the offending paths. */
 export function invalidCalcNumbers(value: unknown, path = "calc"): string[] {

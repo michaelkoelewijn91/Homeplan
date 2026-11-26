@@ -26,11 +26,11 @@ export const kaagEnBraassem: Municipality = {
 | `packages/tenants/assets/<slug>/` | Logo, favicon, self-hosted fonts. Served at `/tenants/<slug>/…` by the `tenantAssets()` Vite plugin (`@sustainability/tenants/vite`) in dev and emitted into each app's client build |
 | `packages/tenants/src/schema.ts` | Shared primitives (`hex`, `url`, `text`, `requiredText`, `link`), `themeSchema`, `copySchema` and `baseTenantSchema` / `BaseTenant`: slug, hosts, locales, brand, meta, theme (colours, fonts), copy (help, footer, consent). `TenantOverride<T>`, `AppTenantConfig` (an app section) |
 | `packages/tenants/src/theme.ts` | `defaultTheme` (platform colours and fonts) and `themeCss()` |
-| `packages/tenants/src/define.ts` | `deepMerge` (arrays replace) and `createDefineTenant(schema, base, extraIssues)` (merges the municipality's root level by slug, rejects unknown keys) |
+| `packages/tenants/src/define.ts` | `isPlainObject`, `deepMerge` (arrays replace) and `createDefineTenant(schema, base, extraIssues)` (merges the municipality's root level by slug, rejects unknown keys) |
 | `packages/tenants/src/registry.ts` | `createRegistry(tenants)`: by slug / by host, duplicate check, `forHost(host, baseDomain)` |
 | `packages/tenants/src/resolve.ts` | `resolveTenant(request, registry, options)`: forced / dev param / host / fallback; returns `null` when not found. No env access: the app passes the values |
 | `packages/tenants/src/translations.ts`, `i18n.ts` | `missingTranslations(tenant, extraTexts)`, `locales` + `localized` text helpers |
-| `app/tenants/schema.ts` | Homeplan `tenantSchema` = `baseTenantSchema.extend({ theme: + houseColor, copy: + homeIntro/wozHint/disclaimer, steps, packages, calc, inputDefaults, schemes })` + refinements; `Tenant` / `TenantOverride` |
+| `app/tenants/schema.ts` | Homeplan `tenantSchema` = `baseTenantSchema.extend({ theme: + houseColor, copy: + homeIntro/wozHint/disclaimer, steps, packages, calc, inputDefaults, schemes })` + refinements; `Tenant` |
 | `app/tenants/default.ts` | The base product. New config keys get their default here |
 | `app/tenants/define.ts` | `defineTenant(override)` (package factory + calc number check + default-package merge), `invalidCalcNumbers` |
 | `app/tenants/registry.ts` | Default tenant + `appTenantConfigs("homeplan")` (`createRegistry`) |
