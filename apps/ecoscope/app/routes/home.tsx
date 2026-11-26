@@ -11,6 +11,7 @@ import { nl, useTenant } from "~/tenants/context";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const number = new Intl.NumberFormat("nl-NL");
+const decimal = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 });
 
 export default function Home() {
   const { brand, copy, meta } = useTenant();
@@ -123,6 +124,7 @@ function WoningCard({ pand, onClose }: { pand: SelectedPand; onClose: () => void
         />
         <Fact label="Bouwlagen" value={pand.bouwlagen ?? "Onbekend"} />
         <Fact label="Daktype" value={pand.dak ? dakTypeLabels[pand.dak] : "Onbekend"} />
+        <Fact label="Hoogte" value={pand.hoogte ? `${decimal.format(pand.hoogte)} m` : "Onbekend"} />
         <LabelFact pand={pand} />
       </dl>
     </section>
@@ -138,8 +140,8 @@ function LabelFact({ pand }: { pand: SelectedPand }) {
     : !pand.label
       ? null
       : pand.woningen > 1
-        ? `${total} van ${pand.woningen} woningen geregistreerd`
-        : "Geregistreerd (EP-Online)";
+        ? `${total} van ${pand.woningen} woningen geregistreerd${pand.labelJaar ? `, laatst in ${pand.labelJaar}` : ""}`
+        : `Geregistreerd${pand.labelJaar ? ` in ${pand.labelJaar}` : ""} (EP-Online)`;
   return (
     <div className="col-span-2 flex flex-col gap-1.5 rounded-2xl bg-surface px-3.5 py-3">
       <dt className="text-[13px] text-muted-strong">Energielabel</dt>

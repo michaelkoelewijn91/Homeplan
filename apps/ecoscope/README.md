@@ -51,8 +51,9 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline, then fitted
 | Woningtype | BAG WFS `bag:pand` | `classify()` in `panden.ts`: a copy of Homeplan's `classifyHomeType` (footprints ≤ 0.3 m apart touch); >1 verblijfsobject = appartement. The margin lets the panden at the edge see their neighbours |
 | Bouwjaar | BAG WFS `bag:pand` | `bouwjaar` |
 | Woonoppervlakte | BAG WFS `bag:verblijfsobject` | `oppervlakte` of the woonfunctie verblijfsobjecten per `pandidentificatie`; the rounded mean for an apartment building |
-| Bouwlagen, daktype | 3DBAG WFS `BAG3D:lod12` (`data.3dbag.nl/api/BAG3D/wfs`, ~0.2 s) | `b3_bouwlagen`, `b3_dak_type` (`slanted` = schuin, `*horizontal` = plat, the rest unknown) |
+| Bouwlagen, daktype, hoogte | 3DBAG WFS `BAG3D:lod12` (`data.3dbag.nl/api/BAG3D/wfs`, ~0.2 s) | `b3_bouwlagen`, `b3_dak_type` (`slanted` = schuin, `*horizontal` = plat, the rest unknown), hoogte = `b3_h_max` − `b3_h_maaiveld` (m, 1 decimal; `heightOf()`), filtered in whole metres |
 | Energielabel | EP-Online totaalbestand → KV (see [Energielabels](#energielabels)) | Most common registered label per pand, else estimated from `bouwjaar` |
+| Label geregistreerd in | EP-Online totaalbestand → KV | `Registratiedatum` year of the pand's newest counted label (`labelJaar`). Estimated labels have none, so a set range keeps registered labels only |
 | Zonnepanelen | none yet | There is no open data on installed panels. The filter shows but does nothing |
 
 - The 3DBAG call never rejects: when it fails, those fields are `null` (and cached that way for a day). The verblijfsobject call must work: it links the addresses to their panden.
@@ -61,7 +62,7 @@ WijkMap.tsx (Leaflet, OSM tiles) ← the found result: wijk outline, then fitted
 
 ### Energielabels
 
-EP-Online answers per address (with a key), too slow for a few hundred panden per search. So `pnpm energielabels` imports the monthly **totaalbestand** (≈ 240 MB zip, 1.6 GB CSV, `/api/v5/Mutatiebestand/DownloadInfo?fileType=csv`) into KV, one key per tenant (`labels:<slug>`, ~200 kB): `{ "<pand id>": { "B": 3, "C": 1 } }`.
+EP-Online answers per address (with a key), too slow for a few hundred panden per search. So `pnpm energielabels` imports the monthly **totaalbestand** (≈ 240 MB zip, 1.6 GB CSV, `/api/v5/Mutatiebestand/DownloadInfo?fileType=csv`) into KV, one key per tenant (`labels:<slug>`, ~200 kB): `{ "<pand id>": { "counts": { "B": 3, "C": 1 }, "jaar": 2024 } }` (`jaar`: registration year of the newest of them). `readLabels()` still reads the older format with only the counts (no year), so the app works before the next import.
 
 - **Only the tenant's gemeente**: `gemeentecode` in `packages/tenants/src/municipalities/<slug>.ts` → CBS gemeente boundary → BAG WFS panden whose footprint lies inside it. Not by pand-id prefix: after a herindeling (Kaag en Braassem) old panden keep the old gemeentecode. Panden over the border get an estimate.
 - **Which labels**: woningen (`Gebouwklasse` W), not expired (`GeldigTot`), no permit calculations (`Status` Vergunningsaanvraag…), newest per verblijfsobject. Labels from before 2021 have no `BAGPandIDs`, so the BAG verblijfsobjecten link them to their pand. Private labels are not in the public file. `A+++++` (NTA 8800:2025) counts as A++++.

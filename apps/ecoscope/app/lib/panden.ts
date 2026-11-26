@@ -22,11 +22,15 @@ export type Pand = {
   bouwlagen: number | null;
   /** 3DBAG `b3_dak_type`; unknown when the 3DBAG could not tell. */
   dak: DakType | null;
+  /** Height in metres from the ground to the highest roof point (3DBAG `b3_h_max` − `b3_h_maaiveld`), 1 decimal. */
+  hoogte: number | null;
   /** Registered EP-Online labels of its woningen (count per class); empty when none is registered. */
   labels: LabelCounts;
   /** The most common registered label, else an estimate from the bouwjaar (`labelGeschat`); null without either. */
   label: EnergieLabel | null;
   labelGeschat: boolean;
+  /** Year the newest registered label was registered; null for an estimate (or KV from before it was stored). */
+  labelJaar: number | null;
   geometry: Polygon | MultiPolygon;
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dominantLabel, estimateLabel, pandLabel, toEnergieLabel } from "./energielabel";
+import { dominantLabel, estimateLabel, pandLabel, readLabels, toEnergieLabel } from "./energielabel";
 import { collectLabels, footprintPoint, inPolygon } from "./energielabel-import";
 
 describe("toEnergieLabel", () => {
@@ -23,10 +23,10 @@ describe("dominantLabel", () => {
 
 describe("pandLabel", () => {
   it("prefers registered labels and estimates from the bouwjaar otherwise", () => {
-    expect(pandLabel({ A: 1 }, 1930)).toEqual({ labels: { A: 1 }, label: "A", labelGeschat: false });
-    expect(pandLabel(undefined, 1930)).toEqual({ labels: {}, label: "F", labelGeschat: true });
+    expect(pandLabel({ counts: { A: 1 }, jaar: 2023 }, 1930)).toEqual({ labels: { A: 1 }, label: "A", labelGeschat: false, labelJaar: 2023 });
+    expect(pandLabel(undefined, 1930)).toEqual({ labels: {}, label: "F", labelGeschat: true, labelJaar: null });
     expect(pandLabel(undefined, 2020)).toMatchObject({ label: "A", labelGeschat: true });
-    expect(pandLabel(undefined, null)).toEqual({ labels: {}, label: null, labelGeschat: false });
+    expect(pandLabel(undefined, null)).toEqual({ labels: {}, label: null, labelGeschat: false, labelJaar: null });
     expect(estimateLabel(1975)).toBe("D");
   });
 });
@@ -55,7 +55,10 @@ describe("collectLabels", () => {
 
   it("counts the newest valid woning label per verblijfsobject, per pand", async () => {
     const labels = await collectLabels(lines, new Set(["pand1", "pand2"]), new Map([["vbo2", ["pand2"]]]), "20261126");
-    expect(labels).toEqual({ pand1: { B: 1, "A++++": 1 }, pand2: { D: 1, "A++++": 1 } });
+    expect(labels).toEqual({
+      pand1: { counts: { B: 1, "A++++": 1 }, jaar: 2025 },
+      pand2: { counts: { D: 1, "A++++": 1 }, jaar: 2025 },
+    });
   });
 
   it("fails without the header", async () => {
@@ -71,5 +74,14 @@ describe("inPolygon", () => {
     expect(inPolygon([5, 3], square)).toBe(false);
     expect(inPolygon([1.5, 1.5], square)).toBe(false);
     expect(footprintPoint(square)).toEqual([2, 2]);
+  });
+});
+
+describe("readLabels", () => {
+  it("reads both the KV with counts only and with the registratiejaar", () => {
+    expect(readLabels({ old: { B: 2 }, current: { counts: { C: 1 }, jaar: 2022 } })).toEqual({
+      old: { counts: { B: 2 }, jaar: null },
+      current: { counts: { C: 1 }, jaar: 2022 },
+    });
   });
 });
