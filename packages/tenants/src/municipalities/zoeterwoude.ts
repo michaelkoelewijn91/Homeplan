@@ -96,4 +96,11 @@ export const zoeterwoude: Municipality = {
     //   Energiebespaarlening van het Warmtefonds.
     schemes: [],
   },
+
+  /** Ecoscope: naam en meta (overige instellingen komen van de standaard-tenant van Ecoscope). */
+  ecoscope: {
+    hosts: ["zoeterwoude.localhost"],
+    brand: { name: "Ecoscope" },
+    meta: { title: "Ecoscope Zoeterwoude", description: "Ecoscope voor de gemeente Zoeterwoude." },
+  },
 };
