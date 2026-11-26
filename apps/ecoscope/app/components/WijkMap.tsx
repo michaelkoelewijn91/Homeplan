@@ -37,10 +37,13 @@ const netherlands: [[number, number], [number, number]] = [
   [50.75, 3.36],
   [53.55, 7.23],
 ];
-/** Fitting the woningen on a large screen never zooms in further than this. */
-const maxAddressZoom = 18;
-/** Clusters until almost street level, outlines from here. */
-const outlineZoom = 19;
+/** Shown around a found address until its woningen are in. */
+const addressZoom = 18;
+/** Zoom levels and clustering as in the SmartTwin cartotheek: clusters below 18, every woning as outline from there. */
+const outlineZoom = 18;
+const maxZoom = 20;
+/** OpenStreetMap has no tiles past this; Leaflet scales them up. */
+const maxTileZoom = 19;
 const fallbackBrand = "#1e5b44";
 /** Outline of every woning; the fill is its energielabel colour. */
 const outlineColor = "#15201a";
@@ -110,10 +113,11 @@ export function WijkMap({
       const css = getComputedStyle(container.current);
       brand.current = css.getPropertyValue("--color-brand").trim() || fallbackBrand;
       for (const label of energieLabels) labelColors.current.set(label, css.getPropertyValue(labelToken[label]).trim());
-      instance = L.map(container.current, { zoomControl: false }).fitBounds(netherlands);
+      instance = L.map(container.current, { zoomControl: false, maxZoom }).fitBounds(netherlands);
       L.control.zoom({ position: "bottomleft", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
+        maxZoom,
+        maxNativeZoom: maxTileZoom,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-bijdragers',
       }).addTo(instance);
       // Stacking: wijk (overlayPane, 400) < woningen.
@@ -143,9 +147,11 @@ export function WijkMap({
           });
         },
       });
+      // Default cluster radius (80px); a cluster click zooms to its woningen, never spiderfies.
       const clusters = L.markerClusterGroup({
         showCoverageOnHover: false,
-        maxClusterRadius: 60,
+        spiderfyOnMaxZoom: false,
+        zoomToBoundsOnClick: true,
         iconCreateFunction: (cluster) => clusterIcon(L, brand.current, cluster.getChildCount()),
       });
       setHandle({ L, map: instance, layers: L.layerGroup().addTo(instance), panden, clusters });
@@ -207,10 +213,11 @@ export function WijkMap({
         for (const pand of result.panden) all.set(pand.id, pand);
         available = availableFilters(all.values());
         draw();
-        // Zoom to every loaded woning, also those the filters hide, so a filter change never moves the map.
+        // Zoom in as far as every loaded woning fits (as the cartotheek does), also those the filters hide, so a
+        // filter change never moves the map.
         if (result.panden.length) {
           const bounds = L.geoJSON(result.panden.map((pand) => pand.geometry)).getBounds();
-          map.fitBounds(bounds, { padding: [40, 40], maxZoom: maxAddressZoom });
+          map.fitBounds(bounds, { padding: [20, 20] });
         }
         setLoaded({ found, ok: true, empty: !result.panden.length });
       })
@@ -345,5 +352,5 @@ function show({ L, map, layers }: Handle, brand: string, found: Found | null) {
     }).addTo(layers);
   }
   // Until the woningen are in; then the map fits them.
-  map.setView([lat, lon], found.kind === "adres" ? maxAddressZoom : 17);
+  map.setView([lat, lon], found.kind === "adres" ? addressZoom : 17);
 }
