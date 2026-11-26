@@ -79,7 +79,7 @@ Until the app runs on its own domain, every municipality has its own Worker at `
    `name` is required: without it wrangler names the Worker `homeplan-<slug>` and the URL changes. Vars are not inherited, so keep all three.
 2. `package.json`: add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI pick up the env from `wrangler.jsonc` automatically).
 3. `pnpm cf-typegen` (updates `worker-configuration.d.ts`, which is committed).
-4. Do the same in `apps/ecoscope` (`wrangler.jsonc` env with `"name": "ecoscope-<slug>"`, `deploy:<slug>` script, `pnpm cf-typegen`). Its URL is `ecoscope-<slug>.<account>.workers.dev`; it needs no secret.
+4. Do the same in `apps/ecoscope` (`wrangler.jsonc` env with `"name": "ecoscope-<slug>"`, `deploy:<slug>` script, `pnpm cf-typegen`). Its URL is `ecoscope-<slug>.<account>.workers.dev`; it needs no secret. Bindings are not inherited either: copy the env's `kv_namespaces` line (`ENERGIELABELS`, same id as the top level) too, or the map has no registered energielabels (`wrangler.test.ts` checks this).
 
 Deploying is outward-facing: only when the user asks.
 
@@ -88,6 +88,15 @@ pnpm deploy:<slug>
 pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>   # the user enters the key; the Worker must exist first
 pnpm build                                                # restore the default build in build/
 ```
+
+Fill its energielabels (the key is in `apps/ecoscope/.env`; outward-facing too, so only when the user asks), from `apps/ecoscope`:
+
+```bash
+pnpm energielabels <slug>            # downloads the EP-Online totaalbestand, writes KV labels:<slug> (remote)
+pnpm energielabels <slug> --local    # the same for `pnpm dev`
+```
+
+It needs the municipality's `gemeentecode`. Check: `pnpm exec wrangler kv key list --binding ENERGIELABELS --remote` lists `labels:<slug>`.
 
 Check `https://<slug>.<account>.workers.dev` (account subdomain: `michaelkoelewijn91`): right huisstijl, and `/api/address?postcode=…&houseNumber=…&houseNumberAddition=` gives a sensible `year`.
 

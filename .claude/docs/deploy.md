@@ -150,4 +150,17 @@ Worker names are prefixed with `ecoscope-` so they don't clash with Homeplan's W
 | `ecoscope-homeplan` (default) | `https://ecoscope-homeplan.michaelkoelewijn91.workers.dev` |
 | `ecoscope-<slug>`             | `https://ecoscope-<slug>.michaelkoelewijn91.workers.dev`   |
 
-So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new env block is `"<slug>": { "name": "ecoscope-<slug>", "vars": { … "TENANT": "<slug>" } }`. Ecoscope uses no secrets (no `EP_ONLINE_API_KEY`).
+So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new env block is `"<slug>": { "name": "ecoscope-<slug>", "vars": { … "TENANT": "<slug>" } }`. Ecoscope uses no secrets (no `EP_ONLINE_API_KEY`: that key is only for the import script, in `apps/ecoscope/.env`).
+
+### Ecoscope energielabels (KV)
+
+Every Ecoscope Worker binds the same KV namespace `ENERGIELABELS` (id `8c19d73880de417dbbec94ef46ea1e3e`, in `wrangler.jsonc`), one key per tenant: `labels:<slug>`. Filled by `pnpm energielabels` (monthly; see the Ecoscope README "Energielabels"), not by a deploy.
+
+Check what is in it:
+
+- Dashboard: dash.cloudflare.com → Storage & Databases → Workers KV → `ENERGIELABELS` → KV Pairs (click a key for the JSON).
+- CLI, from `apps/ecoscope`:
+  - `pnpm exec wrangler kv key list --binding ENERGIELABELS --remote` (the keys)
+  - `pnpm exec wrangler kv key get labels:waddinxveen --binding ENERGIELABELS --remote` (one tenant's labels)
+
+A new import is live without a redeploy (the Worker caches it an hour per isolate). A missing key means every woning gets an estimated label.
