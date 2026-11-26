@@ -17,7 +17,8 @@ export const bouwlagenOptions = ["1", "2", "3", "4+"] as const;
 export type Bouwlagen = (typeof bouwlagenOptions)[number];
 const bouwlagenOption = (bouwlagen: number): Bouwlagen => (bouwlagen >= 4 ? "4+" : (String(bouwlagen) as Bouwlagen));
 
-export const energieLabels = ["A", "B", "C", "D", "E", "F", "G"] as const;
+/** Energielabel classes under NTA 8800 (the method since 2021, as EP-Online registers them), best first. */
+export const energieLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
 export type EnergieLabel = (typeof energieLabels)[number];
 
 export const zonnepanelenOptions = ["alle", "met", "zonder"] as const;

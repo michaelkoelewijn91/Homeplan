@@ -32,6 +32,10 @@
   --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
 
   /* The official EU energy-label scale: the one deliberate exception to the theme tokens. */
+  --color-label-a4: #00592a;
+  --color-label-a3: #006b32;
+  --color-label-a2: #007d38;
+  --color-label-a1: #008a3b;
   --color-label-a: #00963f;
   --color-label-b: #4db848;
   --color-label-c: #bfd730;

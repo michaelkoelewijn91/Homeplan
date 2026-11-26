@@ -19,6 +19,10 @@ const inputClass = `h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-lin
 
 /** Filled swatch per label; full class names so Tailwind sees them. */
 const labelOn: Record<EnergieLabel, string> = {
+  "A++++": "border-label-a4 bg-label-a4 text-white",
+  "A+++": "border-label-a3 bg-label-a3 text-white",
+  "A++": "border-label-a2 bg-label-a2 text-white",
+  "A+": "border-label-a1 bg-label-a1 text-white",
   A: "border-label-a bg-label-a text-white",
   B: "border-label-b bg-label-b text-ink",
   C: "border-label-c bg-label-c text-ink",
@@ -86,7 +90,8 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
 
       <Category title="Energie" active={active.energie} defaultOpen>
         <Group legend="Energielabel">
-          <div className="grid grid-cols-7 gap-1">
+          {/* A+ … A++++ on their own row above A–G, so the seven common classes keep their width. */}
+          <div className="grid grid-cols-28 gap-1">
             {energieLabels.map((label) => {
               const on = filters.labels.includes(label);
               return (
@@ -96,7 +101,9 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
                   aria-pressed={on}
                   aria-label={`Label ${label}`}
                   onClick={() => set({ labels: toggle(filters.labels, label) })}
-                  className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display text-base font-bold transition ${focus} ${
+                  className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display font-bold transition ${focus} ${
+                    label.length > 1 ? "col-span-7 text-sm" : "col-span-4 text-base"
+                  } ${
                     on ? labelOn[label] : "border-dashed border-line-strong bg-white text-muted"
                   }`}
                 >
