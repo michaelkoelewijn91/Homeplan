@@ -32,7 +32,13 @@ export type Filters = {
   oppervlakteTot: string;
   bouwlagen: Bouwlagen[];
   daken: DakType[];
+  /** Whole metres, ground to the highest roof point. */
+  hoogteVan: string;
+  hoogteTot: string;
   labels: EnergieLabel[];
+  /** Year the (newest) label was registered; set, it keeps only registered labels. */
+  labelJaarVan: string;
+  labelJaarTot: string;
   /** Count woningen without a registered label by their estimate (from the bouwjaar); off = registered labels only. */
   geschat: boolean;
   /** Not applied yet: there is no open data on where panels lie. */
@@ -47,7 +53,11 @@ export const defaultFilters: Filters = {
   oppervlakteTot: "",
   bouwlagen: [...bouwlagenOptions],
   daken: [...dakTypes],
+  hoogteVan: "",
+  hoogteTot: "",
   labels: [...energieLabels],
+  labelJaarVan: "",
+  labelJaarTot: "",
   geschat: true,
   zonnepanelen: "alle",
 };
@@ -68,7 +78,10 @@ function inSet<T>(value: T | null, chosen: readonly T[], all: readonly T[]) {
   return value !== null && chosen.includes(value);
 }
 
-type Filterable = Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak" | "label" | "labelGeschat">;
+type Filterable = Pick<
+  Pand,
+  "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak" | "hoogte" | "label" | "labelGeschat" | "labelJaar"
+>;
 
 /** Whether a pand passes the filters the map has data for (all but zonnepanelen). */
 export function matches(pand: Filterable, filters: Filters): boolean {
@@ -78,7 +91,9 @@ export function matches(pand: Filterable, filters: Filters): boolean {
     inRange(pand.oppervlakte, whole(filters.oppervlakteVan), whole(filters.oppervlakteTot)) &&
     inSet(pand.bouwlagen === null ? null : bouwlagenOption(pand.bouwlagen), filters.bouwlagen, bouwlagenOptions) &&
     inSet(pand.dak, filters.daken, dakTypes) &&
+    inRange(pand.hoogte, whole(filters.hoogteVan), whole(filters.hoogteTot)) &&
     inSet(pand.label, filters.labels, energieLabels) &&
+    inRange(pand.labelJaar, year(filters.labelJaarVan), year(filters.labelJaarTot)) &&
     (filters.geschat || (pand.label !== null && !pand.labelGeschat))
   );
 }
@@ -90,8 +105,14 @@ export function activeCounts(filters: Filters) {
       Number(filters.types.length < woningTypes.length) +
       Number(year(filters.bouwjaarVan) !== null || year(filters.bouwjaarTot) !== null) +
       Number(whole(filters.oppervlakteVan) !== null || whole(filters.oppervlakteTot) !== null),
-    gebouw: Number(filters.bouwlagen.length < bouwlagenOptions.length) + Number(filters.daken.length < dakTypes.length),
+    gebouw:
+      Number(filters.bouwlagen.length < bouwlagenOptions.length) +
+      Number(filters.daken.length < dakTypes.length) +
+      Number(whole(filters.hoogteVan) !== null || whole(filters.hoogteTot) !== null),
     energie:
-      Number(filters.labels.length < energieLabels.length) + Number(!filters.geschat) + Number(filters.zonnepanelen !== "alle"),
+      Number(filters.labels.length < energieLabels.length) +
+      Number(year(filters.labelJaarVan) !== null || year(filters.labelJaarTot) !== null) +
+      Number(!filters.geschat) +
+      Number(filters.zonnepanelen !== "alle"),
   };
 }

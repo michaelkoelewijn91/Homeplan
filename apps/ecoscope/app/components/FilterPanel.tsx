@@ -73,6 +73,14 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
             onToggle={(dak) => set({ daken: toggle(filters.daken, dak) })}
           />
         </Group>
+        <Range
+          legend="Hoogte (m)"
+          id="hoogte"
+          maxLength={3}
+          van={filters.hoogteVan}
+          tot={filters.hoogteTot}
+          onChange={(van, tot) => set({ hoogteVan: van, hoogteTot: tot })}
+        />
       </Category>
 
       <Category title="Energie" active={active.energie} defaultOpen>
@@ -112,6 +120,14 @@ export function FilterPanel({ filters, onChange }: { filters: Filters; onChange:
             </span>
           </label>
         </Group>
+        <Range
+          legend="Label geregistreerd in"
+          id="label-jaar"
+          maxLength={4}
+          van={filters.labelJaarVan}
+          tot={filters.labelJaarTot}
+          onChange={(van, tot) => set({ labelJaarVan: van, labelJaarTot: tot })}
+        />
         <Group legend="Zonnepanelen">
           <div className="grid grid-cols-3 gap-0.5 rounded-full bg-surface-strong p-[3px]">
             {zonnepanelenOptions.map((option) => {

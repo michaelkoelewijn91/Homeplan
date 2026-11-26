@@ -52,10 +52,13 @@ export async function collectLabels(
   if (!columns) throw new Error("No EP-Online header found (Energieklasse, BAGPandIDs)");
 
   const byPand: LabelsByPand = {};
-  for (const { label, panden } of byVbo.values()) {
+  for (const { label, panden, registered } of byVbo.values()) {
+    const jaar = /^\d{4}/.test(registered) ? Number(registered.slice(0, 4)) : null;
     for (const pand of panden) {
-      const counts = (byPand[pand] ??= {});
-      counts[label] = (counts[label] ?? 0) + 1;
+      const entry = (byPand[pand] ??= { counts: {}, jaar: null });
+      entry.counts[label] = (entry.counts[label] ?? 0) + 1;
+      // The newest registration of the pand's woningen.
+      if (jaar !== null && (entry.jaar === null || jaar > entry.jaar)) entry.jaar = jaar;
     }
   }
   return byPand;

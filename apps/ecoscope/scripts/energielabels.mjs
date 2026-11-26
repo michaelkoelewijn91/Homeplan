@@ -139,7 +139,7 @@ const all = await collectLabels(csvLines(path), new Set([...pandIds.values()].fl
 for (const m of tenants) {
   const ids = pandIds.get(m.slug);
   const labels = Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
-  const woningen = Object.values(labels).reduce((sum, counts) => sum + Object.values(counts).reduce((a, b) => a + b, 0), 0);
+  const woningen = Object.values(labels).reduce((sum, { counts }) => sum + Object.values(counts).reduce((a, b) => a + b, 0), 0);
   const out = join(outDir, `${m.slug}.json`);
   await writeFile(out, JSON.stringify(labels));
   console.log(`${m.slug}: ${Object.keys(labels).length} panden, ${woningen} labels → ${out}`);

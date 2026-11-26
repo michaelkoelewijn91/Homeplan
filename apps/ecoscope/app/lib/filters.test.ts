@@ -6,17 +6,19 @@ import type { Pand } from "~/lib/panden";
 const with_ = (patch: Partial<Filters>): Filters => ({ ...defaultFilters, ...patch });
 const pand = (
   patch: Partial<Pand> = {},
-): Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak" | "label" | "labelGeschat"> => ({
+): Pick<Pand, "type" | "bouwjaar" | "oppervlakte" | "bouwlagen" | "dak" | "hoogte" | "label" | "labelGeschat" | "labelJaar"> => ({
   type: "tussenwoning",
   bouwjaar: 1990,
   oppervlakte: 120,
   bouwlagen: 2,
   dak: "schuin",
+  hoogte: 9.2,
   label: "C",
   labelGeschat: false,
+  labelJaar: 2023,
   ...patch,
 });
-const unknown = pand({ bouwjaar: null, oppervlakte: null, bouwlagen: null, dak: null, label: null });
+const unknown = pand({ bouwjaar: null, oppervlakte: null, bouwlagen: null, dak: null, hoogte: null, label: null, labelJaar: null });
 
 describe("matches", () => {
   it("filters on energielabel and drops unknown labels once a class is left out", () => {
@@ -79,6 +81,22 @@ describe("matches", () => {
     expect(matches(pand({ dak: "schuin" }), filters)).toBe(false);
     expect(matches(pand({ dak: null }), filters)).toBe(false);
   });
+
+  it("filters on hoogte in whole metres", () => {
+    const filters = with_({ hoogteVan: "6", hoogteTot: "10" });
+    expect(matches(pand({ hoogte: 9.2 }), filters)).toBe(true);
+    expect(matches(pand({ hoogte: 5.9 }), filters)).toBe(false);
+    expect(matches(pand({ hoogte: 12 }), filters)).toBe(false);
+    expect(matches(pand({ hoogte: null }), filters)).toBe(false);
+  });
+
+  it("filters on the label's registratiejaar, which drops estimated labels", () => {
+    const filters = with_({ labelJaarVan: "2022" });
+    expect(matches(pand({ labelJaar: 2023 }), filters)).toBe(true);
+    expect(matches(pand({ labelJaar: 2019 }), filters)).toBe(false);
+    expect(matches(pand({ label: "D", labelGeschat: true, labelJaar: null }), filters)).toBe(false);
+    expect(matches(pand({ labelJaar: 2019 }), with_({ labelJaarTot: "2020" }))).toBe(true);
+  });
 });
 
 describe("activeCounts", () => {
@@ -89,5 +107,6 @@ describe("activeCounts", () => {
         with_({ types: ["appartement"], bouwjaarTot: "2000", oppervlakteVan: "50", daken: ["plat"], zonnepanelen: "met" }),
       ),
     ).toEqual({ woning: 3, gebouw: 1, energie: 1 });
+    expect(activeCounts(with_({ hoogteTot: "12", labelJaarVan: "2021" }))).toEqual({ woning: 0, gebouw: 1, energie: 1 });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bboxAround, classify } from "./panden";
-import { isResidential } from "./panden.server";
+import { heightOf, isResidential } from "./panden.server";
 
 describe("bboxAround", () => {
   // Two addresses at 2742GC (Waddinxveen).
@@ -69,5 +69,14 @@ describe("classify", () => {
   it("counts footprints within 0.3 m as touching", () => {
     expect(classify([block("a", 0), block("b", 6.2)]).get("a")).toBe("twee-onder-een-kap");
     expect(classify([block("a", 0), block("b", 6.5)]).get("a")).toBe("vrijstaand");
+  });
+});
+
+describe("heightOf", () => {
+  it("is the highest roof point above the ground, 1 decimal", () =>
+    expect(heightOf({ b3_h_max: 4.14558696746826, b3_h_maaiveld: -5.06099987030029 })).toBe(9.2));
+  it("is null when unknown or implausible", () => {
+    expect(heightOf({ b3_h_max: null, b3_h_maaiveld: 0 })).toBeNull();
+    expect(heightOf({ b3_h_max: 1, b3_h_maaiveld: 2 })).toBeNull();
   });
 });

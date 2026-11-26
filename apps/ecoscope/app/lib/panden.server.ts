@@ -52,8 +52,20 @@ type VboFeature = {
 type Bbox = [number, number, number, number];
 
 type Bag3dFeature = {
-  properties: { identificatie: string; b3_bouwlagen: number | null; b3_dak_type: string | null };
+  properties: {
+    identificatie: string;
+    b3_bouwlagen: number | null;
+    b3_dak_type: string | null;
+    b3_h_max: number | null;
+    b3_h_maaiveld: number | null;
+  };
 };
+
+/** Ground to highest roof point in metres, 1 decimal; null when unknown or implausible. */
+export function heightOf({ b3_h_max: top, b3_h_maaiveld: ground }: Pick<Bag3dFeature["properties"], "b3_h_max" | "b3_h_maaiveld">) {
+  if (top == null || ground == null || top <= ground) return null;
+  return Math.round((top - ground) * 10) / 10;
+}
 
 /** Copy of Homeplan's `isResidential` (apps don't import from each other); keep the two in step. */
 export const isResidential = (gebruiksdoel: string | null) => gebruiksdoel?.split(",").includes("woonfunctie") ?? false;
@@ -108,17 +120,21 @@ async function verblijfsobjecten(bbox: Bbox) {
   return { pandOf, oppervlaktes };
 }
 
-/** Bouwlagen and daktype per pand id. Never rejects: without it the map still works. */
-async function bag3d(bbox: Bbox): Promise<Map<string, { bouwlagen: number | null; dak: DakType | null }>> {
+/** Bouwlagen, daktype and hoogte per pand id. Never rejects: without it the map still works. */
+async function bag3d(bbox: Bbox): Promise<Map<string, { bouwlagen: number | null; dak: DakType | null; hoogte: number | null }>> {
   try {
     const panden = await features<Bag3dFeature>(bag3dWfs, "BAG3D:lod12", bbox, {
-      propertyName: "identificatie,b3_bouwlagen,b3_dak_type",
+      propertyName: "identificatie,b3_bouwlagen,b3_dak_type,b3_h_max,b3_h_maaiveld",
     });
     return new Map(
       panden.map(({ properties }) => [
         // `NL.IMBAG.Pand.0637100000141064` → the BAG identificatie.
         properties.identificatie.replace(/^NL\.IMBAG\.Pand\./, ""),
-        { bouwlagen: properties.b3_bouwlagen || null, dak: dakTypes[properties.b3_dak_type ?? ""] ?? null },
+        {
+          bouwlagen: properties.b3_bouwlagen || null,
+          dak: dakTypes[properties.b3_dak_type ?? ""] ?? null,
+          hoogte: heightOf(properties),
+        },
       ]),
     );
   } catch (error) {
@@ -128,7 +144,7 @@ async function bag3d(bbox: Bbox): Promise<Map<string, { bouwlagen: number | null
 }
 
 /** A pand before its energielabel is added (the labels differ per tenant; the BAG part is cached per scope). */
-type BagPand = Omit<Pand, "labels" | "label" | "labelGeschat">;
+type BagPand = Omit<Pand, "labels" | "label" | "labelGeschat" | "labelJaar">;
 
 /** The residential panden of a scope: those holding its addresses (only within the gemeente, for a postcode). */
 async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise<BagPand[]> {
@@ -177,6 +193,7 @@ async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise
       oppervlakte: areas.get(id) ?? null,
       bouwlagen: heights.get(id)?.bouwlagen ?? null,
       dak: heights.get(id)?.dak ?? null,
+      hoogte: heights.get(id)?.hoogte ?? null,
       geometry,
     });
   }
