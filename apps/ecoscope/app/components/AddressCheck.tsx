@@ -1,24 +1,39 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import { addressLookupPath, addressQuerySchema, formatPostcode, type AddressQuery, type AddressResult } from "~/lib/address-lookup";
+import {
+  addressLookupPath,
+  addressSearchSchema,
+  addressSuggestPath,
+  type AddressResult,
+  type AddressSuggestion,
+  type SuggestResult,
+} from "~/lib/address-lookup";
 
 type Found = Extract<AddressResult, { status: "found" }>;
-type Errors = Partial<Record<keyof AddressQuery, string>>;
 
-const empty: AddressQuery = { postcode: "", houseNumber: "", houseNumberAddition: "" };
-const inputClass =
-  "h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-white px-3 text-[15px] font-medium text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-[invalid=true]:border-danger";
+const suggestDelayMs = 200;
+const minSuggestLength = 2;
 
-/** Postcode + huisnummer check: finds the address and its CBS wijk (via /api/address) and passes it to the map. */
+/**
+ * One "Zoek op adres of postcode" field (a combobox): suggests addresses and postcodes (via /api/address/suggest)
+ * while typing, then finds the chosen one and its CBS wijk (via /api/address) and passes it to the map.
+ * Submitting without choosing looks up the best match for the typed text.
+ */
 export function AddressCheck({ onFound }: { onFound: (result: Found | null) => void }) {
   const fetcher = useFetcher<AddressResult>();
-  const [values, setValues] = useState(empty);
-  const [errors, setErrors] = useState<Errors>({});
-  // Hidden again once the address is edited, so an old answer never sits next to a new address.
+  const suggest = useFetcher<SuggestResult>();
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string>();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  // Hidden again once the text is edited, so an old answer never sits next to a new search.
   const [showResult, setShowResult] = useState(false);
   const loading = fetcher.state !== "idle";
   const result = showResult && !loading ? fetcher.data : undefined;
+  const suggestions = suggest.data?.status === "ok" ? suggest.data.suggestions : [];
+  const expanded = open && suggestions.length > 0;
 
   useEffect(() => {
     if (fetcher.data) onFound(fetcher.data.status === "found" ? fetcher.data : null);
@@ -26,60 +41,125 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.data]);
 
-  const check = () => {
-    const parsed = addressQuerySchema.safeParse(values);
-    if (!parsed.success) {
-      const next: Errors = {};
-      for (const issue of parsed.error.issues) next[issue.path[0] as keyof AddressQuery] ??= issue.message;
-      setErrors(next);
-      return;
-    }
-    setErrors({});
+  useEffect(() => {
+    const text = query.trim();
+    if (!open || text.length < minSuggestLength) return;
+    const timer = setTimeout(() => void suggest.load(addressSuggestPath(text)), suggestDelayMs);
+    return () => clearTimeout(timer);
+    // `suggest` changes identity on every load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, open]);
+
+  const lookup = (by: { id: string } | { q: string }) => {
+    setOpen(false);
+    setActive(-1);
     setShowResult(true);
-    void fetcher.load(addressLookupPath(parsed.data));
+    void fetcher.load(addressLookupPath(by));
   };
 
-  const field = (name: keyof AddressQuery) => ({
-    id: name,
-    name,
-    value: values[name],
-    "aria-invalid": Boolean(errors[name]),
-    "aria-describedby": errors[name] ? `${name}-error` : undefined,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-      setValues((current) => ({ ...current, [name]: event.target.value }));
-      setErrors((current) => ({ ...current, [name]: undefined }));
-      setShowResult(false);
-    },
-  });
+  const choose = (suggestion: AddressSuggestion) => {
+    setQuery(suggestion.label);
+    setError(undefined);
+    lookup({ id: suggestion.id });
+  };
+
+  const submit = () => {
+    if (expanded && active >= 0) return choose(suggestions[active]);
+    const parsed = addressSearchSchema.safeParse(query);
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
+    setError(undefined);
+    lookup({ q: parsed.data });
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!expanded) return setOpen(true);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      // Cycles through -1 (the typed text) and every suggestion.
+      const slots = suggestions.length + 1;
+      setActive((current) => ((current + 1 + step + slots) % slots) - 1);
+    } else if (event.key === "Escape" && expanded) {
+      event.preventDefault();
+      setOpen(false);
+      setActive(-1);
+    }
+  };
 
   return (
     <form
       noValidate
+      role="search"
       aria-label="Zoek een adres"
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        check();
+        submit();
       }}
     >
-      <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)] items-start gap-2">
-        <Field label="Postcode" name="postcode" error={errors.postcode}>
-          <input
-            {...field("postcode")}
-            className={inputClass}
-            placeholder="1234 AB"
-            autoComplete="postal-code"
-            maxLength={7}
-            spellCheck={false}
-            onBlur={() => setValues((current) => ({ ...current, postcode: formatPostcode(current.postcode) }))}
-          />
-        </Field>
-        <Field label="Huisnummer" name="houseNumber" error={errors.houseNumber}>
-          <input {...field("houseNumber")} className={inputClass} placeholder="12" inputMode="numeric" maxLength={5} />
-        </Field>
-        <Field label="Toevoeging" name="houseNumberAddition" error={errors.houseNumberAddition}>
-          <input {...field("houseNumberAddition")} className={inputClass} placeholder="A" maxLength={6} spellCheck={false} />
-        </Field>
+      <div className="relative">
+        <label htmlFor="address-search" className="mb-1.5 block text-[13px] font-semibold text-muted-strong">
+          Zoek op adres of postcode
+        </label>
+        <input
+          id="address-search"
+          name="q"
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "address-search-error" : undefined}
+          value={query}
+          placeholder="Bijv. Hazelaarzoom 4, Zoetermeer of 2719 HV"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={100}
+          className="h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-white px-3 text-[15px] font-medium text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-[invalid=true]:border-danger"
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setError(undefined);
+            setShowResult(false);
+            setOpen(true);
+            setActive(-1);
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={() => setOpen(false)}
+        />
+        {expanded && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Suggesties"
+            className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-[14px] border border-line bg-white py-1 shadow-lg"
+          >
+            {suggestions.map((suggestion, index) => (
+              <li
+                key={suggestion.id}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === active}
+                className="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-[14px] text-ink aria-selected:bg-surface"
+                // mousedown, not click: it runs before the input's blur closes the list.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  choose(suggestion);
+                }}
+                onMouseEnter={() => setActive(index)}
+              >
+                <span className="min-w-0 truncate">{suggestion.label}</span>
+                {suggestion.kind === "postcode" && <span className="shrink-0 text-[12px] text-muted">postcode</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && (
+          <p id="address-search-error" className="mt-1 text-sm text-danger">
+            {error}
+          </p>
+        )}
       </div>
       <button
         type="submit"
@@ -94,36 +174,6 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
   );
 }
 
-function Field({
-  label,
-  name,
-  error,
-  className,
-  children,
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <label htmlFor={name} className="mb-1.5 block text-[13px] font-semibold text-muted-strong">
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p id={`${name}-error`} className="mt-1 text-sm text-danger">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-const list = new Intl.ListFormat("nl-NL", { type: "disjunction" });
-
 function LookupNote({ result }: { result: AddressResult }) {
   const warning = "rounded-[14px] border border-notice-line bg-notice p-3 text-sm text-notice-ink";
   switch (result.status) {
@@ -137,14 +187,7 @@ function LookupNote({ result }: { result: AddressResult }) {
         </p>
       );
     case "not-found":
-      return (
-        <p className={warning}>
-          We vinden dit adres niet.{" "}
-          {result.additions.length
-            ? `Bedoel je toevoeging ${list.format(result.additions)}?`
-            : "Controleer de postcode en het huisnummer."}
-        </p>
-      );
+      return <p className={warning}>We vinden dit adres niet. Controleer de spelling of zoek op postcode.</p>;
     default:
       return <p className={warning}>Het adres opzoeken lukt nu niet. Probeer het later opnieuw.</p>;
   }
