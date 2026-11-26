@@ -1,7 +1,17 @@
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
 
-import { energieVoor, maatregelNamen, planModelFor, type Energie, type EnergieStand } from "~/lib/energie";
+import { glassTypes, heatingTypes, roofLevels, ventilationTypes, cookingTypes, type ScoreStatus } from "@sustainability/homescan";
+
+import {
+  energieVoor,
+  maatregelNamen,
+  planModelFor,
+  staatNamen,
+  type Bouwdelen,
+  type Energie,
+  type EnergieStand,
+} from "~/lib/energie";
 import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
 import { dakTypeLabels, woningTypeLabels } from "~/lib/filters";
 import { pandDetailPath, wozSummary, type PandDetail, type PandDetailResult } from "~/lib/pand-detail";
@@ -86,6 +96,8 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
           <Fact label="Hoogte" value={pand.hoogte ? `${decimal.format(pand.hoogte)} m` : "Onbekend"} />
           <LabelFact pand={pand} />
         </dl>
+
+        {energie && <BouwdelenSection bouwdelen={energie.bouwdelen} apartment={pand.woningen > 1} />}
 
         {energie && <EnergieSections energie={energie} apartment={pand.woningen > 1} />}
 
@@ -192,6 +204,111 @@ function Details({ pand, detail }: { pand: SelectedPand; detail: PandDetail }) {
         </Section>
       )}
     </div>
+  );
+}
+
+const m2 = (value: number) => `${decimal.format(value)} m²`;
+
+/** Traffic-light colour per score, like Homeplan's score step. */
+const statusDot: Record<ScoreStatus, string> = {
+  poor: "bg-label-f",
+  fair: "bg-label-e",
+  good: "bg-label-b",
+  none: "bg-line-strong",
+};
+
+type Onderdeel = { naam: string; staat: string; status: ScoreStatus; extra?: [string, React.ReactNode][] };
+
+/** Every building part and installation, grouped like a cartotheek: state and area as the model assumes them. */
+function BouwdelenSection({ bouwdelen: b, apartment }: { bouwdelen: Bouwdelen; apartment: boolean }) {
+  const isolatie = (naam: string, deel: Bouwdelen["gevel" | "vloer" | "platDak" | "schuinDak"], extra: [string, React.ReactNode][] = []): Onderdeel | null =>
+    deel.staat === "absent" || deel.oppervlakte <= 0
+      ? null
+      : { naam, staat: staatNamen.isolatie[deel.staat], status: roofLevels[deel.staat], extra: [["Oppervlakte", m2(deel.oppervlakte)], ...extra] };
+  const glas = (naam: string, deel: Bouwdelen["glasBeneden"]): Onderdeel | null =>
+    deel.oppervlakte <= 0 ? null : { naam, staat: staatNamen.glas[deel.staat], status: glassTypes[deel.staat], extra: [["Oppervlakte", m2(deel.oppervlakte)]] };
+  const panelen: [string, React.ReactNode][] =
+    b.panelen.aantal > 0 ? [["Zonnepanelen die passen", `${b.panelen.aantal} (${number.format(b.panelen.wp)} Wp)`]] : [];
+  const dakPanelen = b.platDak.staat !== "absent" && b.schuinDak.staat !== "absent" ? [] : panelen;
+
+  const groepen: { titel: string; onderdelen: (Onderdeel | null)[]; noot?: string }[] = [
+    {
+      titel: "Gevels en wanden",
+      onderdelen: [
+        isolatie("Gevel", b.gevel),
+        glas(b.glasBoven.oppervlakte > 0 ? "Glas begane grond (leefruimte)" : "Glas", b.glasBeneden),
+        glas("Glas verdieping (slaapruimte)", b.glasBoven),
+      ],
+    },
+    {
+      titel: "Daken",
+      onderdelen: [isolatie("Plat dak", b.platDak, dakPanelen), isolatie("Schuin dak", b.schuinDak, dakPanelen)],
+      noot:
+        b.platDak.staat !== "absent" && b.schuinDak.staat !== "absent" && b.panelen.aantal > 0
+          ? `Samen passen er zo'n ${b.panelen.aantal} zonnepanelen op (${number.format(b.panelen.wp)} Wp).`
+          : apartment
+            ? "Het dak hoort bij het gebouw, niet bij een woning."
+            : undefined,
+    },
+    {
+      titel: "Begane grondvloer",
+      onderdelen: [isolatie("Vloer", b.vloer)],
+      noot: apartment ? "De vloer hoort bij het gebouw, niet bij een woning." : undefined,
+    },
+    {
+      titel: "Installaties",
+      onderdelen: [
+        { naam: "Verwarming", staat: staatNamen.verwarming[b.verwarming], status: heatingTypes[b.verwarming] },
+        { naam: "Warm water", staat: staatNamen.warmWater[b.verwarming], status: heatingTypes[b.verwarming] },
+        { naam: "Ventilatie", staat: staatNamen.ventilatie[b.ventilatie], status: ventilationTypes[b.ventilatie] },
+        { naam: "Koken", staat: staatNamen.koken[b.koken], status: cookingTypes[b.koken] },
+        { naam: "Zonnepanelen", staat: "Geen", status: "none" },
+      ],
+    },
+  ];
+
+  return (
+    <Section title="Bouwdelen">
+      {groepen.map(({ titel, onderdelen, noot }) => {
+        const zichtbaar = onderdelen.filter((onderdeel): onderdeel is Onderdeel => onderdeel !== null);
+        return (
+          <div key={titel} className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-semibold tracking-[0.02em] text-muted-strong uppercase">{titel}</h3>
+            {zichtbaar.length === 0 ? (
+              <p className="text-sm text-muted">{noot ?? "Niet aanwezig."}</p>
+            ) : (
+              <>
+                <ul className="flex flex-col gap-1.5">
+                  {zichtbaar.map(({ naam, staat, status, extra }) => (
+                    <li key={naam} className="flex flex-col gap-1 rounded-xl bg-surface px-3 py-2.5 text-sm">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="font-semibold">{naam}</span>
+                        <span className="flex shrink-0 items-center gap-1.5 text-right font-medium whitespace-nowrap">
+                          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${statusDot[status]}`} />
+                          {staat}
+                        </span>
+                      </span>
+                      {extra?.map(([label, value]) => (
+                        <span key={label} className="flex justify-between gap-3 text-[13px] text-muted-strong">
+                          <span>{label}</span>
+                          <span className="tabular-nums">{value}</span>
+                        </span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+                {noot && zichtbaar.length > 0 && !apartment && <p className="text-xs text-muted">{noot}</p>}
+              </>
+            )}
+          </div>
+        );
+      })}
+      <p className="text-xs text-muted">
+        {apartment ? "Voor een gemiddelde woning in dit gebouw. " : ""}
+        Aangenomen op basis van bouwjaar, woningtype, oppervlakte en energielabel, met het rekenmodel van de
+        Energiecheck; geen opname ter plekke. Oppervlakten zijn een grove schatting.
+      </p>
+    </Section>
   );
 }
 

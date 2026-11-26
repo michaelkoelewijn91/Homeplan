@@ -40,6 +40,21 @@ describe("energieVoor", () => {
     }
   });
 
+  it("lists the building parts the model assumes, with their areas", () => {
+    const { bouwdelen } = energie;
+    // A 1965 hoekwoning: uninsulated facade and floor, limited roof insulation, a pitched roof only, a gas boiler.
+    expect(bouwdelen.gevel.staat).toBe("none");
+    expect(bouwdelen.vloer.staat).toBe("none");
+    expect(bouwdelen.schuinDak.staat).toBe("limited");
+    expect(bouwdelen.platDak).toEqual({ staat: "absent", oppervlakte: 0 });
+    expect(bouwdelen.verwarming).toBe("boiler");
+    for (const deel of [bouwdelen.gevel, bouwdelen.vloer, bouwdelen.schuinDak, bouwdelen.glasBeneden, bouwdelen.glasBoven]) {
+      expect(deel.oppervlakte).toBeGreaterThan(0);
+    }
+    expect(bouwdelen.panelen.aantal).toBeGreaterThan(0);
+    expect(bouwdelen.panelen.wp).toBe(bouwdelen.panelen.aantal * 430);
+  });
+
   it("takes the default packages for a tenant without Homeplan", () => {
     expect(planModelFor("default").packages.map(({ id }) => id)).toEqual(["basis", "warmtepomp"]);
   });
