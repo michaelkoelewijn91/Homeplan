@@ -216,19 +216,39 @@ function EnergieSections({ energie: { nu, scenarios }, apartment }: { energie: E
       </Section>
 
       <Section title="Verbeteren">
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {scenarios.map((scenario) => (
-            <li key={scenario.id} className="flex flex-col gap-3 rounded-2xl bg-surface px-3.5 py-3">
-              <div className="flex items-center justify-between gap-3">
+            <li key={scenario.id}>
+              <details className="group/pakket rounded-2xl bg-surface">
+              <summary
+                className={`flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 hover:bg-line-soft [&::-webkit-details-marker]:hidden ${focus}`}
+              >
                 <h3 className="text-[15px] leading-snug font-semibold">{nl(scenario.naam)}</h3>
-                <span className="flex shrink-0 items-center gap-1" aria-label={`Label ${nu.label} wordt ${scenario.label}`}>
-                  <LabelBadge label={nu.label} />
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="text-muted">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="flex items-center gap-1" aria-label={`Label ${nu.label} wordt ${scenario.label}`}>
+                    <LabelBadge label={nu.label} />
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="text-muted">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                    <LabelBadge label={scenario.label} />
+                  </span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="text-muted transition-transform group-open/pakket:rotate-180"
+                  >
+                    <path d="m6 9 6 6 6-6" />
                   </svg>
-                  <LabelBadge label={scenario.label} />
                 </span>
-              </div>
+              </summary>
+              <div className="flex flex-col gap-3 px-3.5 pt-1 pb-3">
               <Rows
                 rows={[
                   ["Besparing", perJaar(scenario.besparing)],
@@ -247,6 +267,8 @@ function EnergieSections({ energie: { nu, scenarios }, apartment }: { energie: E
                   ))}
                 </ul>
               </div>
+              </div>
+              </details>
             </li>
           ))}
         </ul>
