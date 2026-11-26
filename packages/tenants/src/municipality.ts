@@ -1,9 +1,18 @@
-import type { BaseTenant, ThemeColors } from "./schema";
+import type { AppTenantConfig, BaseTenant, ThemeColors } from "./schema";
+
+/** The apps that read tenant settings from a municipality file. */
+export const apps = ["homeplan", "ecoscope"] as const;
+export type App = (typeof apps)[number];
 
 /**
- * What every app shows the same for a municipality: logo, favicon, house style, energy desk and footer.
- * Assets live in packages/tenants/assets/<slug>/ and are served at /tenants/<slug>/ (see `tenantAssets()`).
- * `createDefineTenant` merges it between the app's default tenant and the app's own tenant file (same slug).
+ * All configuration of one municipality, for every app.
+ *
+ * - Root level: what every app shows the same (logo, favicon, house style, energy desk, footer, consent).
+ *   Assets live in packages/tenants/assets/<slug>/ and are served at /tenants/<slug>/ (see `tenantAssets()`).
+ * - `homeplan` / `ecoscope`: that app's own settings (hosts, name, meta, app-only fields); leave one out and the
+ *   municipality is not offered in that app.
+ *
+ * `createDefineTenant` merges: the app's default tenant → the root level → the app's section.
  */
 export type Municipality = {
   slug: string;
@@ -13,4 +22,4 @@ export type Municipality = {
   /** colours not listed (danger, notice) keep the default theme */
   theme: { colors: Partial<ThemeColors>; fonts: BaseTenant["theme"]["fonts"] };
   copy: Partial<BaseTenant["copy"]>;
-};
+} & { [A in App]?: AppTenantConfig };

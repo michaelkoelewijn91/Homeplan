@@ -95,6 +95,17 @@ describe("defineTenant", () => {
     expect(t.packages).toHaveLength(1);
   });
 
+  it("rejects unknown keys, e.g. a typo", () => {
+    expect(() => defineTenant({ slug: "x", hosts: [], brand: { name: "X" }, copy: { homeIntr: "Hoi" } } as never)).toThrow(
+      /copy\.homeIntr: onbekende instelling/,
+    );
+  });
+
+  it("merges a package with a default package's id over that package", () => {
+    const t = defineTenant({ slug: "x", hosts: [], brand: { name: "X" }, packages: [{ id: "warmtepomp", recommendWhen: null }] as never });
+    expect(t.packages[0]).toMatchObject({ id: "warmtepomp", recommendWhen: null, required: expect.arrayContaining(["hp"]) });
+  });
+
   it("merges deeply over the default tenant", () => {
     const t = defineTenant({ slug: "x", hosts: [], brand: { name: "X" }, calc: { solar: { costFixed: 1 } } });
     expect(t.calc.solar.costFixed).toBe(1);

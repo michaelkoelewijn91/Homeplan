@@ -105,3 +105,17 @@ export type DeepPartial<T> = T extends readonly unknown[]
  * Objects are merged deeply; arrays (hosts, steps, schemes, footer links) replace the default.
  */
 export type TenantOverride<T extends BaseTenant> = DeepPartial<T> & Pick<T, "slug" | "hosts"> & { brand: { name: string } };
+
+/** Like `DeepPartial`, but every object also accepts keys the base tenant does not know (an app's own fields). */
+type OpenPartial<T> = T extends readonly unknown[]
+  ? T | unknown[]
+  : T extends object
+    ? { [K in keyof T]?: OpenPartial<T[K]> } & { [key: string]: unknown }
+    : T;
+
+/**
+ * One app's settings for a municipality (`homeplan` / `ecoscope` in municipalities/<slug>.ts): only what differs from that
+ * app's default tenant. The shared fields are typed here; app-only fields (Homeplan's `calc`, `steps`, `schemes`, …)
+ * are checked by the app's own schema when it builds the tenant, and unknown keys are rejected there.
+ */
+export type AppTenantConfig = OpenPartial<Omit<BaseTenant, "slug" | "hosts">> & { hosts: string[]; brand: { name: string } };
