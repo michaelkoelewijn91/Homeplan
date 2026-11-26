@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCounts, defaultFilters, matches, type Filters } from "~/lib/filters";
+import { activeCounts, defaultFilters, matches, rangeBounds, type Filters } from "~/lib/filters";
 import type { Pand } from "~/lib/panden";
 
 const with_ = (patch: Partial<Filters>): Filters => ({ ...defaultFilters, ...patch });
@@ -108,5 +108,26 @@ describe("activeCounts", () => {
       ),
     ).toEqual({ woning: 3, gebouw: 1, energie: 1 });
     expect(activeCounts(with_({ hoogteTot: "12", labelJaarVan: "2021" }))).toEqual({ woning: 0, gebouw: 1, energie: 1 });
+  });
+});
+
+describe("rangeBounds", () => {
+  it("spans the known values, widened to whole steps", () => {
+    const bounds = rangeBounds([
+      { bouwjaar: 1932, oppervlakte: 63, hoogte: 5.4, labelJaar: 2015 },
+      { bouwjaar: 2011, oppervlakte: 211, hoogte: 14.2, labelJaar: 2024 },
+      { bouwjaar: null, oppervlakte: null, hoogte: null, labelJaar: null },
+    ]);
+    expect(bounds).toEqual({
+      bouwjaar: { min: 1932, max: 2011, step: 1 },
+      oppervlakte: { min: 60, max: 215, step: 5 },
+      hoogte: { min: 5, max: 15, step: 1 },
+      labelJaar: { min: 2015, max: 2024, step: 1 },
+    });
+  });
+
+  it("has no bounds without two distinct values", () => {
+    expect(rangeBounds([])).toEqual({ bouwjaar: null, oppervlakte: null, hoogte: null, labelJaar: null });
+    expect(rangeBounds([{ bouwjaar: 1990, oppervlakte: null, hoogte: null, labelJaar: null }]).bouwjaar).toBeNull();
   });
 });

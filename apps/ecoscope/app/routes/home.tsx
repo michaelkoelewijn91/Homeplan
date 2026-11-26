@@ -60,7 +60,7 @@ export default function Home() {
             Wis alles
           </button>
         </div>
-        <FilterPanel filters={filters} onChange={setFilters} />
+        <FilterPanel filters={filters} ranges={count?.ranges ?? null} onChange={setFilters} />
 
         {(copy.help || copy.footer.text || copy.footer.links.length > 0) && (
           <footer className="mt-auto flex flex-col gap-3 px-6 pt-8 pb-6 text-[13px] text-muted">

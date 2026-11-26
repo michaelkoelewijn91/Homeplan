@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
 import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
-import { matches, type Filters } from "~/lib/filters";
+import { matches, rangeBounds, type Filters, type RangeBounds } from "~/lib/filters";
 import { pandenPath, type Pand, type PandenResult } from "~/lib/panden";
 import { useTenant } from "~/tenants/context";
 
@@ -18,7 +18,8 @@ type PandProps = Omit<Pand, "geometry">;
 /** The clicked woning, as the map knows it. */
 export type SelectedPand = PandProps;
 /** Loaded woningen and how many of them pass the filters. */
-export type PandenCount = { shown: number; loaded: number };
+/** Woningen shown and loaded, and the slider bounds of the loaded ones. */
+export type PandenCount = { shown: number; loaded: number; ranges: RangeBounds };
 type Handle = {
   L: typeof import("leaflet");
   map: LeafletMap;
@@ -170,6 +171,7 @@ export function WijkMap({
       map.addLayer(detailed ? panden : clusters);
     };
     const all = new Map<string, Pand>();
+    let ranges = rangeBounds([]);
     const controller = new AbortController();
 
     // Rebuilt as a whole: once loaded and on every filter change.
@@ -194,7 +196,7 @@ export function WijkMap({
         );
       }
       clusters.addLayers(markers);
-      count.current({ shown: markers.length, loaded: all.size });
+      count.current({ shown: markers.length, loaded: all.size, ranges });
     };
     redraw.current = draw;
 
@@ -203,6 +205,7 @@ export function WijkMap({
         const result = (await response.json()) as PandenResult;
         if (result.status !== "ok") throw new Error(`Panden: ${result.status}`);
         for (const pand of result.panden) all.set(pand.id, pand);
+        ranges = rangeBounds(all.values());
         draw();
         // Zoom to every loaded woning, also those the filters hide, so a filter change never moves the map.
         if (result.panden.length) {
