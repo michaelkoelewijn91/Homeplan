@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addressSearchSchema, locationIdSchema } from "./address-lookup";
-import { cleanQuery, parsePoint } from "./address-lookup.server";
+import { cleanQuery, parsePoint } from "./locatieserver.server";
 
 describe("addressSearchSchema", () => {
   it("accepts an address or postcode", () => {

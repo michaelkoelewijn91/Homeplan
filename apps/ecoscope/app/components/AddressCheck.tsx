@@ -9,6 +9,7 @@ import {
   type AddressSuggestion,
   type SuggestResult,
 } from "~/lib/address-lookup";
+import { useTenant } from "~/tenants/context";
 
 type Found = Extract<AddressResult, { status: "found" }>;
 
@@ -21,6 +22,7 @@ const minSuggestLength = 2;
  * Submitting without choosing looks up the best match for the typed text.
  */
 export function AddressCheck({ onFound }: { onFound: (result: Found | null) => void }) {
+  const { slug } = useTenant();
   const fetcher = useFetcher<AddressResult>();
   const suggest = useFetcher<SuggestResult>();
   const listId = useId();
@@ -44,7 +46,7 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
   useEffect(() => {
     const text = query.trim();
     if (!open || text.length < minSuggestLength) return;
-    const timer = setTimeout(() => void suggest.load(addressSuggestPath(text)), suggestDelayMs);
+    const timer = setTimeout(() => void suggest.load(addressSuggestPath(text, slug)), suggestDelayMs);
     return () => clearTimeout(timer);
     // `suggest` changes identity on every load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -54,7 +56,7 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
     setOpen(false);
     setActive(-1);
     setShowResult(true);
-    void fetcher.load(addressLookupPath(by));
+    void fetcher.load(addressLookupPath(by, slug));
   };
 
   const choose = (suggestion: AddressSuggestion) => {
@@ -113,7 +115,7 @@ export function AddressCheck({ onFound }: { onFound: (result: Found | null) => v
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "address-search-error" : undefined}
           value={query}
-          placeholder="Bijv. Hazelaarzoom 4, Zoetermeer of 2719 HV"
+          placeholder="Bijv. Dorpsstraat 1 of 1234 AB"
           autoComplete="off"
           spellCheck={false}
           maxLength={100}
@@ -187,7 +189,7 @@ function LookupNote({ result }: { result: AddressResult }) {
         </p>
       );
     case "not-found":
-      return <p className={warning}>We vinden dit adres niet. Controleer de spelling of zoek op postcode.</p>;
+      return <p className={warning}>We vinden dit adres niet in deze gemeente. Controleer de spelling of zoek op postcode.</p>;
     default:
       return <p className={warning}>Het adres opzoeken lukt nu niet. Probeer het later opnieuw.</p>;
   }

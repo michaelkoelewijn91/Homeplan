@@ -1,7 +1,8 @@
 import type { MultiPolygon, Point, Polygon } from "geojson";
 
 import { pandLabel, type LabelsByPand } from "./energielabel";
-import { bboxAround, classify, isWithin, pointKey, radiusM, toMetres, type DakType, type Pand } from "./panden";
+import { addressesOf, locate, type LocatieDoc } from "./locatieserver.server";
+import { bboxAround, classify, toMetres, type DakType, type Pand } from "./panden";
 import { getJson } from "./pdok.server";
 
 // Kadaster BAG via the PDOK WFS (free, no key), like Homeplan's neighbours lookup. The OGC API `pand` collection
@@ -12,12 +13,9 @@ const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
 const bag3dWfs = "https://data.3dbag.nl/api/BAG3D/wfs";
 /** Both WFSs return at most 1000 features per request (the BAG sometimes a few fewer), so page with `startIndex`. */
 const pageSize = 1000;
-/** 400 × 400 m is a few hundred panden, ~1300 in the densest city centres. */
+/** A postcode is a few hundred panden at most; a long rural one spans a bbox with a few thousand. */
 const maxPages = 5;
-/**
- * Load this much further than `radiusM`: the woningtype needs the neighbours of the panden at the edge, and a
- * verblijfsobject point can lie just outside its pand's corner.
- */
+/** Load this much around the scope's addresses: the woningtype needs the neighbours of the panden at the edge. */
 const marginM = 30;
 /** Panden that are not (or no longer) standing. */
 const gone = new Set(["Pand gesloopt", "Niet gerealiseerd pand", "Pand ten onrechte opgevoerd"]);
@@ -42,9 +40,17 @@ type PandFeature = {
   geometry: Polygon | MultiPolygon | null;
 };
 type VboFeature = {
-  properties: { pandidentificatie: string | null; oppervlakte: number | null; gebruiksdoel: string | null; status: string };
+  properties: {
+    identificatie: string;
+    pandidentificatie: string | null;
+    oppervlakte: number | null;
+    gebruiksdoel: string | null;
+    status: string;
+  };
   geometry: Point | null;
 };
+type Bbox = [number, number, number, number];
+
 type Bag3dFeature = {
   properties: { identificatie: string; b3_bouwlagen: number | null; b3_dak_type: string | null };
 };
@@ -52,9 +58,8 @@ type Bag3dFeature = {
 /** Copy of Homeplan's `isResidential` (apps don't import from each other); keep the two in step. */
 export const isResidential = (gebruiksdoel: string | null) => gebruiksdoel?.split(",").includes("woonfunctie") ?? false;
 
-/** Every feature of a WFS GetFeature in the bbox around `point`, page by page. */
-async function features<T>(url: string, typeNames: string, point: [number, number], extra: Record<string, string> = {}) {
-  const [west, south, east, north] = bboxAround(point, radiusM + marginM);
+/** Every feature of a WFS GetFeature in `bbox`, page by page. */
+async function features<T>(url: string, typeNames: string, [west, south, east, north]: Bbox, extra: Record<string, string> = {}) {
   const params = {
     service: "WFS",
     version: "2.0.0",
@@ -69,7 +74,7 @@ async function features<T>(url: string, typeNames: string, point: [number, numbe
   const all: T[] = [];
   for (let page = 0; ; page++) {
     if (page === maxPages) {
-      console.warn(`${typeNames} around ${pointKey(point)}: stopped after ${maxPages} pages`);
+      console.warn(`${typeNames} in ${[west, south, east, north].join(",")}: stopped after ${maxPages} pages`);
       break;
     }
     const answer = await getJson<{ features: T[] }>(url, { ...params, startIndex: String(page * pageSize) });
@@ -80,31 +85,33 @@ async function features<T>(url: string, typeNames: string, point: [number, numbe
   return all;
 }
 
-/** Mean woonoppervlakte (m²) per pand id. Never rejects: without it the map still works. */
-async function oppervlaktes(point: [number, number]): Promise<Map<string, number>> {
-  try {
-    const vbos = await features<VboFeature>(bagWfs, "bag:verblijfsobject", point, {
-      propertyName: "pandidentificatie,oppervlakte,gebruiksdoel,status",
-    });
-    const sums = new Map<string, { total: number; count: number }>();
-    // By verblijfsobject: one in several panden comes back once per pand, with that pand's id.
-    for (const { properties } of vbos) {
-      const { pandidentificatie: pand, oppervlakte } = properties;
-      if (!pand || !oppervlakte || goneVbo.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
-      const sum = sums.get(pand) ?? { total: 0, count: 0 };
-      sums.set(pand, { total: sum.total + oppervlakte, count: sum.count + 1 });
-    }
-    return new Map([...sums].map(([pand, { total, count }]) => [pand, Math.round(total / count)]));
-  } catch (error) {
-    console.warn(`Verblijfsobjecten around ${pointKey(point)} failed`, error);
-    return new Map();
+/**
+ * The residential verblijfsobjecten in the bbox: which pand each lies in, and the mean woonoppervlakte (m²) per pand.
+ * Unlike the 3DBAG part this one must work: it tells which panden the scope's addresses are in.
+ */
+async function verblijfsobjecten(bbox: Bbox) {
+  const vbos = await features<VboFeature>(bagWfs, "bag:verblijfsobject", bbox, {
+    propertyName: "identificatie,pandidentificatie,oppervlakte,gebruiksdoel,status",
+  });
+  const pandOf = new Map<string, string[]>();
+  const sums = new Map<string, { total: number; count: number }>();
+  // A verblijfsobject in several panden comes back once per pand, with that pand's id.
+  for (const { properties } of vbos) {
+    const { identificatie, pandidentificatie: pand, oppervlakte } = properties;
+    if (!pand || goneVbo.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
+    pandOf.set(identificatie, [...(pandOf.get(identificatie) ?? []), pand]);
+    if (!oppervlakte) continue;
+    const sum = sums.get(pand) ?? { total: 0, count: 0 };
+    sums.set(pand, { total: sum.total + oppervlakte, count: sum.count + 1 });
   }
+  const oppervlaktes = new Map([...sums].map(([pand, { total, count }]) => [pand, Math.round(total / count)]));
+  return { pandOf, oppervlaktes };
 }
 
 /** Bouwlagen and daktype per pand id. Never rejects: without it the map still works. */
-async function bag3d(point: [number, number]): Promise<Map<string, { bouwlagen: number | null; dak: DakType | null }>> {
+async function bag3d(bbox: Bbox): Promise<Map<string, { bouwlagen: number | null; dak: DakType | null }>> {
   try {
-    const panden = await features<Bag3dFeature>(bag3dWfs, "BAG3D:lod12", point, {
+    const panden = await features<Bag3dFeature>(bag3dWfs, "BAG3D:lod12", bbox, {
       propertyName: "identificatie,b3_bouwlagen,b3_dak_type",
     });
     return new Map(
@@ -115,21 +122,32 @@ async function bag3d(point: [number, number]): Promise<Map<string, { bouwlagen: 
       ]),
     );
   } catch (error) {
-    console.warn(`3DBAG around ${pointKey(point)} failed`, error);
+    console.warn(`3DBAG in ${bbox.join(",")} failed`, error);
     return new Map();
   }
 }
 
-/** A pand before its energielabel is added (the labels differ per tenant; the BAG part is cached per point). */
+/** A pand before its energielabel is added (the labels differ per tenant; the BAG part is cached per scope). */
 type BagPand = Omit<Pand, "labels" | "label" | "labelGeschat">;
 
-async function fetchAround(point: [number, number]): Promise<BagPand[]> {
-  const [bagPanden, areas, heights] = await Promise.all([
+/** The residential panden of a scope: those holding its addresses (only within the gemeente, for a postcode). */
+async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise<BagPand[]> {
+  const addresses = await addressesOf(doc, gemeentecode);
+  if (!addresses.length) return [];
+  const bbox = bboxAround(
+    addresses.map(({ point }) => point),
+    marginM,
+  );
+  const origin: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
+
+  const [bagPanden, { pandOf, oppervlaktes: areas }, heights] = await Promise.all([
     // GeoJSON in WGS84 as [lon, lat], which Leaflet draws as is.
-    features<PandFeature>(bagWfs, "bag:pand", point, { srsName: "EPSG:4326" }),
-    oppervlaktes(point),
-    bag3d(point),
+    features<PandFeature>(bagWfs, "bag:pand", bbox, { srsName: "EPSG:4326" }),
+    verblijfsobjecten(bbox),
+    bag3d(bbox),
   ]);
+  // The panden of the scope's residential addresses.
+  const inScope = new Set(addresses.flatMap(({ vbo }) => pandOf.get(vbo) ?? []));
 
   // By id: a pand can come back on two pages.
   const residential = new Map<string, PandFeature & { geometry: Polygon | MultiPolygon }>();
@@ -138,19 +156,19 @@ async function fetchAround(point: [number, number]): Promise<BagPand[]> {
     if (!geometry || gone.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
     residential.set(properties.identificatie, { ...feature, geometry });
   }
-  // Classified with the margin, so the panden at the edge of the radius still see their neighbours.
+  // Classified with every residential pand in the bbox, so the panden at the edge of the scope see their neighbours.
   const types = classify(
     [...residential.values()].map(({ properties, geometry }) => ({
       id: properties.identificatie,
       woningen: properties.aantal_verblijfsobjecten ?? 1,
-      rings: toMetres(geometry, point),
+      rings: toMetres(geometry, origin),
     })),
   );
 
   const panden: BagPand[] = [];
   for (const { properties, geometry } of residential.values()) {
-    if (!isWithin(geometry, point)) continue;
     const id = properties.identificatie;
+    if (!inScope.has(id)) continue;
     panden.push({
       id,
       bouwjaar: properties.bouwjaar,
@@ -169,22 +187,26 @@ const cacheTtlMs = 24 * 60 * 60 * 1000;
 const cacheLimit = 300;
 const cache = new Map<string, { at: number; panden: BagPand[] }>();
 
-async function bagAround(point: [number, number]): Promise<BagPand[]> {
-  const key = pointKey(point);
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < cacheTtlMs) return hit.panden;
-
-  const panden = await fetchAround(point);
-  if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), panden });
-  return panden;
-}
-
 /**
- * The residential BAG panden within `radiusM` of an address point, with 3DBAG and verblijfsobject details (cached
- * per point for a day) and the energielabel: registered from `labels`, else estimated from the bouwjaar.
+ * The residential BAG panden of a search scope (a Locatieserver adres or postcode id) within the gemeente
+ * `gemeentecode` (null: anywhere), with 3DBAG and verblijfsobject details (cached per gemeente + scope for a day) and
+ * the energielabel: registered from `labels`, else estimated from the bouwjaar. Null when the scope is unknown or
+ * lies outside the gemeente.
  */
-export async function pandenAround(point: [number, number], labels: LabelsByPand | Promise<LabelsByPand>): Promise<Pand[]> {
-  const [panden, byPand] = await Promise.all([bagAround(point), labels]);
-  return panden.map((pand) => ({ ...pand, ...pandLabel(byPand[pand.id], pand.bouwjaar) }));
+export async function pandenFor(
+  scope: string,
+  gemeentecode: string | null,
+  labels: LabelsByPand | Promise<LabelsByPand>,
+): Promise<Pand[] | null> {
+  const key = `${gemeentecode ?? "*"}|${scope}`;
+  let panden = cache.get(key);
+  if (!panden || Date.now() - panden.at >= cacheTtlMs) {
+    const doc = await locate(scope, gemeentecode);
+    if (!doc) return null;
+    panden = { at: Date.now(), panden: await fetchScope(doc, gemeentecode) };
+    if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
+    cache.set(key, panden);
+  }
+  const byPand = await labels;
+  return panden.panden.map((pand) => ({ ...pand, ...pandLabel(byPand[pand.id], pand.bouwjaar) }));
 }

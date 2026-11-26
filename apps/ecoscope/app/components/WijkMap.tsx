@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AddressResult } from "~/lib/address-lookup";
 import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
 import { matches, type Filters } from "~/lib/filters";
-import { pandenPath, radiusM, type Pand, type PandenResult } from "~/lib/panden";
+import { pandenPath, type Pand, type PandenResult } from "~/lib/panden";
 import { useTenant } from "~/tenants/context";
 
 import { labelFill, labelToken } from "./label-style";
@@ -29,14 +29,14 @@ type Handle = {
   /** The same woningen as clustered points, shown below `outlineZoom`. */
   clusters: MarkerClusterGroup;
 };
-type Note = "loading" | "error" | null;
+type Note = "loading" | "error" | "empty" | null;
 
 /** The Netherlands, shown until an address is found. */
 const netherlands: [[number, number], [number, number]] = [
   [50.75, 3.36],
   [53.55, 7.23],
 ];
-/** Fitting the radius on a large screen never zooms in further than this. */
+/** Fitting the woningen on a large screen never zooms in further than this. */
 const maxAddressZoom = 18;
 /** Clusters until almost street level, outlines from here. */
 const outlineZoom = 19;
@@ -53,11 +53,12 @@ const describe = ({ bouwjaar, label, labelGeschat }: PandProps) =>
 const notes: Record<Exclude<Note, null>, string> = {
   loading: "Woningen laden…",
   error: "Woningen laden lukt nu niet",
+  empty: "Geen woningen op dit adres",
 };
 
 /**
- * OpenStreetMap with the found address, its CBS wijk and the woningen within `radiusM` of it (BAG panden,
- * loaded once per address) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
+ * OpenStreetMap with the found address or postcode, its CBS wijk and its woningen (BAG panden, loaded once per
+ * search) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
  * clickable: `onSelect` gets it. Fills its parent. Leaflet needs `window`, so it loads in an effect.
  */
 export function WijkMap({
@@ -76,9 +77,9 @@ export function WijkMap({
   const { slug } = useTenant();
   const container = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<Handle | null>(null);
-  /** The address whose woningen finished loading, and whether that worked. */
-  const [loaded, setLoaded] = useState<{ found: Found; ok: boolean } | null>(null);
-  const note: Note = !found ? null : loaded?.found !== found ? "loading" : loaded.ok ? null : "error";
+  /** The search whose woningen finished loading, and whether that worked (`empty`: it has none). */
+  const [loaded, setLoaded] = useState<{ found: Found; ok: boolean; empty?: boolean } | null>(null);
+  const note: Note = !found ? null : loaded?.found !== found ? "loading" : !loaded.ok ? "error" : loaded.empty ? "empty" : null;
   // Read inside Leaflet callbacks, which are bound once.
   const selected = useRef(selectedId);
   const select = useRef(onSelect);
@@ -158,7 +159,7 @@ export function WijkMap({
     if (handle) show(handle, brand.current, found);
   }, [handle, found]);
 
-  // Load the woningen around the address, once per address.
+  // Load the woningen of the address or postcode, once per search.
   useEffect(() => {
     if (!handle || !found) return;
     const { L, map, panden, clusters } = handle;
@@ -197,13 +198,18 @@ export function WijkMap({
     };
     redraw.current = draw;
 
-    fetch(pandenPath(found.point, slug), { signal: controller.signal })
+    fetch(pandenPath(found.id, slug), { signal: controller.signal })
       .then(async (response) => {
         const result = (await response.json()) as PandenResult;
         if (result.status !== "ok") throw new Error(`Panden: ${result.status}`);
         for (const pand of result.panden) all.set(pand.id, pand);
         draw();
-        setLoaded({ found, ok: true });
+        // Zoom to every loaded woning, also those the filters hide, so a filter change never moves the map.
+        if (result.panden.length) {
+          const bounds = L.geoJSON(result.panden.map((pand) => pand.geometry)).getBounds();
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: maxAddressZoom });
+        }
+        setLoaded({ found, ok: true, empty: !result.panden.length });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -239,9 +245,9 @@ export function WijkMap({
   }, [handle, selectedId]);
 
   const label = found?.wijk
-    ? `Kaart van de wijk ${found.wijk.name} met ${found.address} en de woningen eromheen`
+    ? `Kaart van de wijk ${found.wijk.name} met de woningen van ${found.address}`
     : found
-      ? `Kaart met ${found.address} en de woningen eromheen`
+      ? `Kaart met de woningen van ${found.address}`
       : "Kaart van Nederland";
   return (
     <div className="relative h-full w-full">
@@ -334,14 +340,6 @@ function show({ L, map, layers }: Handle, brand: string, found: Found | null) {
       style: { color: brand, weight: 3, fill: false },
     }).addTo(layers);
   }
-  // The area the woningen load from.
-  const area = L.circle([lat, lon], {
-    radius: radiusM,
-    interactive: false,
-    color: brand,
-    weight: 2,
-    dashArray: "6 6",
-    fillOpacity: 0.04,
-  }).addTo(layers);
-  map.fitBounds(area.getBounds(), { padding: [40, 40], maxZoom: maxAddressZoom });
+  // Until the woningen are in; then the map fits them.
+  map.setView([lat, lon], found.kind === "adres" ? maxAddressZoom : 17);
 }
