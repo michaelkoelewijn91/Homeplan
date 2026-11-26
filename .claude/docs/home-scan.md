@@ -35,6 +35,7 @@ The model is the shared package `@sustainability/homescan` (`packages/homescan`)
 ## Input rules
 
 - Building fields, `packageId` and `selectedMeasures` are `null` while the user hasn't answered. `null` means "use our assumption" (or the recommended package and its required measures), so assumptions keep following year and label.
+- Homes from 2018 on (gasloos per Gaswet, 1 July 2018) are assumed to have a full heat pump and induction cooking; older homes a boiler. EP-Online has no installation data, so this is the only signal.
 - A new address found by `AddressCheck` resets all scan answers and the package.
 - Without a registered label, `label` becomes `"unknown"` and is estimated from the build year. Never leave the form's starting label on a found home.
 - The ticks in `selectedMeasures` decide what is in the plan. `solarOn`, `battery`, `hp`, `ev` and friends are only that measure's settings. Use `plan.effectiveInput` for what is really in the plan and `plan.input` for the raw form values.

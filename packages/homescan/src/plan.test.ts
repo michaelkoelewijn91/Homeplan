@@ -33,6 +33,14 @@ describe("default model", () => {
   });
 });
 
+describe("assumed heating", () => {
+  it("assumes a heat pump for homes built without a gas connection (from 2018)", () => {
+    const heating = (year: number) => base.buildingFor({ ...base.defaults, year, label: "unknown" }).building.heating;
+    expect(heating(2017)).toBe("boiler");
+    expect(heating(2020)).toBe("heatPump");
+  });
+});
+
 describe("calc overrides", () => {
   it("uses tenant prices as form defaults and in costs", () => {
     const calc = deepMerge(defaultCalc, { prices: { electricity: 0.4 }, solar: { costPerPanel: 100 } });
