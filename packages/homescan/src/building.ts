@@ -131,7 +131,8 @@ export function assumedBuilding(input: {
     pitchedRoof: apartment || input.roofKind === "flat" ? "absent" : roof,
     glassGround: raise(glassOrder, period.ground, up),
     glassUpper: raise(glassOrder, period.upper, up),
-    heating: "boiler",
+    // New homes are built without a gas connection since 1 July 2018 (Gaswet), so they heat with a heat pump.
+    heating: input.year >= 2018 ? "heatPump" : "boiler",
     ventilation: period.ventilation,
     cooking: input.year >= 2018 ? "induction" : "gas",
     showerRecovery: false,
