@@ -15,7 +15,8 @@
     // are active, so unknown subdomains give a 404 again.
     "DEFAULT_TENANT": "default"
   },
-  // Secret (not here): `pnpm wrangler secret put EP_ONLINE_API_KEY` (add `--env <slug>` for each env below).
+  // Secret (not here): EP_ONLINE_API_KEY, uploaded by CI on every deploy from the GitHub secret (deploy-homeplan.yml).
+  // Manual deploy: `pnpm wrangler secret put EP_ONLINE_API_KEY` (add `--env <slug>` for each env below).
   // Once the domain is a Cloudflare zone, route the apex and every subdomain to this Worker:
   // "routes": [
   //   { "pattern": "<domein>/*", "zone_name": "<domein>" },

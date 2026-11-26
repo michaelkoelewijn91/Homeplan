@@ -24,7 +24,7 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 - Each env is a block under `env` in `wrangler.jsonc` with `"name": "<slug>"` (so the URL is `<slug>.<account>.workers.dev`, not wrangler's default `homeplan-<slug>`) and `TENANT=<slug>`. Vars are **not** inherited, so every env repeats `BASE_DOMAIN`/`DEFAULT_TENANT`.
 - With the Vite plugin the env is chosen **at build time**: `CLOUDFLARE_ENV=<slug> pnpm build` writes the flattened config to `build/server/wrangler.json`, and `wrangler deploy` uses that. `wrangler deploy --env` does not work on the built output; use the `deploy:<slug>` scripts.
-- Secrets are per Worker: `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>` for every env.
+- Secrets are per Worker. CI uploads `EP_ONLINE_API_KEY` (GitHub secret) with every deploy of every Worker, so a new env gets it automatically (see "Automatic deploy"). By hand: `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
 - The top-level Worker has `DEFAULT_TENANT=default` because the workers.dev host matches no tenant. Clear it when the domain routes go live (unknown subdomains must 404 again).
 - New municipality: add an `env.<slug>` block and a `deploy:<slug>` script; `deploy:all` and CI pick up the env automatically. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name <slug>`).
 
@@ -37,7 +37,10 @@ Until there is a domain, every municipality gets its own Worker on the free work
 - `fail-fast: false`: a failing Worker does not stop the others; that one stays on its previous version. Re-run only the failed jobs, or fix forward with a new PR.
 - A new env in `wrangler.jsonc` is deployed automatically; no workflow change. GitHub caps a matrix at 256 jobs.
 
-Needs two GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`.
+Needs three GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID` and `EP_ONLINE_API_KEY`.
+
+- Each deploy job writes `EP_ONLINE_API_KEY` to a temp JSON file and passes it to `wrangler deploy --secrets-file`, so the secret ships with the new version of every Worker (no `wrangler secret put` needed, also not for a new municipality). The job fails if the GitHub secret is missing.
+- Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow.
 
 ## Managing the Workers (how-to)
 
@@ -53,7 +56,7 @@ pnpm deploy:all                     # all of them
 
 After an env deploy, run `pnpm build` again before `wrangler dev` or the static export: `build/` still holds that env's config.
 
-**Secrets** (stored per Worker in Cloudflare, never in git; a Worker must exist before it can get a secret)
+**Secrets** (stored per Worker in Cloudflare, never in git; CI sets `EP_ONLINE_API_KEY` on every deploy, so these are only for manual fixes and local deploys; a Worker must exist before it can get a secret)
 
 ```bash
 pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>    # set or replace (prompts for the value)
@@ -88,7 +91,7 @@ pnpm wrangler rollback --name <slug>        # to the previous version; pass a ve
 1. Add the tenant as usual (add-tenant skill).
 2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "name": "<slug>", "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
 3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI read the env list from `wrangler.jsonc`).
-4. `pnpm cf-typegen`, `pnpm deploy:<slug>`, then `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
+4. `pnpm cf-typegen`, then merge the PR: CI deploys the new Worker with `EP_ONLINE_API_KEY` from the GitHub secret. (Deploying by hand with `pnpm deploy:<slug>` instead? Then also run `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.)
 5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek mijn woning".
 
 **Remove a Worker** (municipality moved to its subdomain, or gone)
@@ -106,7 +109,7 @@ Remove its env block and `deploy:<slug>` script, then `pnpm wrangler delete --na
 | Name                                               | Where                                                | Purpose                         |
 | -------------------------------------------------- | ---------------------------------------------------- | ------------------------------- |
 | `BASE_DOMAIN`                                      | `vars` in `wrangler.jsonc`                           | Apex for `<slug>.<BASE_DOMAIN>` |
-| `EP_ONLINE_API_KEY`                                | secret: `pnpm wrangler secret put EP_ONLINE_API_KEY` | Energielabel lookup             |
+| `EP_ONLINE_API_KEY`                                | secret, set by CI from the GitHub secret             | Energielabel lookup             |
 | `TENANT`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST` | optional vars                                        | See `resolve.server.ts`         |
 
 `nodejs_compat` (compat date ≥ 2025-04-01) fills `process.env` from vars and secrets. After changing `wrangler.jsonc`, run `pnpm cf-typegen` (also part of `pnpm typecheck`).
