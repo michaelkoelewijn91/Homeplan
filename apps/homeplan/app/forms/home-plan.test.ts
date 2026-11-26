@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultCalc, energyLabels } from "~/config/calculation";
-import waddinxveen from "~/tenants/configs/waddinxveen";
 import { deepMerge } from "~/tenants/define";
+import { tenantsBySlug } from "~/tenants/registry";
 import { createPlanModel, optionalSteps, type LocalScheme } from "./home-plan";
 
 const energy = ["solar", "battery", "hp", "ev"] as const;
@@ -309,6 +309,7 @@ describe("home scan", () => {
     });
 
     it("recommends the heat network package only where a municipality has it", () => {
+      const waddinxveen = tenantsBySlug.get("waddinxveen")!;
       const model = createPlanModel({ calc: waddinxveen.calc, steps: waddinxveen.steps, schemes: [], packages: waddinxveen.packages });
       const insulated = { ...model.defaults, year: 2000, label: "C" } as const;
       expect(model.selectionFor(insulated).active.id).toBe("warmtenet");

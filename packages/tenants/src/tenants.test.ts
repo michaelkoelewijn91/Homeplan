@@ -55,6 +55,10 @@ describe("defineTenant", () => {
     );
   });
 
+  it("rejects keys the schema does not know", () => {
+    expect(() => defineTenant({ slug: "x", hosts: [], brand: { name: "X", nam: "Y" } })).toThrow(/brand\.nam: onbekende instelling/);
+  });
+
   it("runs extra checks", () => {
     const strict = createDefineTenant(baseTenantSchema, base, (t) => (t.hosts.length ? [] : ["hosts: verplicht"]));
     expect(() => strict({ slug: "x", hosts: [], brand: { name: "X" } })).toThrow(/hosts: verplicht/);
