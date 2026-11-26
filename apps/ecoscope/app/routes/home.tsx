@@ -43,24 +43,27 @@ export default function Home() {
           />
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-2">
-          <div className="flex min-w-0 items-baseline gap-2.5">
-            <h2 className="font-display text-xl font-semibold tracking-[-0.02em]">Filters</h2>
-            {count && (
-              <span className="truncate text-[13px] text-muted" aria-live="polite">
-                {number.format(count.shown)} van {number.format(count.loaded)} woningen
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setFilters(defaultFilters)}
-            className={`h-11 shrink-0 px-1 text-sm font-semibold text-brand underline underline-offset-[3px] hover:text-ink ${focus}`}
-          >
-            Wis alles
-          </button>
-        </div>
-        <FilterPanel filters={filters} ranges={count?.ranges ?? null} onChange={setFilters} />
+        {/* The filters show once the woningen of an address or postcode are loaded, with only what those hold. */}
+        {count && (
+          <>
+            <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-2">
+              <div className="flex min-w-0 items-baseline gap-2.5">
+                <h2 className="font-display text-xl font-semibold tracking-[-0.02em]">Filters</h2>
+                <span className="truncate text-[13px] text-muted" aria-live="polite">
+                  {number.format(count.shown)} van {number.format(count.loaded)} woningen
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFilters(defaultFilters)}
+                className={`h-11 shrink-0 px-1 text-sm font-semibold text-brand underline underline-offset-[3px] hover:text-ink ${focus}`}
+              >
+                Wis alles
+              </button>
+            </div>
+            <FilterPanel filters={filters} available={count.available} onChange={setFilters} />
+          </>
+        )}
 
         {(copy.help || copy.footer.text || copy.footer.links.length > 0) && (
           <footer className="mt-auto flex flex-col gap-3 px-6 pt-8 pb-6 text-[13px] text-muted">

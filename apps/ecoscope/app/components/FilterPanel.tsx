@@ -2,17 +2,11 @@ import { useId, useState } from "react";
 
 import {
   activeCounts,
-  bouwlagenOptions,
   dakTypeLabels,
-  dakTypes,
-  energieLabels,
   woningTypeLabels,
-  woningTypes,
-  zonnepanelenOptions,
+  type Available,
   type Bounds,
   type Filters,
-  type RangeBounds,
-  type Zonnepanelen,
 } from "~/lib/filters";
 
 import { labelFill } from "./label-style";
@@ -20,149 +14,153 @@ import { labelFill } from "./label-style";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const inputClass = `h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-white px-3.5 text-[15px] font-medium text-ink placeholder:text-muted ${focus}`;
 
-const zonnepanelenLabels: Record<Zonnepanelen, string> = { alle: "Alle", met: "Met", zonder: "Zonder" };
-
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
-/** The filters beside the map, in categories that fold open and closed; `ranges` (from the loaded woningen) adds sliders. */
+/**
+ * The filters beside the map, in categories that fold open and closed. Only what the loaded woningen hold shows:
+ * the options that occur, ranges with two distinct values (as sliders) and categories with anything left.
+ */
 export function FilterPanel({
   filters,
-  ranges,
+  available,
   onChange,
 }: {
   filters: Filters;
-  ranges: RangeBounds | null;
+  available: Available;
   onChange: (next: Filters) => void;
 }) {
   const active = activeCounts(filters);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
+  const { types, bouwjaar, oppervlakte, bouwlagen, daken, hoogte, labels, labelJaar, geschat } = available;
 
   return (
     <div className="flex flex-col">
-      <Category title="Woning" active={active.woning} defaultOpen>
-        <Group legend="Woningtype">
-          <Chips
-            options={woningTypes}
-            label={(type) => woningTypeLabels[type]}
-            chosen={filters.types}
-            onToggle={(type) => set({ types: toggle(filters.types, type) })}
-          />
-        </Group>
-        <Range
-          legend="Bouwjaar"
-          id="bouwjaar"
-          maxLength={4}
-          bounds={ranges?.bouwjaar}
-          van={filters.bouwjaarVan}
-          tot={filters.bouwjaarTot}
-          onChange={(van, tot) => set({ bouwjaarVan: van, bouwjaarTot: tot })}
-        />
-        <Range
-          legend="Woonoppervlakte (m²)"
-          id="oppervlakte"
-          maxLength={4}
-          bounds={ranges?.oppervlakte}
-          van={filters.oppervlakteVan}
-          tot={filters.oppervlakteTot}
-          onChange={(van, tot) => set({ oppervlakteVan: van, oppervlakteTot: tot })}
-        />
-      </Category>
-
-      <Category title="Gebouw" active={active.gebouw} defaultOpen>
-        <Group legend="Bouwlagen">
-          <Chips
-            options={bouwlagenOptions}
-            label={(option) => option}
-            chosen={filters.bouwlagen}
-            onToggle={(option) => set({ bouwlagen: toggle(filters.bouwlagen, option) })}
-          />
-        </Group>
-        <Group legend="Daktype">
-          <Chips
-            options={dakTypes}
-            label={(dak) => dakTypeLabels[dak]}
-            chosen={filters.daken}
-            onToggle={(dak) => set({ daken: toggle(filters.daken, dak) })}
-          />
-        </Group>
-        <Range
-          legend="Hoogte (m)"
-          id="hoogte"
-          maxLength={3}
-          bounds={ranges?.hoogte}
-          van={filters.hoogteVan}
-          tot={filters.hoogteTot}
-          onChange={(van, tot) => set({ hoogteVan: van, hoogteTot: tot })}
-        />
-      </Category>
-
-      <Category title="Energie" active={active.energie} defaultOpen>
-        <Group legend="Energielabel">
-          {/* A+ … A++++ on their own row above A–G, so the seven common classes keep their width. */}
-          <div className="grid grid-cols-28 gap-1">
-            {energieLabels.map((label) => {
-              const on = filters.labels.includes(label);
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={`Label ${label}`}
-                  onClick={() => set({ labels: toggle(filters.labels, label) })}
-                  className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display font-bold transition ${focus} ${
-                    label.length > 1 ? "col-span-7 text-sm" : "col-span-4 text-base"
-                  } ${
-                    on ? labelFill[label] : "border-dashed border-line-strong bg-white text-muted"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] text-ink">
-            <input
-              type="checkbox"
-              checked={filters.geschat}
-              onChange={(event) => set({ geschat: event.target.checked })}
-              className={`mt-0.5 size-4 shrink-0 accent-brand ${focus}`}
+      {(types.length > 0 || bouwjaar || oppervlakte) && (
+        <Category title="Woning" active={active.woning} defaultOpen>
+          {types.length > 0 && (
+            <Group legend="Woningtype">
+              <Chips
+                options={types}
+                label={(type) => woningTypeLabels[type]}
+                chosen={filters.types}
+                onToggle={(type) => set({ types: toggle(filters.types, type) })}
+              />
+            </Group>
+          )}
+          {bouwjaar && (
+            <Range
+              legend="Bouwjaar"
+              id="bouwjaar"
+              maxLength={4}
+              bounds={bouwjaar}
+              van={filters.bouwjaarVan}
+              tot={filters.bouwjaarTot}
+              onChange={(van, tot) => set({ bouwjaarVan: van, bouwjaarTot: tot })}
             />
-            <span>
-              Ook geschatte labels
-              <span className="block text-muted">Zonder geregistreerd label schatten we het label op bouwjaar.</span>
-            </span>
-          </label>
-        </Group>
-        <Range
-          legend="Label geregistreerd in"
-          id="label-jaar"
-          maxLength={4}
-          bounds={ranges?.labelJaar}
-          van={filters.labelJaarVan}
-          tot={filters.labelJaarTot}
-          onChange={(van, tot) => set({ labelJaarVan: van, labelJaarTot: tot })}
-        />
-        <Group legend="Zonnepanelen">
-          <div className="grid grid-cols-3 gap-0.5 rounded-full bg-surface-strong p-[3px]">
-            {zonnepanelenOptions.map((option) => {
-              const on = filters.zonnepanelen === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => set({ zonnepanelen: option })}
-                  className={`h-11 rounded-full text-[13px] font-medium transition ${focus} ${
-                    on ? "bg-white text-ink shadow-[0_1px_3px_var(--color-shadow-soft)]" : "text-muted-strong hover:text-ink"
-                  }`}
-                >
-                  {zonnepanelenLabels[option]}
-                </button>
-              );
-            })}
-          </div>
-        </Group>
-      </Category>
+          )}
+          {oppervlakte && (
+            <Range
+              legend="Woonoppervlakte (m²)"
+              id="oppervlakte"
+              maxLength={4}
+              bounds={oppervlakte}
+              van={filters.oppervlakteVan}
+              tot={filters.oppervlakteTot}
+              onChange={(van, tot) => set({ oppervlakteVan: van, oppervlakteTot: tot })}
+            />
+          )}
+        </Category>
+      )}
+
+      {(bouwlagen.length > 0 || daken.length > 0 || hoogte) && (
+        <Category title="Gebouw" active={active.gebouw} defaultOpen>
+          {bouwlagen.length > 0 && (
+            <Group legend="Bouwlagen">
+              <Chips
+                options={bouwlagen}
+                label={(option) => option}
+                chosen={filters.bouwlagen}
+                onToggle={(option) => set({ bouwlagen: toggle(filters.bouwlagen, option) })}
+              />
+            </Group>
+          )}
+          {daken.length > 0 && (
+            <Group legend="Daktype">
+              <Chips
+                options={daken}
+                label={(dak) => dakTypeLabels[dak]}
+                chosen={filters.daken}
+                onToggle={(dak) => set({ daken: toggle(filters.daken, dak) })}
+              />
+            </Group>
+          )}
+          {hoogte && (
+            <Range
+              legend="Hoogte (m)"
+              id="hoogte"
+              maxLength={3}
+              bounds={hoogte}
+              van={filters.hoogteVan}
+              tot={filters.hoogteTot}
+              onChange={(van, tot) => set({ hoogteVan: van, hoogteTot: tot })}
+            />
+          )}
+        </Category>
+      )}
+
+      {(labels.length > 0 || labelJaar) && (
+        <Category title="Energie" active={active.energie} defaultOpen>
+          {labels.length > 0 && (
+            <Group legend="Energielabel">
+              {/* A+ … A++++ on their own row above A–G, so the seven common classes keep their width. */}
+              <div className="grid grid-cols-28 gap-1">
+                {labels.map((label) => {
+                  const on = filters.labels.includes(label);
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={`Label ${label}`}
+                      onClick={() => set({ labels: toggle(filters.labels, label) })}
+                      className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display font-bold transition ${focus} ${
+                        label.length > 1 ? "col-span-7 text-sm" : "col-span-4 text-base"
+                      } ${on ? labelFill[label] : "border-dashed border-line-strong bg-white text-muted"}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {geschat && (
+                <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] text-ink">
+                  <input
+                    type="checkbox"
+                    checked={filters.geschat}
+                    onChange={(event) => set({ geschat: event.target.checked })}
+                    className={`mt-0.5 size-4 shrink-0 accent-brand ${focus}`}
+                  />
+                  <span>
+                    Ook geschatte labels
+                    <span className="block text-muted">Zonder geregistreerd label schatten we het label op bouwjaar.</span>
+                  </span>
+                </label>
+              )}
+            </Group>
+          )}
+          {labelJaar && (
+            <Range
+              legend="Label geregistreerd in"
+              id="label-jaar"
+              maxLength={4}
+              bounds={labelJaar}
+              van={filters.labelJaarVan}
+              tot={filters.labelJaarTot}
+              onChange={(van, tot) => set({ labelJaarVan: van, labelJaarTot: tot })}
+            />
+          )}
+        </Category>
+      )}
     </div>
   );
 }
@@ -201,7 +199,10 @@ function Chips<T extends string>({
   );
 }
 
-/** "Van" and "tot en met" number inputs, with a min/max slider when given `bounds`; empty means no limit. */
+/**
+ * "Van" and "tot en met" number inputs, with a min/max slider below when given `bounds`; empty means no limit.
+ * With bounds an empty limit shows the bound itself, and typing the bound clears the limit again.
+ */
 function Range({
   legend,
   id,
@@ -221,37 +222,75 @@ function Range({
 }) {
   return (
     <Group legend={legend}>
-      {bounds && <DualSlider legend={legend} bounds={bounds} van={van} tot={tot} onChange={onChange} />}
       <div className="flex items-center gap-2">
-        <label className="sr-only" htmlFor={`${id}-van`}>
-          {legend} van
-        </label>
-        <input
+        <LimitInput
           id={`${id}-van`}
-          inputMode="numeric"
-          maxLength={maxLength}
+          label={`${legend} van`}
           placeholder="Van"
+          maxLength={maxLength}
+          bound={bounds?.min}
           value={van}
-          onChange={(event) => onChange(event.target.value, tot)}
-          className={inputClass}
+          onChange={(value) => onChange(value, tot)}
         />
         <span aria-hidden="true" className="text-muted">
           –
         </span>
-        <label className="sr-only" htmlFor={`${id}-tot`}>
-          {legend} tot en met
-        </label>
-        <input
+        <LimitInput
           id={`${id}-tot`}
-          inputMode="numeric"
-          maxLength={maxLength}
+          label={`${legend} tot en met`}
           placeholder="Tot en met"
+          maxLength={maxLength}
+          bound={bounds?.max}
           value={tot}
-          onChange={(event) => onChange(van, event.target.value)}
-          className={inputClass}
+          onChange={(value) => onChange(van, value)}
         />
       </div>
+      {bounds && <DualSlider legend={legend} bounds={bounds} van={van} tot={tot} onChange={onChange} />}
     </Group>
+  );
+}
+
+/** One limit. Without a value it shows `bound`; while focused it shows exactly what is typed, so it can be cleared. */
+function LimitInput({
+  id,
+  label,
+  placeholder,
+  maxLength,
+  bound,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  maxLength: number;
+  bound: number | undefined;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const shown = value || (bound === undefined ? "" : String(bound));
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <>
+      <label className="sr-only" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        inputMode="numeric"
+        maxLength={maxLength}
+        placeholder={placeholder}
+        value={draft ?? shown}
+        onFocus={() => setDraft(shown)}
+        onBlur={() => setDraft(null)}
+        onChange={(event) => {
+          const text = event.target.value;
+          setDraft(text);
+          onChange(bound !== undefined && text.trim() === String(bound) ? "" : text);
+        }}
+        className={inputClass}
+      />
+    </>
   );
 }
 
@@ -279,7 +318,7 @@ function DualSlider({
   const thumb = "range-thumb absolute inset-0 m-0 h-full w-full";
 
   return (
-    <div className="relative mb-3 h-6">
+    <div className="relative mt-3 h-6">
       <div className="absolute inset-x-[11px] top-1/2 h-1 -translate-y-1/2 rounded-full bg-line">
         <div
           className="absolute h-full rounded-full bg-brand"

@@ -119,11 +119,18 @@ export function activeCounts(filters: Filters) {
 
 /** Slider bounds for a range filter: whole numbers, `max - min` a multiple of `step`. */
 export type Bounds = { min: number; max: number; step: number };
-export type RangeBounds = {
+/** What the loaded woningen hold: the panel only shows these options, ranges (as slider bounds) and checks. */
+export type Available = {
+  types: WoningType[];
   bouwjaar: Bounds | null;
   oppervlakte: Bounds | null;
+  bouwlagen: Bouwlagen[];
+  daken: DakType[];
   hoogte: Bounds | null;
+  labels: EnergieLabel[];
   labelJaar: Bounds | null;
+  /** Some woning has an estimated label, so "Ook geschatte labels" changes something. */
+  geschat: boolean;
 };
 
 /** The lowest and highest known value, widened to whole `step`s; null without two distinct values. */
@@ -140,13 +147,21 @@ function boundsOf(values: Iterable<number | null>, step: number): Bounds | null 
   return Number.isFinite(min) && Number.isFinite(max) && max > min ? { min, max, step } : null;
 }
 
-/** Slider bounds from the loaded woningen (all of them, so filtering never moves the sliders). */
-export function rangeBounds(panden: Iterable<Pick<Pand, "bouwjaar" | "oppervlakte" | "hoogte" | "labelJaar">>): RangeBounds {
+/** The options of `all` (in their order) that occur among `values`. */
+const present = <T,>(all: readonly T[], values: (T | null)[]) => all.filter((option) => values.includes(option));
+
+/** What the filters can choose from among the loaded woningen (all of them, so filtering never changes it). */
+export function availableFilters(panden: Iterable<Filterable>): Available {
   const list = [...panden];
   return {
+    types: present(woningTypes, list.map((pand) => pand.type)),
     bouwjaar: boundsOf(list.map((pand) => pand.bouwjaar), 1),
     oppervlakte: boundsOf(list.map((pand) => pand.oppervlakte), 5),
+    bouwlagen: present(bouwlagenOptions, list.map((pand) => (pand.bouwlagen === null ? null : bouwlagenOption(pand.bouwlagen)))),
+    daken: present(dakTypes, list.map((pand) => pand.dak)),
     hoogte: boundsOf(list.map((pand) => pand.hoogte), 1),
+    labels: present(energieLabels, list.map((pand) => pand.label)),
     labelJaar: boundsOf(list.map((pand) => pand.labelJaar), 1),
+    geschat: list.some((pand) => pand.label !== null && pand.labelGeschat),
   };
 }

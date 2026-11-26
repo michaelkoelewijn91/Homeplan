@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCounts, defaultFilters, matches, rangeBounds, type Filters } from "~/lib/filters";
+import { activeCounts, defaultFilters, availableFilters, matches, type Filters } from "~/lib/filters";
 import type { Pand } from "~/lib/panden";
 
 const with_ = (patch: Partial<Filters>): Filters => ({ ...defaultFilters, ...patch });
@@ -111,23 +111,30 @@ describe("activeCounts", () => {
   });
 });
 
-describe("rangeBounds", () => {
-  it("spans the known values, widened to whole steps", () => {
-    const bounds = rangeBounds([
-      { bouwjaar: 1932, oppervlakte: 63, hoogte: 5.4, labelJaar: 2015 },
-      { bouwjaar: 2011, oppervlakte: 211, hoogte: 14.2, labelJaar: 2024 },
-      { bouwjaar: null, oppervlakte: null, hoogte: null, labelJaar: null },
+describe("availableFilters", () => {
+  it("keeps the options that occur and spans the known values, widened to whole steps", () => {
+    const available = availableFilters([
+      pand({ type: "vrijstaand", bouwjaar: 1932, oppervlakte: 63, bouwlagen: 5, hoogte: 5.4, label: "B", labelJaar: 2015 }),
+      pand({ bouwjaar: 2011, oppervlakte: 211, dak: "plat", hoogte: 14.2, label: "A", labelGeschat: true, labelJaar: 2024 }),
+      unknown,
     ]);
-    expect(bounds).toEqual({
+    expect(available).toEqual({
+      types: ["vrijstaand", "tussenwoning"],
       bouwjaar: { min: 1932, max: 2011, step: 1 },
       oppervlakte: { min: 60, max: 215, step: 5 },
+      bouwlagen: ["2", "4+"],
+      daken: ["plat", "schuin"],
       hoogte: { min: 5, max: 15, step: 1 },
+      labels: ["A", "B"],
       labelJaar: { min: 2015, max: 2024, step: 1 },
+      geschat: true,
     });
   });
 
   it("has no bounds without two distinct values", () => {
-    expect(rangeBounds([])).toEqual({ bouwjaar: null, oppervlakte: null, hoogte: null, labelJaar: null });
-    expect(rangeBounds([{ bouwjaar: 1990, oppervlakte: null, hoogte: null, labelJaar: null }]).bouwjaar).toBeNull();
+    const available = availableFilters([pand({ labelJaar: null })]);
+    expect(available.bouwjaar).toBeNull();
+    expect(available.labelJaar).toBeNull();
+    expect(available.geschat).toBe(false);
   });
 });
