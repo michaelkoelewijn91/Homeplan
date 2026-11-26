@@ -1,7 +1,7 @@
+import type { FormError } from "@sustainability/homescan";
 import { Label, RadioGroup, Slider } from "radix-ui";
 import { useId } from "react";
 
-import type { FormError } from "~/forms/home-plan";
 import { useT } from "~/i18n/context";
 import { CheckIcon, InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 
@@ -68,7 +68,6 @@ export function OptionCards<V extends string>({
     </div>
   );
 }
-
 
 export function RangeField({
   label,

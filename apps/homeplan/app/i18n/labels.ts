@@ -1,6 +1,5 @@
-import type { CalcConfig } from "~/config/calculation";
-import type { MeasureKey, MeasureVariants, VariantMeasure } from "~/forms/building";
-import type { HomePlan } from "~/forms/home-plan";
+import type { CalcConfig, MeasureKey, MeasureVariants, VariantMeasure, HomePlan } from "@sustainability/homescan";
+
 import type { Format } from "~/lib/format";
 import type { Messages } from "./messages";
 

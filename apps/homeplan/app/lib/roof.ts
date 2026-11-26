@@ -1,4 +1,4 @@
-import type { Orientation } from "~/forms/home-plan";
+import type { Orientation } from "@sustainability/homescan";
 
 /** A 3D point in RD metres (x east, y north, z up). */
 export type Point3 = [number, number, number];

@@ -1,7 +1,7 @@
+import type { HomePlanInput } from "@sustainability/homescan";
 import { createContext, useContext, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
-import type { HomePlanInput } from "~/forms/home-plan";
 import type { AddressQuery, AddressResult } from "~/lib/address-lookup";
 
 export type FoundHome = Extract<AddressResult, { status: "found" }>;

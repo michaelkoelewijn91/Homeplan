@@ -1,6 +1,6 @@
+import { createPlanModel, type PlanModel } from "@sustainability/homescan";
 import { useRouteLoaderData } from "react-router";
 
-import { createPlanModel, type PlanModel } from "~/forms/home-plan";
 import type { loader as rootLoader } from "~/root";
 import { defaultTenant } from "./default";
 import type { Tenant } from "./schema";

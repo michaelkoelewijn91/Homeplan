@@ -1,7 +1,7 @@
+import { energyLabels, type EnergyLabel } from "@sustainability/homescan";
 import { RadioGroup } from "radix-ui";
 import { useId } from "react";
 
-import { energyLabels, type EnergyLabel } from "~/forms/home-plan";
 import { useT } from "~/i18n/context";
 import { questionClass } from "./fields";
 

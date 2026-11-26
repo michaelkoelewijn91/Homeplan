@@ -1,5 +1,5 @@
-import type { InsulationLevel } from "~/forms/building";
-import type { FormError, HomeType, Orientation, StepId } from "~/forms/home-plan";
+import type { InsulationLevel, FormError, HomeType, Orientation, StepId } from "@sustainability/homescan";
+
 import type { BuildPeriodId } from "~/lib/build-period";
 import type { RoofType } from "~/lib/address-lookup";
 

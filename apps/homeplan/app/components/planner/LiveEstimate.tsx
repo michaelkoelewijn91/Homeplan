@@ -1,4 +1,5 @@
-import type { HomePlan, StepId } from "~/forms/home-plan";
+import type { HomePlan, StepId } from "@sustainability/homescan";
+
 import { measureName } from "~/i18n/labels";
 import { useFormat, useT } from "~/i18n/context";
 

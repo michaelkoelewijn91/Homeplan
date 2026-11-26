@@ -1,4 +1,5 @@
-import type { EnergyLabel, HomeType } from "~/forms/home-plan";
+import type { EnergyLabel, HomeType } from "@sustainability/homescan";
+
 import type { SolarRoof } from "./roof";
 
 /** Roof shapes from the 3DBAG; labels in `t.roofTypes`. */

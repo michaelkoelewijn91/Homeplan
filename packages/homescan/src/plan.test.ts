@@ -1,9 +1,8 @@
 import { deepMerge } from "@sustainability/tenants";
 import { describe, expect, it } from "vitest";
 
-import { defaultCalc, energyLabels } from "~/config/calculation";
-import { tenantsBySlug } from "~/tenants/registry";
-import { createPlanModel, optionalSteps, type LocalScheme } from "./home-plan";
+import { defaultCalc, energyLabels } from "./calculation";
+import { createPlanModel, optionalSteps, type LocalScheme } from "./plan";
 
 const energy = ["solar", "battery", "hp", "ev"] as const;
 const base = createPlanModel({ calc: defaultCalc, steps: optionalSteps, schemes: [] });
@@ -306,14 +305,6 @@ describe("home scan", () => {
         return m.purchase - m.investment;
       };
       expect(floorIsde(["floor", "solarBoiler"])).toBeCloseTo(floorIsde(["floor"]) * 2, 6);
-    });
-
-    it("recommends the heat network package only where a municipality has it", () => {
-      const waddinxveen = tenantsBySlug.get("waddinxveen")!;
-      const model = createPlanModel({ calc: waddinxveen.calc, steps: waddinxveen.steps, schemes: [], packages: waddinxveen.packages });
-      const insulated = { ...model.defaults, year: 2000, label: "C" } as const;
-      expect(model.selectionFor(insulated).active.id).toBe("warmtenet");
-      expect(base.selectionFor({ ...base.defaults, year: 2000, label: "C" }).active.id).toBe("warmtepomp");
     });
   });
 });

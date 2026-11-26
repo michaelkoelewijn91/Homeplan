@@ -1,4 +1,5 @@
-import type { Step } from "~/forms/home-plan";
+import type { Step } from "@sustainability/homescan";
+
 import { useT } from "~/i18n/context";
 import { CheckIcon } from "./icons";
 

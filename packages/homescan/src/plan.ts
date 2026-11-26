@@ -1,6 +1,7 @@
+import type { Localized } from "@sustainability/tenants";
 import { z } from "zod";
 
-import { baseLabel, energyLabels, type BaseLabel, type CalcConfig, type EnergyLabel } from "~/config/calculation";
+import { baseLabel, energyLabels, type BaseLabel, type CalcConfig, type EnergyLabel } from "./calculation";
 import {
   assumedBuilding,
   baseBuildingDefaults,
@@ -20,12 +21,11 @@ import {
   type ImprovementPackage,
   type MeasureKey,
   type MeasureVariants,
-} from "~/forms/building";
-import type { Localized } from "~/i18n/localized";
+} from "./building";
 
 export { energyLabels, measureKeys, type EnergyLabel, type MeasureKey };
 
-// Option ids; their labels live in app/i18n/messages. Every number lives in the tenant's CalcConfig,
+// Option ids; their labels live in Homeplan's app/i18n/messages. Every number lives in the tenant's CalcConfig,
 // so the calculation is built per tenant with createPlanModel().
 
 export const homeTypes = ["apartment", "terraced", "corner", "semi", "detached"] as const;

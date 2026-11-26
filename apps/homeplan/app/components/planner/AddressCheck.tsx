@@ -1,9 +1,8 @@
+import { buildingFields, type HomePlanInput } from "@sustainability/homescan";
 import { useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useFetcher, useRouteLoaderData } from "react-router";
 
-import { buildingFields } from "~/forms/building";
-import type { HomePlanInput } from "~/forms/home-plan";
 import { useFormat, useT } from "~/i18n/context";
 import { addressLookupPath, type AddressQuery, type AddressResult } from "~/lib/address-lookup";
 import { maxPanelsFor } from "~/lib/roof";

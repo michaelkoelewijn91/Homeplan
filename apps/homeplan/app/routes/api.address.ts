@@ -1,6 +1,6 @@
+import { homePlanSchema } from "@sustainability/homescan";
 import { data } from "react-router";
 
-import { homePlanSchema } from "~/forms/home-plan";
 import type { AddressResult } from "~/lib/address-lookup";
 import { lookupAddress } from "~/lib/address-lookup.server";
 import type { Route } from "./+types/api.address";
