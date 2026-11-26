@@ -8,6 +8,7 @@ import {
   withDefaultPackages,
   type EnergyLabel,
   type HomePlanInput,
+  type HomePlan,
   type HomeType,
   type ImprovementPackage,
   type LocalScheme,
@@ -52,7 +53,31 @@ export const maatregelNamen: Record<MeasureKey, string> = {
   ev: "Laadpaal",
 };
 
-/** A home's yearly energy: label and EP2 (kWh/m², NTA 8800), gas (m³), stroom (kWh), CO₂ (kg) and cost (€). */
+/** Homeplan's names for the state of a building part or installation (Homeplan's `t.building`). */
+export const staatNamen = {
+  isolatie: {
+    none: "Geen isolatie",
+    limited: "Beperkte isolatie",
+    fair: "Redelijke isolatie",
+    good: "Goede isolatie",
+    excellent: "Zeer goede isolatie",
+    absent: "Niet aanwezig",
+  },
+  glas: { single: "Enkel glas", double: "Dubbel glas", hrpp: "HR++ glas", triple: "Triple glas" },
+  verwarming: { boiler: "Cv-ketel op gas", hybrid: "Hybride warmtepomp", heatPump: "Volledige warmtepomp" },
+  // Hot water follows the heating: a hybrid heat pump leaves it to the boiler.
+  warmWater: { boiler: "Cv-ketel op gas", hybrid: "Cv-ketel op gas", heatPump: "Warmtepomp" },
+  ventilatie: {
+    natural: "Natuurlijke ventilatie",
+    mechanical: "Mechanische afzuiging",
+    demand: "Vraaggestuurd (CO₂)",
+    balanced: "Balansventilatie met wtw",
+    decentral: "Decentrale balansventilatie",
+  },
+  koken: { gas: "Koken op gas", electric: "Elektrisch of keramisch", induction: "Inductie" },
+} as const;
+
+/** A home's yearly energy:label and EP2 (kWh/m², NTA 8800), gas (m³), stroom (kWh), CO₂ (kg) and cost (€). */
 export type EnergieStand = { label: EnergyLabel; ep2: number; gas: number; stroom: number; co2: number; kosten: number };
 
 export type EnergieScenario = EnergieStand & {
@@ -68,7 +93,30 @@ export type EnergieScenario = EnergieStand & {
   terugverdientijd: number | null;
 };
 
-export type Energie = { nu: EnergieStand; scenarios: EnergieScenario[] };
+/** A building part as the model assumes it today: its state (Homeplan's level key) and area in m². */
+type Bouwdeel<T extends string> = { staat: T; oppervlakte: number };
+type Building = HomePlan["building"];
+
+/**
+ * The building parts and installations of a woning, like a cartotheek's "bouwdelen": the planner's assumption from
+ * bouwjaar, type and label (no inspection data), with the model's rough surface areas.
+ */
+export type Bouwdelen = {
+  gevel: Bouwdeel<Building["facade"]>;
+  glasBeneden: Bouwdeel<Building["glassGround"]>;
+  /** Area 0 for a woning with one storey (an apartment). */
+  glasBoven: Bouwdeel<Building["glassUpper"]>;
+  platDak: Bouwdeel<Building["flatRoof"]>;
+  schuinDak: Bouwdeel<Building["pitchedRoof"]>;
+  vloer: Bouwdeel<Building["floor"]>;
+  verwarming: Building["heating"];
+  ventilatie: Building["ventilation"];
+  koken: Building["cooking"];
+  /** Panels that would fit on the roof and their peak power (Wp). */
+  panelen: { aantal: number; wp: number };
+};
+
+export type Energie = { nu: EnergieStand; scenarios: EnergieScenario[]; bouwdelen: Bouwdelen };
 
 const models = new Map<string, PlanModel>();
 
@@ -120,6 +168,22 @@ export function energieVoor(pand: Omit<Pand, "geometry">, model: PlanModel): Ene
     co2: today.current.co2,
     kosten: today.costNow,
   };
+  const { building: b, areas: a } = today;
+  const { panelAreaM2, panelKwp, roofFill } = model.calc.solar;
+  const aantal = Math.max(0, Math.floor((a.flatRoof * roofFill.flat + a.pitchedRoof * roofFill.pitched) / panelAreaM2));
+  const bouwdelen: Bouwdelen = {
+    gevel: { staat: b.facade, oppervlakte: a.facade },
+    glasBeneden: { staat: b.glassGround, oppervlakte: a.glassGround },
+    glasBoven: { staat: b.glassUpper, oppervlakte: a.glassUpper },
+    platDak: { staat: b.flatRoof, oppervlakte: a.flatRoof },
+    schuinDak: { staat: b.pitchedRoof, oppervlakte: a.pitchedRoof },
+    vloer: { staat: b.floor, oppervlakte: a.floor },
+    verwarming: b.heating,
+    ventilatie: b.ventilation,
+    koken: b.cooking,
+    panelen: { aantal, wp: Math.round(aantal * panelKwp * 1000) },
+  };
+
   const scenarios = model.packages.map((pakket): EnergieScenario => {
     const plan = model.calculatePlan({ ...input, packageId: pakket.id, selectedMeasures: null });
     return {
@@ -139,5 +203,5 @@ export function energieVoor(pand: Omit<Pand, "geometry">, model: PlanModel): Ene
       terugverdientijd: plan.paybackYears,
     };
   });
-  return { nu, scenarios };
+  return { nu, scenarios, bouwdelen };
 }
