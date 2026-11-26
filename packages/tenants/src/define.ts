@@ -4,7 +4,7 @@ import { isLocalizedObject } from "./i18n";
 import { municipalitiesBySlug } from "./municipalities";
 import type { AppTenantConfig, BaseTenant, TenantOverride } from "./schema";
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+export const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**

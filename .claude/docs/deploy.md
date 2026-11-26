@@ -6,7 +6,7 @@ One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serv
 
 ## Status (2026-11-20)
 
-- Done in code: Cloudflare plugin, Worker entry, `wrangler.jsonc`, `<slug>.<BASE_DOMAIN>` resolution (+ tests in `app/tenants/resolve.test.ts` and `packages/tenants/src/tenants.test.ts`), static export adapted to the Worker build, `pnpm-workspace.yaml` allows the esbuild/workerd install scripts.
+- Done in code: Cloudflare plugin, Worker entry, `wrangler.jsonc`, `<slug>.<BASE_DOMAIN>` resolution (+ tests in `packages/tenants/src/tenants.test.ts`), static export adapted to the Worker build, `pnpm-workspace.yaml` allows the esbuild/workerd install scripts.
 - Verified locally (workerd): apex → default, `kaag-en-braassem.` → right tenant, unknown or nested subdomain → 404 (also with a spoofed `x-forwarded-host`), `/api/address` and tenant assets work. Tenant assets come from `packages/tenants/assets/` and are copied into `build/client/tenants/` by the `tenantAssets()` Vite plugin. `pnpm dev` shows the right tenant on `*.localhost` and `?tenant=`.
 - workers.dev envs per municipality added (see "For now: workers.dev"). Verified with `wrangler deploy --dry-run` and a local run of an env build.
 - **Not done yet**: no domain chosen. Open steps: "One-time setup" below. Use `pnpm run deploy`: `pnpm deploy` is a built-in pnpm command.

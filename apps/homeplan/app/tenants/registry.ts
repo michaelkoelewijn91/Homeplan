@@ -10,4 +10,4 @@ import type { Tenant } from "./schema";
  */
 export const registry = createRegistry<Tenant>([defaultTenant, ...appTenantConfigs("homeplan").map(defineTenant)]);
 
-export const { tenants, bySlug: tenantsBySlug, byHost: tenantsByHost, problems: registryProblems } = registry;
+export const { tenants, bySlug: tenantsBySlug, problems: registryProblems } = registry;
