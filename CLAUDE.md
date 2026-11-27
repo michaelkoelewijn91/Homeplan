@@ -24,6 +24,7 @@ Read the relevant file before working in that area:
 - [Tenants / whitelabel](.claude/docs/tenants.md) — the app is whitelabel (one deployment, many municipalities); read before any UI, copy, colour, calc or step change, and to add a municipality
 - [Deploy](.claude/docs/deploy.md) — read before deploying, managing the Cloudflare Workers (envs, secrets, vars, logs, rollback), or touching `wrangler.jsonc`, `workers/` or tenant subdomains
 - [Address lookup](.claude/docs/address-lookup.md) — read before touching "Zoek mijn woning", `/api/address`, the Kadaster/PDOK (BAG) integration, the WOZ-waarde lookup (LV WOZ), roof/solar data (3DBAG) or the energielabel (EP-Online)
+- [Ecoscope Overzicht](.claude/docs/ecoscope-overzicht.md) — read before touching Ecoscope's `/overzicht` view, its layout route and shared state, `lib/overzicht.ts`, `/api/buurt` (CBS) or its shadcn charts (`components/charts.tsx`, `components/ui/chart.tsx`); paths relative to `apps/ecoscope`
 - [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
 - [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`
 - [Publish as Artifact](.claude/skills/publish-artifact/SKILL.md) — read before building and publishing the app as a claude.ai Artifact
