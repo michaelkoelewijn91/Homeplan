@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { Checkbox, Collapsible, Label, Slider, ToggleGroup } from "radix-ui";
+import { useState } from "react";
 
 import {
   activeCounts,
@@ -13,8 +14,6 @@ import { labelFill } from "./label-style";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const inputClass = `h-11 w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-white px-3.5 text-[15px] font-medium text-ink placeholder:text-muted ${focus}`;
-
-const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
 /**
  * The filters beside the map, in categories that fold open and closed. Only what the loaded woningen hold shows:
@@ -43,7 +42,7 @@ export function FilterPanel({
                 options={types}
                 label={(type) => woningTypeLabels[type]}
                 chosen={filters.types}
-                onToggle={(type) => set({ types: toggle(filters.types, type) })}
+                onChange={(types) => set({ types })}
               />
             </Group>
           )}
@@ -80,7 +79,7 @@ export function FilterPanel({
                 options={bouwlagen}
                 label={(option) => option}
                 chosen={filters.bouwlagen}
-                onToggle={(option) => set({ bouwlagen: toggle(filters.bouwlagen, option) })}
+                onChange={(bouwlagen) => set({ bouwlagen })}
               />
             </Group>
           )}
@@ -90,7 +89,7 @@ export function FilterPanel({
                 options={daken}
                 label={(dak) => dakTypeLabels[dak]}
                 chosen={filters.daken}
-                onToggle={(dak) => set({ daken: toggle(filters.daken, dak) })}
+                onChange={(daken) => set({ daken })}
               />
             </Group>
           )}
@@ -113,38 +112,49 @@ export function FilterPanel({
           {labels.length > 0 && (
             <Group legend="Energielabel">
               {/* A+ … A++++ on their own row above A–G, so the seven common classes keep their width. */}
-              <div className="grid grid-cols-28 gap-1">
-                {labels.map((label) => {
-                  const on = filters.labels.includes(label);
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      aria-pressed={on}
-                      aria-label={`Label ${label}`}
-                      onClick={() => set({ labels: toggle(filters.labels, label) })}
-                      className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display font-bold transition ${focus} ${
-                        label.length > 1 ? "col-span-7 text-sm" : "col-span-4 text-base"
-                      } ${on ? labelFill[label] : "border-dashed border-line-strong bg-white text-muted"}`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
+              <ToggleGroup.Root
+                type="multiple"
+                value={filters.labels}
+                onValueChange={(chosen) => set({ labels: labels.filter((label) => chosen.includes(label)) })}
+                className="grid grid-cols-28 gap-1"
+              >
+                {labels.map((label) => (
+                  <ToggleGroup.Item
+                    key={label}
+                    value={label}
+                    aria-label={`Label ${label}`}
+                    className={`h-11 min-w-0 rounded-[10px] border-[1.5px] font-display font-bold transition ${focus} ${
+                      label.length > 1 ? "col-span-7 text-sm" : "col-span-4 text-base"
+                    } ${filters.labels.includes(label) ? labelFill[label] : "border-dashed border-line-strong bg-white text-muted"}`}
+                  >
+                    {label}
+                  </ToggleGroup.Item>
+                ))}
+              </ToggleGroup.Root>
               {geschat && (
-                <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] text-ink">
-                  <input
-                    type="checkbox"
+                <div className="mt-3 flex items-start gap-2.5 text-[13px] text-ink">
+                  <Checkbox.Root
+                    id="filter-geschat"
                     checked={filters.geschat}
-                    onChange={(event) => set({ geschat: event.target.checked })}
-                    className={`mt-0.5 size-4 shrink-0 accent-brand ${focus}`}
-                  />
-                  <span>
-                    Ook geschatte labels
-                    <span className="block text-muted">Zonder geregistreerd label schatten we het label op bouwjaar.</span>
-                  </span>
-                </label>
+                    onCheckedChange={(checked) => set({ geschat: checked === true })}
+                    aria-describedby="filter-geschat-uitleg"
+                    className={`mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] border-line-strong bg-white text-brand-contrast data-[state=checked]:border-brand data-[state=checked]:bg-brand ${focus}`}
+                  >
+                    <Checkbox.Indicator>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M5 12.5 10 17.5 19 7" />
+                      </svg>
+                    </Checkbox.Indicator>
+                  </Checkbox.Root>
+                  <div>
+                    <Label.Root htmlFor="filter-geschat" className="cursor-pointer">
+                      Ook geschatte labels
+                    </Label.Root>
+                    <span id="filter-geschat-uitleg" className="block text-muted">
+                      Zonder geregistreerd label schatten we het label op bouwjaar.
+                    </span>
+                  </div>
+                </div>
               )}
             </Group>
           )}
@@ -170,32 +180,31 @@ function Chips<T extends string>({
   options,
   label,
   chosen,
-  onToggle,
+  onChange,
 }: {
   options: readonly T[];
   label: (option: T) => string;
   chosen: T[];
-  onToggle: (option: T) => void;
+  onChange: (chosen: T[]) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {options.map((option) => {
-        const on = chosen.includes(option);
-        return (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onToggle(option)}
-            className={`h-11 min-w-11 rounded-full border-[1.5px] px-3.5 text-[13px] font-medium transition ${focus} ${
-              on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-line-strong"
-            }`}
-          >
-            {label(option)}
-          </button>
-        );
-      })}
-    </div>
+    <ToggleGroup.Root
+      type="multiple"
+      value={chosen}
+      // In the order of the options, not of the clicks.
+      onValueChange={(values) => onChange(options.filter((option) => values.includes(option)))}
+      className="flex flex-wrap gap-1.5"
+    >
+      {options.map((option) => (
+        <ToggleGroup.Item
+          key={option}
+          value={option}
+          className={`h-11 min-w-11 rounded-full border-[1.5px] border-line bg-white px-3.5 text-[13px] font-medium text-ink transition hover:border-line-strong data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-white ${focus}`}
+        >
+          {label(option)}
+        </ToggleGroup.Item>
+      ))}
+    </ToggleGroup.Root>
   );
 }
 
@@ -314,45 +323,26 @@ function DualSlider({
   };
   const low = parse(van, min);
   const high = Math.max(low, parse(tot, max));
-  const percent = (value: number) => ((value - min) / (max - min)) * 100;
-  const thumb = "range-thumb absolute inset-0 m-0 h-full w-full";
+  const thumb = `block size-[22px] cursor-grab rounded-full border-2 border-brand bg-white shadow-[0_1px_3px_var(--color-shadow-soft)] active:cursor-grabbing ${focus}`;
 
   return (
-    <div className="relative mt-3 h-6">
-      <div className="absolute inset-x-[11px] top-1/2 h-1 -translate-y-1/2 rounded-full bg-line">
-        <div
-          className="absolute h-full rounded-full bg-brand"
-          style={{ left: `${percent(low)}%`, right: `${100 - percent(high)}%` }}
-        />
-      </div>
-      <input
-        type="range"
-        aria-label={`${legend} van`}
-        min={min}
-        max={max}
-        step={step}
-        value={low}
-        onChange={(event) => {
-          const value = Math.min(Number(event.target.value), high);
-          onChange(value <= min ? "" : String(value), tot);
-        }}
-        // Both thumbs at the top end: the "van" thumb lies on top, so it can still be dragged back.
-        className={`${thumb} ${low >= max - step ? "z-20" : "z-10"}`}
-      />
-      <input
-        type="range"
-        aria-label={`${legend} tot en met`}
-        min={min}
-        max={max}
-        step={step}
-        value={high}
-        onChange={(event) => {
-          const value = Math.max(Number(event.target.value), low);
-          onChange(van, value >= max ? "" : String(value));
-        }}
-        className={`${thumb} z-10`}
-      />
-    </div>
+    <Slider.Root
+      min={min}
+      max={max}
+      step={step}
+      value={[low, high]}
+      // Only the moved thumb changes its limit, so what is typed in the other one stays; a thumb at the end clears it.
+      onValueChange={([from, to]) =>
+        onChange(from === low ? van : from <= min ? "" : String(from), to === high ? tot : to >= max ? "" : String(to))
+      }
+      className="relative mt-3 flex h-6 w-full touch-none items-center select-none"
+    >
+      <Slider.Track className="relative h-1 grow rounded-full bg-line">
+        <Slider.Range className="absolute h-full rounded-full bg-brand" />
+      </Slider.Track>
+      <Slider.Thumb aria-label={`${legend} van`} className={thumb} />
+      <Slider.Thumb aria-label={`${legend} tot en met`} className={thumb} />
+    </Slider.Root>
   );
 }
 
@@ -367,43 +357,37 @@ function Category({
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const id = useId();
   return (
-    <section className="border-b border-line-soft">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        className={`flex h-14 w-full items-center gap-2.5 px-6 text-left text-ink hover:bg-surface ${focus} focus-visible:-outline-offset-2`}
-      >
-        <span className="flex-1 text-[15px] font-semibold">{title}</span>
-        {active > 0 && (
-          <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-brand px-[7px] text-xs font-semibold text-brand-contrast">
-            <span className="sr-only">Actieve filters: </span>
-            {active}
-          </span>
-        )}
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
+    <Collapsible.Root defaultOpen={defaultOpen} asChild>
+      <section className="border-b border-line-soft">
+        <Collapsible.Trigger
+          className={`group flex h-14 w-full items-center gap-2.5 px-6 text-left text-ink hover:bg-surface ${focus} focus-visible:-outline-offset-2`}
         >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      <div id={id} hidden={!open} className="flex flex-col gap-[18px] px-6 pb-5">
-        {children}
-      </div>
-    </section>
+          <span className="flex-1 text-[15px] font-semibold">{title}</span>
+          {active > 0 && (
+            <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-brand px-[7px] text-xs font-semibold text-brand-contrast">
+              <span className="sr-only">Actieve filters: </span>
+              {active}
+            </span>
+          )}
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </Collapsible.Trigger>
+        <Collapsible.Content className="flex flex-col gap-[18px] px-6 pb-5">{children}</Collapsible.Content>
+      </section>
+    </Collapsible.Root>
   );
 }
 

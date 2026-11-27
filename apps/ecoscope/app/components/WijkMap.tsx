@@ -3,6 +3,7 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 
 import type { Feature, Geometry, MultiPolygon, Polygon } from "geojson";
 import type { GeoJSON, LayerGroup, Map as LeafletMap, MarkerClusterGroup, Polygon as Outline } from "leaflet";
+import { Tooltip } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
@@ -269,18 +270,32 @@ function Legend() {
   return (
     <div className="absolute right-5 bottom-8 z-10 flex flex-col gap-2 rounded-2xl border border-line-soft bg-white px-3.5 py-3 text-xs text-ink">
       <span className="font-semibold">Energielabel</span>
-      <ul className="flex gap-0.5" aria-label="Kleuren per energielabel">
-        {energieLabels.map((label) => (
-          <li
-            key={label}
-            title={`Label ${label}`}
-            className={`flex h-5 min-w-5 items-center justify-center rounded-[5px] border px-0.5 text-[10px] font-bold ${labelFill[label]}`}
-          >
-            {/* A+ … A++++ as plain swatches: their names don't fit. */}
-            {label.length > 1 ? <span className="sr-only">{label}</span> : label}
-          </li>
-        ))}
-      </ul>
+      <Tooltip.Provider delayDuration={100}>
+        <ul className="flex gap-0.5" aria-label="Kleuren per energielabel">
+          {energieLabels.map((label) => (
+            <Tooltip.Root key={label}>
+              <Tooltip.Trigger asChild>
+                <li
+                  className={`flex h-5 min-w-5 cursor-default items-center justify-center rounded-[5px] border px-0.5 text-[10px] font-bold ${labelFill[label]}`}
+                >
+                  {/* A+ … A++++ as plain swatches: their names don't fit. */}
+                  {label.length > 1 ? <span className="sr-only">{label}</span> : label}
+                </li>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content
+                  side="top"
+                  sideOffset={6}
+                  className="z-50 rounded-lg bg-ink px-2 py-1 text-xs font-semibold text-white shadow-[0_4px_12px_-4px_var(--color-shadow)]"
+                >
+                  Label {label}
+                  <Tooltip.Arrow className="fill-ink" />
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          ))}
+        </ul>
+      </Tooltip.Provider>
       <span className="flex items-center gap-2 text-muted-strong">
         <span aria-hidden="true" className="h-3 w-5 rounded-[3px] border border-dashed border-ink/60 bg-label-b/30" />
         Gestippeld: geschat op bouwjaar
