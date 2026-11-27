@@ -85,7 +85,7 @@ The charts follow https://ui.shadcn.com/charts and use the shadcn chart componen
   - `cn` comes from `~/lib/utils`.
   - The tooltip-cursor fills use `fill-surface`, because Ecoscope's `muted` is a text colour, not shadcn's light fill.
 
-  Dependencies: `recharts` (^3.8, the version shadcn names), `clsx`, `tailwind-merge`. There is no shadcn CLI or `components.json`.
+  Dependencies: `recharts` (^3.8, the version shadcn names), `clsx`, `tailwind-merge`. There is no shadcn CLI or `components.json`. shadcn's chart is the same for its Radix, Base UI and React Aria variants: it uses only React and Recharts, no UI primitives. For other shadcn components, take the Radix variant on `radix-ui` (as Homeplan does, see [styling-and-ui.md](styling-and-ui.md)).
 - `components/charts.tsx` wraps the chart in components named after the shadcn example each one follows:
 
   | Component | shadcn example | Used for |
