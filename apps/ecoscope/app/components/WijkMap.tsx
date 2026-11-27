@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
 import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
-import { availableFilters, matches, type Available, type Filters } from "~/lib/filters";
-import { pandenPath, type Pand, type PandenResult } from "~/lib/panden";
-import { useTenant } from "~/tenants/context";
+import { matches, type Filters } from "~/lib/filters";
+import type { Pand } from "~/lib/panden";
+import type { PandenState } from "~/lib/use-panden";
 
 import { labelFill, labelToken } from "./label-style";
 
@@ -17,9 +17,6 @@ type Found = Extract<AddressResult, { status: "found" }>;
 type PandProps = Omit<Pand, "geometry">;
 /** The clicked woning, as the map knows it. */
 export type SelectedPand = PandProps;
-/** Loaded woningen and how many of them pass the filters. */
-/** Woningen shown and loaded, and what the loaded ones offer the filters. */
-export type PandenCount = { shown: number; loaded: number; available: Available };
 type Handle = {
   L: typeof import("leaflet");
   map: LeafletMap;
@@ -62,32 +59,29 @@ const notes: Record<Exclude<Note, null>, string> = {
 
 /**
  * OpenStreetMap with the found address or postcode, its CBS wijk and its woningen (BAG panden, loaded once per
- * search) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
+ * search by the layout, see `usePanden`) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
  * clickable: `onSelect` gets it. Fills its parent. Leaflet needs `window`, so it loads in an effect.
  */
 export function WijkMap({
   found,
+  panden: state,
   filters,
   selectedId,
   onSelect,
-  onCount,
 }: {
   found: Found | null;
+  panden: PandenState;
   filters: Filters;
   selectedId: string | null;
   onSelect: (pand: SelectedPand) => void;
-  onCount: (count: PandenCount | null) => void;
 }) {
-  const { slug } = useTenant();
   const container = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<Handle | null>(null);
-  /** The search whose woningen finished loading, and whether that worked (`empty`: it has none). */
-  const [loaded, setLoaded] = useState<{ found: Found; ok: boolean; empty?: boolean } | null>(null);
-  const note: Note = !found ? null : loaded?.found !== found ? "loading" : !loaded.ok ? "error" : loaded.empty ? "empty" : null;
+  const loaded = state?.status === "ok" ? state.panden : null;
+  const note: Note = !state ? null : state.status === "loading" ? "loading" : state.status === "error" ? "error" : state.panden.length ? null : "empty";
   // Read inside Leaflet callbacks, which are bound once.
   const selected = useRef(selectedId);
   const select = useRef(onSelect);
-  const count = useRef(onCount);
   const filter = useRef(filters);
   /** Redraws the loaded woningen with the current filters; set while an address is shown. */
   const redraw = useRef<(() => void) | null>(null);
@@ -98,8 +92,7 @@ export function WijkMap({
   const paths = useRef(new Map<string, Outline>());
   useEffect(() => {
     select.current = onSelect;
-    count.current = onCount;
-  }, [onSelect, onCount]);
+  }, [onSelect]);
   useEffect(() => {
     filter.current = filters;
     redraw.current?.();
@@ -166,9 +159,9 @@ export function WijkMap({
     if (handle) show(handle, brand.current, found);
   }, [handle, found]);
 
-  // Load the woningen of the address or postcode, once per search.
+  // Draw the loaded woningen of the address or postcode.
   useEffect(() => {
-    if (!handle || !found) return;
+    if (!handle || !loaded) return;
     const { L, map, panden, clusters } = handle;
     const pathsById = paths.current;
     const toggle = () => {
@@ -176,9 +169,6 @@ export function WijkMap({
       map.removeLayer(detailed ? clusters : panden);
       map.addLayer(detailed ? panden : clusters);
     };
-    const all = new Map<string, Pand>();
-    let available = availableFilters([]);
-    const controller = new AbortController();
 
     // Rebuilt as a whole: once loaded and on every filter change.
     const draw = () => {
@@ -186,7 +176,7 @@ export function WijkMap({
       clusters.clearLayers();
       pathsById.clear();
       const markers = [];
-      for (const pand of all.values()) {
+      for (const pand of loaded) {
         if (!matches(pand, filter.current)) continue;
         const { geometry, ...properties } = pand;
         const feature: Feature<Polygon | MultiPolygon, PandProps> = { type: "Feature", properties, geometry };
@@ -202,45 +192,25 @@ export function WijkMap({
         );
       }
       clusters.addLayers(markers);
-      count.current({ shown: markers.length, loaded: all.size, available });
     };
     redraw.current = draw;
-
-    fetch(pandenPath(found.id, slug), { signal: controller.signal })
-      .then(async (response) => {
-        const result = (await response.json()) as PandenResult;
-        if (result.status !== "ok") throw new Error(`Panden: ${result.status}`);
-        for (const pand of result.panden) all.set(pand.id, pand);
-        available = availableFilters(all.values());
-        draw();
-        // Zoom in as far as every loaded woning fits (as the cartotheek does), also those the filters hide, so a
-        // filter change never moves the map.
-        if (result.panden.length) {
-          const bounds = L.geoJSON(result.panden.map((pand) => pand.geometry)).getBounds();
-          map.fitBounds(bounds, { padding: [20, 20] });
-        }
-        setLoaded({ found, ok: true, empty: !result.panden.length });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        console.warn(error);
-        setLoaded({ found, ok: false });
-      });
+    draw();
+    // Zoom in as far as every loaded woning fits (as the cartotheek does), also those the filters hide, so a filter
+    // change never moves the map.
+    if (loaded.length) map.fitBounds(L.geoJSON(loaded.map((pand) => pand.geometry)).getBounds(), { padding: [20, 20] });
 
     map.on("zoomend", toggle);
     toggle();
     return () => {
       map.off("zoomend", toggle);
-      controller.abort();
       panden.clearLayers();
       clusters.clearLayers();
       pathsById.clear();
       panden.remove();
       clusters.remove();
       redraw.current = null;
-      count.current(null);
     };
-  }, [handle, found, slug]);
+  }, [handle, loaded]);
 
   // Restyle the old and the new selection.
   useEffect(() => {

@@ -85,6 +85,8 @@ export type EnergieScenario = EnergieStand & {
   naam: Localized;
   /** The package's required measures that apply to this woning, in the order they are stacked. */
   maatregelen: MeasureKey[];
+  /** Purchase cost per measure of `maatregelen` (€, before subsidy). */
+  aankoop: Partial<Record<MeasureKey, number>>;
   /** Purchase cost, ISDE and municipal subsidy, and what remains (€). */
   investering: number;
   subsidie: number;
@@ -190,6 +192,7 @@ export function energieVoor(pand: Omit<Pand, "geometry">, model: PlanModel): Ene
       id: pakket.id,
       naam: pakket.name,
       maatregelen: plan.measures.map(({ key }) => key),
+      aankoop: Object.fromEntries(plan.measures.map(({ key, purchase }) => [key, purchase])),
       label: plan.labelAfter,
       ep2: plan.ep2After,
       gas: plan.after.gas,

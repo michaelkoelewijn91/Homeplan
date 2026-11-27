@@ -31,6 +31,12 @@
   --color-shadow: color-mix(in srgb, var(--color-ink) 35%, transparent);
   --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
 
+  /* The shadcn tokens that the shadcn chart (components/ui/chart.tsx) reads, onto the theme above. */
+  --color-background: #ffffff;
+  --color-foreground: var(--color-ink);
+  --color-border: var(--color-line);
+  --color-muted-foreground: var(--color-muted);
+
   /* The official EU energy-label scale: the one deliberate exception to the theme tokens. */
   --color-label-a4: #00592a;
   --color-label-a3: #006b32;
@@ -43,6 +49,18 @@
   --color-label-e: #fdb913;
   --color-label-f: #f37021;
   --color-label-g: #ed1c24;
+}
+
+:root {
+  /*
+   * shadcn's chart palette (the "blue" theme, light): the overzicht's series, light to dark. Outside @theme, which
+   * only emits tokens that a utility class uses; the charts read these from inline styles.
+   */
+  --color-chart-1: oklch(0.809 0.105 251.813);
+  --color-chart-2: oklch(0.623 0.214 259.815);
+  --color-chart-3: oklch(0.546 0.245 262.881);
+  --color-chart-4: oklch(0.488 0.243 264.376);
+  --color-chart-5: oklch(0.424 0.199 265.638);
 }
 
 body {
