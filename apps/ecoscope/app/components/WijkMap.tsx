@@ -102,6 +102,7 @@ export function WijkMap({
   useEffect(() => {
     let cancelled = false;
     let instance: LeafletMap | undefined;
+    let resizeObserver: ResizeObserver | undefined;
     void loadLeaflet().then((L) => {
       if (cancelled || !container.current) return;
       const css = getComputedStyle(container.current);
@@ -148,10 +149,15 @@ export function WijkMap({
         zoomToBoundsOnClick: true,
         iconCreateFunction: (cluster) => clusterIcon(L, brand.current, cluster.getChildCount()),
       });
+      // Leaflet only follows window resizes; this also catches the sidebar folding open or closed.
+      const map = instance;
+      resizeObserver = new ResizeObserver(() => map.invalidateSize());
+      resizeObserver.observe(container.current);
       setHandle({ L, map: instance, layers: L.layerGroup().addTo(instance), panden, clusters });
     });
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
       instance?.remove();
     };
   }, []);

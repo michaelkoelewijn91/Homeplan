@@ -42,6 +42,8 @@ export default function Layout() {
   const [filters, setFilters] = useState(defaultFilters);
   // The clicked woning, shown in the panel on the map.
   const [selected, setSelected] = useState<SelectedPand | null>(null);
+  // The left column (search and filters) folds away to give the view the full width.
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const panden = usePanden(found, slug);
   const loaded = panden?.status === "ok" ? panden.panden : null;
   const available = useMemo(() => (loaded ? availableFilters(loaded) : null), [loaded]);
@@ -58,7 +60,11 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-wrap font-sans text-ink">
-      <aside className="flex w-full flex-col border-line-soft bg-white lg:sticky lg:top-0 lg:h-screen lg:w-[400px] lg:overflow-y-auto lg:border-r">
+      <aside
+        id="zijbalk"
+        hidden={!sidebarOpen}
+        className="flex w-full flex-col border-line-soft bg-white lg:sticky lg:top-0 lg:h-screen lg:w-[400px] lg:overflow-y-auto lg:border-r"
+      >
         <header className="flex items-center gap-3 border-b border-line-soft px-6 py-5">
           {brand.logo && <img src={brand.logo.src} alt={nl(brand.logo.alt)} style={{ height: brand.logo.height }} />}
           {brand.showName && (
@@ -119,6 +125,21 @@ export default function Layout() {
 
       <main className="relative flex min-w-0 flex-[999_1_560px] flex-col lg:h-screen">
         <nav aria-label="Weergave" className="flex h-16 shrink-0 items-center gap-4 border-b border-line-soft bg-white px-5">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((open) => !open)}
+            aria-controls="zijbalk"
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? "Verberg zoeken en filters" : "Toon zoeken en filters"}
+            title={sidebarOpen ? "Verberg zoeken en filters" : "Toon zoeken en filters"}
+            className={`flex size-11 shrink-0 items-center justify-center rounded-full text-muted-strong hover:bg-surface hover:text-ink ${focus}`}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+              <path d={sidebarOpen ? "m15 10-2 2 2 2" : "m13 10 2 2-2 2"} />
+            </svg>
+          </button>
           <div className="flex rounded-full bg-surface p-1">
             {[
               { to: "/", label: "Kaart" },
