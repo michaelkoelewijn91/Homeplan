@@ -1,3 +1,4 @@
+import { RadioGroup } from "radix-ui";
 import { useMemo, useState } from "react";
 
 import type { Buurt, BuurtState } from "~/lib/buurt";
@@ -301,22 +302,17 @@ function Pakketten({ scenarios }: { scenarios: ScenarioOverzicht[] }) {
   const totaal = scenario.mogelijk + scenario.behaald;
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Pakket" className="flex flex-wrap gap-1.5">
+      <RadioGroup.Root aria-label="Pakket" value={scenario.id} onValueChange={setId} className="flex flex-wrap gap-1.5">
         {scenarios.map((s) => (
-          <button
+          <RadioGroup.Item
             key={s.id}
-            type="button"
-            role="radio"
-            aria-checked={s.id === scenario.id}
-            onClick={() => setId(s.id)}
-            className={`h-10 rounded-full border px-4 text-sm font-semibold ${
-              s.id === scenario.id ? "border-brand bg-brand text-brand-contrast" : "border-line-mid bg-white text-ink hover:border-ink"
-            } ${focus}`}
+            value={s.id}
+            className={`h-10 rounded-full border border-line-mid bg-white px-4 text-sm font-semibold text-ink hover:border-ink data-[state=checked]:border-brand data-[state=checked]:bg-brand data-[state=checked]:text-brand-contrast ${focus}`}
           >
             {nl(s.naam)}
-          </button>
+          </RadioGroup.Item>
         ))}
-      </div>
+      </RadioGroup.Root>
 
       {scenario.mogelijk === 0 ? (
         <p className="text-[15px] text-muted-strong">Dit pakket levert bij geen van deze woningen nog een besparing op.</p>

@@ -1,3 +1,4 @@
+import { Accordion, Collapsible, Dialog } from "radix-ui";
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
 
@@ -40,11 +41,6 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
   useEffect(() => {
     void load(pandDetailPath(pand.id, slug));
   }, [load, pand.id, slug]);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   // The answer of an earlier woning stays in the fetcher until the new one is in.
   const result = fetcher.data?.status === "ok" && fetcher.data.pand.id !== pand.id ? undefined : fetcher.data;
@@ -60,27 +56,34 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
     : null;
 
   return (
-    <section
-      aria-label="Gekozen woning"
+    // A non-modal dialog beside the map: Escape closes it, clicks on the map pick another woning instead.
+    <Dialog.Root open modal={false} onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Content
+      aria-describedby={undefined}
+      // Keep focus on the map, so a woning can be picked after another.
+      onOpenAutoFocus={(event) => event.preventDefault()}
+      onInteractOutside={(event) => event.preventDefault()}
+      // Escape in a text field elsewhere (the address search) is that field's own.
+      onEscapeKeyDown={(event) => {
+        if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) event.preventDefault();
+      }}
       className="absolute inset-x-3 bottom-3 z-10 flex max-h-[62%] flex-col overflow-hidden rounded-[20px] border border-line-soft bg-white shadow-[0_16px_40px_-16px_var(--color-shadow)] lg:inset-x-auto lg:top-5 lg:right-5 lg:bottom-5 lg:max-h-none lg:w-[380px]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-line-soft px-5 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{heading}</h2>
+          <Dialog.Title className="font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{heading}</Dialog.Title>
           <p className="text-[13px] text-muted" aria-live="polite">
             {subheading ?? (loading ? "Gegevens laden…" : result?.status === "error" ? "Gegevens laden lukt nu niet" : null)}
           </p>
         </div>
-        <button
-          type="button"
+        <Dialog.Close
           aria-label="Sluiten"
-          onClick={onClose}
           className={`-mt-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink ${focus}`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
-        </button>
+        </Dialog.Close>
       </div>
 
       <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
@@ -111,7 +114,8 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
           </div>
         ) : null}
       </div>
-    </section>
+    </Dialog.Content>
+    </Dialog.Root>
   );
 }
 
@@ -342,16 +346,17 @@ function EnergieSections({ energie: { nu, scenarios: alle }, apartment }: { ener
           </p>
         ) : (
         <>
-        <ul className="flex flex-col gap-2">
+        <Accordion.Root type="multiple" className="flex flex-col gap-2">
           {scenarios.map((scenario) => (
-            <li key={scenario.id}>
-              <details className="group/pakket rounded-2xl bg-surface">
-              <summary
-                className={`flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 hover:bg-line-soft [&::-webkit-details-marker]:hidden ${focus}`}
+            <Accordion.Item key={scenario.id} value={scenario.id} className="rounded-2xl bg-surface">
+              <Accordion.Header>
+              <Accordion.Trigger
+                className={`group flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left hover:bg-line-soft ${focus}`}
               >
-                <h3 className="text-[15px] leading-snug font-semibold">{nl(scenario.naam)}</h3>
+                <span className="text-[15px] leading-snug font-semibold">{nl(scenario.naam)}</span>
                 <span className="flex shrink-0 items-center gap-2">
-                  <span className="flex items-center gap-1" aria-label={`Label ${nu.label} wordt ${scenario.label}`}>
+                  <span className="sr-only">: label {nu.label} wordt {scenario.label}</span>
+                  <span className="flex items-center gap-1" aria-hidden="true">
                     <LabelBadge label={nu.label} />
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="text-muted">
                       <path d="M5 12h14M13 6l6 6-6 6" />
@@ -368,13 +373,14 @@ function EnergieSections({ energie: { nu, scenarios: alle }, apartment }: { ener
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
-                    className="text-muted transition-transform group-open/pakket:rotate-180"
+                    className="text-muted transition-transform group-data-[state=open]:rotate-180"
                   >
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                 </span>
-              </summary>
-              <div className="flex flex-col gap-3 px-3.5 pt-1 pb-3">
+              </Accordion.Trigger>
+              </Accordion.Header>
+              <Accordion.Content className="flex flex-col gap-3 px-3.5 pt-1 pb-3">
               <Rows
                 rows={[
                   ["Besparing", perJaar(scenario.besparing)],
@@ -393,11 +399,10 @@ function EnergieSections({ energie: { nu, scenarios: alle }, apartment }: { ener
                   ))}
                 </ul>
               </div>
-              </div>
-              </details>
-            </li>
+              </Accordion.Content>
+            </Accordion.Item>
           ))}
-        </ul>
+        </Accordion.Root>
         <p className="text-xs text-muted">
           Per pakket de vaste maatregelen die bij deze woning passen. Bedragen zijn gemiddelden, geen offerte; ISDE en
           gemeentelijke subsidies zijn meegerekend.
@@ -431,9 +436,9 @@ function LabelBadge({ label }: { label: EnergieLabel }) {
 /** A collapsible group of facts, closed by default. */
 function Section({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
   return (
-    <details open={open} className="group rounded-2xl border border-line-soft">
-      <summary
-        className={`flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 text-[15px] font-semibold hover:bg-surface [&::-webkit-details-marker]:hidden ${focus}`}
+    <Collapsible.Root defaultOpen={open} className="rounded-2xl border border-line-soft">
+      <Collapsible.Trigger
+        className={`group flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-[15px] font-semibold hover:bg-surface ${focus}`}
       >
         {title}
         <svg
@@ -446,13 +451,13 @@ function Section({ title, open, children }: { title: string; open?: boolean; chi
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="shrink-0 text-muted transition-transform group-open:rotate-180"
+          className="shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180"
         >
           <path d="m6 9 6 6 6-6" />
         </svg>
-      </summary>
-      <div className="flex flex-col gap-3 px-4 pt-1 pb-4">{children}</div>
-    </details>
+      </Collapsible.Trigger>
+      <Collapsible.Content className="flex flex-col gap-3 px-4 pt-1 pb-4">{children}</Collapsible.Content>
+    </Collapsible.Root>
   );
 }
 
