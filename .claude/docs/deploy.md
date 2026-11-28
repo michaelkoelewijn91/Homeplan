@@ -46,6 +46,8 @@ Needs three GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare templa
 
 `.github/workflows/preview-homeplan.yml` gives every PR to `main` its own Worker with the default tenant: `homeplan-pr-<number>` at `https://homeplan-pr-<number>.michaelkoelewijn91.workers.dev`.
 
+The logic is shared with Ecoscope in the reusable workflow `.github/workflows/preview-worker.yml` (`workflow_call`, inputs `app`, `title`, `ep-online-api-key`). `preview-homeplan.yml` and `preview-ecoscope.yml` only hold the triggers (and `paths`), permissions, concurrency and which secrets to pass. Change the deploy, comment or cleanup steps there, once for both apps.
+
 - Opened, pushed or reopened: builds the top-level config, then rewrites `build/server/wrangler.json` (name `homeplan-pr-<number>`, no `routes`, no crons, `workers_dev: true`, `DEFAULT_TENANT=default`) and deploys it with `EP_ONLINE_API_KEY`. A bot comment on the PR holds the URL and is updated on every push.
 - Closed or merged: deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. The workflow only ever creates or deletes names matching `homeplan-pr-<digits>`, so production Workers are never touched.
 - Uses the same `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `EP_ONLINE_API_KEY` secrets. PRs from forks and Dependabot get no secrets, so they get no preview (CI still runs).
@@ -169,9 +171,9 @@ So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new en
 
 ### Ecoscope PR previews
 
-`.github/workflows/preview-ecoscope.yml` does the same as Homeplan's "PR previews" for every PR to `main` that touches Ecoscope (same `paths` as `deploy-ecoscope.yml`): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
+`.github/workflows/preview-ecoscope.yml` calls the same `preview-worker.yml` as Homeplan's "PR previews" for every PR to `main` that touches Ecoscope (same `paths` as `deploy-ecoscope.yml`): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
 
-- Uses `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` only; Ecoscope Workers have no secrets.
+- Passes `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` only (`ep-online-api-key` off); Ecoscope Workers have no secrets.
 - Keeps the `ENERGIELABELS` binding to the production namespace, so the preview shows the real labels. That is safe because the app only reads it (`env.ENERGIELABELS.get` in `app/lib/energielabel.server.ts`); only `pnpm energielabels` writes. A PR that adds a write to that binding would write to production data from its preview: give the preview its own namespace first.
 - Shares the rate-limit namespace (`1002`) with the Ecoscope production Workers.
 - A PR touching Homeplan only gets no Ecoscope preview. If a PR stops touching Ecoscope after its preview was deployed, the close run is skipped too: delete it with `pnpm wrangler delete --name ecoscope-pr-<number>` from `apps/ecoscope`.
