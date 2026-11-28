@@ -108,7 +108,7 @@ const rowHeight = 34;
 
 /**
  * Horizontal bars ("Bar Chart - Horizontal"), one per row, scaled to the largest; the value after each. `format`
- * writes the value (default: a whole number). Rows with 0 stay, so the scale reads the same as the cartotheek's. With
+ * writes the value (default: a whole number). Rows with 0 (and no `extra`) are left out. With
  * `extra` on some row, a second, paler part stacks after `waarde` (`labels` names both parts in the tooltip).
  */
 export function HBars({
@@ -122,6 +122,7 @@ export function HBars({
   label: string;
   labels?: { waarde: string; extra?: string };
 }) {
+  rows = rows.filter(({ waarde, extra = 0 }) => waarde + extra > 0);
   // The total goes after the last part that has a width: the paler one where there is one.
   const data = rows.map(({ naam, waarde, kleur = defaultColor, extra = 0 }) => ({
     naam,
@@ -202,7 +203,7 @@ export type Slice = { naam: string; waarde: number; kleur: string };
 /**
  * A donut ("Pie Chart - Donut with Text"): the total in the middle with what it counts, the parts in a legend below
  * (in shadcn's legend style).
- * Empty parts are left out of the ring.
+ * Empty parts are left out of the ring and the legend.
  */
 export function Donut({ parts, label, eenheid = "woningen" }: { parts: Slice[]; label: string; eenheid?: string }) {
   const total = parts.reduce((sum, { waarde }) => sum + waarde, 0);
@@ -237,7 +238,7 @@ export function Donut({ parts, label, eenheid = "woningen" }: { parts: Slice[]; 
     </ChartContainer>
     {/* Below the chart, not inside it: inside, it shrinks the ring off the centre where the text goes. */}
     <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
-      {parts.map(({ naam, waarde, kleur }) => (
+      {parts.filter(({ waarde }) => waarde > 0).map(({ naam, waarde, kleur }) => (
         <li key={naam} className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2 shrink-0 rounded-[2px]" style={{ background: kleur }} />
           {naam} ({whole(waarde)})
