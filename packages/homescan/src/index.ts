@@ -1,5 +1,6 @@
 // The home scan model shared by Homeplan (the planner) and Ecoscope (per woning on the map): every number
-// (`calculation`), building parts, measures and packages (`building`), and the form schema and calculation (`plan`).
+// (`calculation`), assumptions per build period and model home (`homes`), building parts, measures and packages (`building`), and the form schema and calculation (`plan`).
 export * from "./building";
 export * from "./calculation";
+export * from "./homes";
 export * from "./plan";

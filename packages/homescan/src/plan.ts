@@ -22,6 +22,7 @@ import {
   type MeasureKey,
   type MeasureVariants,
 } from "./building";
+import { periodFor } from "./homes";
 
 export { energyLabels, measureKeys, type EnergyLabel, type MeasureKey };
 
@@ -216,7 +217,6 @@ const stepOfMeasure: Partial<Record<MeasureKey, OptionalStep>> = { solar: "solar
 
 /** Builds everything that depends on tenant configuration: option prices, defaults, steps and the calculation. */
 export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, packages = defaultPackages }: PlanModelOptions) {
-  const factor = calc.usageEstimate.homeTypeFactor;
   const yieldPerKwp = calc.solar.yieldPerKwp;
   const chargerCost = calc.ev.chargerCost;
 
@@ -259,8 +259,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
   }
 
   function labelForYear(year: number): BaseLabel {
-    const { labelByYear, labelNewest } = calc.usageEstimate;
-    return labelByYear.find((step) => year < step.before)?.label ?? labelNewest;
+    return periodFor(calc.homes, year).label;
   }
 
   function estimateUsage(input: { type: HomeType; year: number; area: number; label: EnergyLabel | "unknown"; persons: number }) {
@@ -268,16 +267,15 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const { gasPerM2, elecBase, elecPerPerson, elecPerM2 } = calc.usageEstimate;
     return {
       label,
-      gas: Math.round((input.area * gasPerM2[baseLabel(label)] * factor[input.type]) / 10) * 10,
+      gas: Math.round((input.area * gasPerM2[baseLabel(label)] * calc.homes.types[input.type].gasFactor) / 10) * 10,
       elec: Math.round((elecBase + elecPerPerson * input.persons + input.area * elecPerM2) / 50) * 50,
     };
   }
 
   /** The home as we assume it, with the user's answers on top. */
   function buildingFor(input: HomePlanInput) {
-    const typicalLabel = labelForYear(input.year);
-    const label = input.label === "unknown" ? typicalLabel : baseLabel(input.label);
-    const assumed = assumedBuilding({ year: input.year, type: input.type, label, typicalLabel, roofKind: input.roofKind });
+    const label = input.label === "unknown" ? labelForYear(input.year) : baseLabel(input.label);
+    const assumed = assumedBuilding({ year: input.year, type: input.type, label, roofKind: input.roofKind }, calc.homes);
     return { assumed, building: resolveBuilding(input, assumed) };
   }
 
@@ -320,7 +318,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
   /** Space heating in m³ gas-equivalent for a building state, before calibration. */
   function spaceHeatM3(input: HomePlanInput, b: Building, sealed = false) {
     const c = calc.building;
-    const a = buildingAreas(input, b, c);
+    const a = buildingAreas(input, b, c, calc.homes);
     const opaque = (area: number, level: keyof typeof c.rc | "absent") => (level === "absent" ? 0 : area / c.rc[level]);
     const wPerK =
       opaque(a.facade, b.facade) +
@@ -486,7 +484,7 @@ export function createPlanModel({ calc, steps: enabled, schemes, inputDefaults, 
     const payback = (investment: number, savings: number) =>
       savings > 0 && investment > 0 ? investment / savings : null;
 
-    const areas = buildingAreas(input, building, c);
+    const areas = buildingAreas(input, building, c, calc.homes);
     const glazingArea =
       (building.glassGround === "single" || building.glassGround === "double" ? areas.glassGround : 0) +
       (building.glassUpper === "single" || building.glassUpper === "double" ? areas.glassUpper : 0);

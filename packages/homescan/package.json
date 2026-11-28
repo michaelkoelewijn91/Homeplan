@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./building": "./src/building.ts",
     "./calculation": "./src/calculation.ts",
+    "./homes": "./src/homes.ts",
     "./plan": "./src/plan.ts"
   },
   "scripts": {
