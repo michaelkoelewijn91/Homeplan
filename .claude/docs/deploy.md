@@ -167,6 +167,15 @@ Worker names are prefixed with `ecoscope-` so they don't clash with Homeplan's W
 
 So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new env block is `"<slug>": { "name": "ecoscope-<slug>", "vars": { … "TENANT": "<slug>" } }`. Ecoscope uses no secrets (no `EP_ONLINE_API_KEY`: that key is only for the import script, in `apps/ecoscope/.env`).
 
+### Ecoscope PR previews
+
+`.github/workflows/preview-ecoscope.yml` does the same as Homeplan's "PR previews" for every PR to `main` that touches Ecoscope (same `paths` as `deploy-ecoscope.yml`): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
+
+- Uses `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` only; Ecoscope Workers have no secrets.
+- Keeps the `ENERGIELABELS` binding to the production namespace, so the preview shows the real labels. That is safe because the app only reads it (`env.ENERGIELABELS.get` in `app/lib/energielabel.server.ts`); only `pnpm energielabels` writes. A PR that adds a write to that binding would write to production data from its preview: give the preview its own namespace first.
+- Shares the rate-limit namespace (`1002`) with the Ecoscope production Workers.
+- A PR touching Homeplan only gets no Ecoscope preview. If a PR stops touching Ecoscope after its preview was deployed, the close run is skipped too: delete it with `pnpm wrangler delete --name ecoscope-pr-<number>` from `apps/ecoscope`.
+
 ### Ecoscope energielabels (KV)
 
 Every Ecoscope Worker binds the same KV namespace `ENERGIELABELS` (id `8c19d73880de417dbbec94ef46ea1e3e`, in `wrangler.jsonc`), one key per tenant: `labels:<slug>`. Filled by `pnpm energielabels` (monthly; see the Ecoscope README "Energielabels"), not by a deploy.
