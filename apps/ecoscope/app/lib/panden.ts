@@ -12,6 +12,8 @@ export type DakType = (typeof dakTypes)[number];
 /** A BAG pand with a woonfunctie, footprint in WGS84. */
 export type Pand = {
   id: string;
+  /** Street and number of its first address in the scope ("Spireaweide 2"), in natural order; null when unknown. */
+  adres: string | null;
   bouwjaar: number | null;
   /** `aantal_verblijfsobjecten`: more than 1 is an apartment building. */
   woningen: number;

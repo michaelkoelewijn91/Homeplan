@@ -7,6 +7,7 @@ import type { Pand } from "./panden";
 type Woning = Omit<Pand, "geometry">;
 const woning = (over: Partial<Woning>): Woning => ({
   id: "0627100000014243",
+  adres: "Dorpsstraat 1",
   bouwjaar: 1965,
   woningen: 1,
   type: "tussenwoning",

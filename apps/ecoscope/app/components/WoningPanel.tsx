@@ -1,5 +1,5 @@
 import { Accordion, Collapsible, Dialog } from "radix-ui";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
 
 import { glassTypes, heatingTypes, roofLevels, ventilationTypes, cookingTypes, energyLabels, type EnergyLabel, type ScoreStatus } from "@sustainability/model";
@@ -33,7 +33,20 @@ const formatPeildatum = (date: string) => peildatum.format(new Date(`${date}T00:
  * The clicked woning, on the right of the map: what the map knows straight away (type, bouwjaar, label…), then the
  * details from `/api/pand` (addresses, BAG ids, ligging, WOZ) in sections, like a cartotheek.
  */
-export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: () => void }) {
+export function WoningPanel({
+  pand,
+  onClose,
+  focusTitle = false,
+}: {
+  pand: SelectedPand;
+  onClose: () => void;
+  /** Move focus to the title per woning (picked from the woningenlijst); a map click keeps focus on the map. */
+  focusTitle?: boolean;
+}) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.focus();
+  }, [focusTitle, pand.id]);
   const { slug } = useTenant();
   const fetcher = useFetcher<PandDetailResult>({ key: "pand-detail" });
   const { load } = fetcher;
@@ -47,7 +60,14 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
   const detail = result?.status === "ok" ? result.pand : null;
   const energie = useMemo(() => energieVoor(pand, planModelFor(slug)), [pand, slug]);
   const title = pand.type === "appartement" ? "Appartementengebouw" : woningTypeLabels[pand.type];
-  const heading = detail ? (detail.adressenTotaal === 1 ? detail.adressen[0].adres.split(",")[0] : title) : title;
+  // Until the details are in, a single woning shows the address the map already has.
+  const heading = detail
+    ? detail.adressenTotaal === 1
+      ? detail.adressen[0].adres.split(",")[0]
+      : title
+    : pand.woningen === 1 && pand.adres
+      ? pand.adres
+      : title;
   const subheading = detail
     ? detail.adressenTotaal === 1
       ? `${title} · ${detail.adressen[0].adres.split(", ")[1] ?? ""}`
@@ -59,7 +79,7 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
     <Dialog.Root open modal={false} onOpenChange={(open) => !open && onClose()}>
     <Dialog.Content
       aria-describedby={undefined}
-      // Keep focus on the map, so a woning can be picked after another.
+      // Keep focus on the map, so a woning can be picked after another (`focusTitle` handles the list).
       onOpenAutoFocus={(event) => event.preventDefault()}
       onInteractOutside={(event) => event.preventDefault()}
       // Escape in a text field elsewhere (the address search) is that field's own.
@@ -70,7 +90,7 @@ export function WoningPanel({ pand, onClose }: { pand: SelectedPand; onClose: ()
     >
       <div className="flex items-start justify-between gap-3 border-b border-line-soft px-5 pt-5 pb-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <Dialog.Title className="font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{heading}</Dialog.Title>
+          <Dialog.Title ref={titleRef} tabIndex={-1} className="outline-none font-display text-xl leading-tight font-semibold tracking-[-0.02em]">{heading}</Dialog.Title>
           <p className="text-[13px] text-muted" aria-live="polite">
             {subheading ?? (loading ? "Gegevens laden…" : result?.status === "error" ? "Gegevens laden lukt nu niet" : null)}
           </p>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bboxAround, classify } from "./panden";
-import { heightOf } from "./panden.server";
+import { firstAddress, heightOf } from "./panden.server";
 
 describe("bboxAround", () => {
   // Two addresses at 2742GC (Waddinxveen).
@@ -69,5 +69,15 @@ describe("heightOf", () => {
   it("is null when unknown or implausible", () => {
     expect(heightOf({ b3_h_max: null, b3_h_maaiveld: 0 })).toBeNull();
     expect(heightOf({ b3_h_max: 1, b3_h_maaiveld: 2 })).toBeNull();
+  });
+});
+
+describe("firstAddress", () => {
+  it("takes the lowest street and number in natural order", () => {
+    expect(firstAddress(["Laan 10", "Laan 2", "Laan 2A"])).toBe("Laan 2");
+    expect(firstAddress(["Beuk 3", "Aak 7"])).toBe("Aak 7");
+  });
+  it("is null without addresses", () => {
+    expect(firstAddress([])).toBeNull();
   });
 });

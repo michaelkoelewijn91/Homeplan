@@ -6,6 +6,7 @@ import type { Pand } from "./panden";
 // Jan Campertlaan 38, Waddinxveen: hoekwoning from 1965, 139 m², label D, schuin dak.
 const woning: Omit<Pand, "geometry"> = {
   id: "0627100000014243",
+  adres: "Dorpsstraat 1",
   bouwjaar: 1965,
   woningen: 1,
   type: "hoekwoning",
