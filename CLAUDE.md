@@ -25,7 +25,7 @@ Read the relevant file before working in that area:
 - [Deploy](.claude/docs/deploy.md) — read before deploying, managing the Cloudflare Workers (envs, secrets, vars, logs, rollback), or touching `wrangler.jsonc`, `workers/` or tenant subdomains
 - [Address lookup](.claude/docs/address-lookup.md) — read before touching "Zoek mijn woning", `/api/address`, the Kadaster/PDOK (BAG) integration, the WOZ-waarde lookup (LV WOZ), roof/solar data (3DBAG) or the energielabel (EP-Online)
 - [Ecoscope Overzicht](.claude/docs/ecoscope-overzicht.md) — read before touching Ecoscope's `/overzicht` view, its layout route and shared state, `lib/overzicht.ts`, `/api/buurt` (CBS) or its shadcn charts (`components/charts.tsx`, `components/ui/chart.tsx`); paths relative to `apps/ecoscope`
-- [Ecoscope login](apps/ecoscope/README.md#login-auth0) — read before touching Ecoscope's login, the auth guard (root `middleware`), `app/lib/auth*.ts`, `auth0/tenant-check.js`, its Auth0 applications or the `ECOSCOPE_WORKER_SECRETS` secret; a new Ecoscope route is behind the login unless added to the open paths
+- [Ecoscope login](apps/ecoscope/README.md#login-auth0) — read before touching Ecoscope's login, the auth guard (root `middleware`), `app/lib/auth*.ts`, its Auth0 applications and databases or the `ECOSCOPE_WORKER_SECRETS` secret; a new Ecoscope route is behind the login unless added to the open paths
 - [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
 - [3D house](.claude/skills/house-3d/SKILL.md) — read before touching `app/components/house/`
 - [Publish as Artifact](.claude/skills/publish-artifact/SKILL.md) — read before building and publishing the app as a claude.ai Artifact

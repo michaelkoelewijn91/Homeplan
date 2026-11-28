@@ -14,17 +14,17 @@ Whitelabel per municipality via `@sustainability/tenants`: `app/tenants/registry
 
 Every page and every `/api` route needs a login, and a login only works for its own gemeente. No registration: accounts are made in Auth0 by the beheerder.
 
-- **One Auth0 application per Worker** (Auth0 tenant `homeplan`, domain `AUTH0_DOMAIN`): "Ecoscope - Waddinxveen", "- Zoeterwoude", "- Kaag en Braassem", and "Ecoscope - Default (dev en previews)" for `ecoscope-homeplan`, the PR previews (callback `https://*.michaelkoelewijn91.workers.dev/auth/callback`) and `pnpm dev` (`http://localhost:5173`). Its client id is the var `AUTH0_CLIENT_ID` per env in `wrangler.jsonc`; `wrangler.test.ts` checks that no two Workers share one.
-- **Gemeente check, twice**: the Auth0 Action [`auth0/tenant-check.js`](auth0/tenant-check.js) (post-login) refuses a user whose `app_metadata.ecoscope_tenant` is not the gemeente of the application and puts the gemeente in the ID token (claim `https://ecoscope.homeplan/tenant`). The Worker accepts the login only when that claim equals its own tenant, and every request checks the session's gemeente again. Without the Action nobody gets in.
+- **Per gemeente its own Auth0 application and its own Auth0 database** (Auth0 tenant `homeplan`, domain `AUTH0_DOMAIN`). Applications: "Ecoscope - Waddinxveen", "- Zoeterwoude", "- Kaag en Braassem", and "Ecoscope - Default (dev en previews)" for `ecoscope-homeplan`, the PR previews (callback `https://*.michaelkoelewijn91.workers.dev/auth/callback`) and `pnpm dev` (`http://localhost:5173`). Databases (Auth0 database connections, the user accounts): `ecoscope-<slug>` (`ecoscope-default` for the default application). Per env in `wrangler.jsonc`: `AUTH0_CLIENT_ID` and `AUTH0_CONNECTION`; `wrangler.test.ts` checks that no two Workers share either.
+- **Isolation**: a gemeente's database is enabled for its own application only, so an account of Waddinxveen does not exist for Zoeterwoude's application (Auth0 refuses it; a changed `connection` in the URL too). The Worker accepts only ID tokens for its own client id, and every request checks that the session belongs to its gemeente (`__Host-` cookie, bound to one host).
 - **Flow** (`app/lib/auth.server.ts`): `/login` (page in huisstijl, button "Inloggen") → Auth0 Universal Login (authorization code + PKCE, state and nonce in a 10-minute cookie) → `/auth/callback` (code → ID token at `/oauth/token` with the client secret, verified against Auth0's JWKS with `jose`) → session cookie `__Host-ecoscope_session` (signed with `SESSION_SECRET`, HttpOnly, Secure, SameSite=Lax, 8 hours, bound to one host) → back to where you were (`redirectTo`, same-site paths only). "Uitloggen" (POST `/logout`) ends the session and the Auth0 session.
 - **Guard**: `authMiddleware`, the root `middleware`, so it runs for pages, `.data` requests and the `/api` resource routes. Open: `/login`, `/auth/callback`, `/logout`. No login: pages redirect to `/login?redirectTo=…`, `/api` answers 401 `{ "status": "unauthorized" }`. Cross-origin POSTs get 403 (CSRF). Missing config or secrets: 503 on everything (fails closed). The `/api` answers are `Cache-Control: private` now, so no shared cache keeps them.
 - Brute force, password rules and lockout are Auth0's (Attack Protection in the dashboard).
 
 ### Set up (once, in the Auth0 dashboard)
 
-1. Actions → Library → Create Action "Ecoscope tenant check" (Login / Post Login), paste `auth0/tenant-check.js`, Deploy; Actions → Triggers → post-login: drag it into the flow, Apply.
-2. Authentication → Database → the connection the Ecoscope apps use: **Disable Sign Ups** on, and enable it only for the Ecoscope applications.
-3. Per user: User Management → Users → Create User, then under `app_metadata`: `{ "ecoscope_tenant": "waddinxveen" }` (the slug of the gemeente; `default` for the default Worker and previews).
+1. Authentication → Database → Create DB Connection, once per gemeente: `ecoscope-waddinxveen`, `ecoscope-zoeterwoude`, `ecoscope-kaag-en-braassem`, `ecoscope-default`. In each: **Disable Sign Ups** on, and under Applications enable **only** the matching Ecoscope application.
+2. Per Ecoscope application → Connections: only its own database on. Turn off `Username-Password-Authentication` and any social login (Auth0 turns these on for a new application).
+3. Per user: User Management → Users → Create User, and pick the database of their gemeente.
 4. GitHub secret `ECOSCOPE_WORKER_SECRETS` (JSON, one entry per Worker name; client secrets from each application's Settings, `SESSION_SECRET` e.g. `openssl rand -base64 48`, a different one per Worker):
    ```json
    {
@@ -36,7 +36,7 @@ Every page and every `/api` route needs a login, and a login only works for its 
    ```
    `deploy-ecoscope.yml` uploads each Worker's entry with every deploy and stops that Worker's deploy when its entry is missing; the previews get the `ecoscope-homeplan` entry.
 
-New gemeente: create its Auth0 application (Regular Web Application, callback `https://ecoscope-<slug>.<account>.workers.dev/auth/callback`, logout URL `…/login`), put its client id in the env block (`AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `secrets.required`), add it to `TENANT_BY_CLIENT` in `auth0/tenant-check.js` and redeploy the Action, and add its entry to `ECOSCOPE_WORKER_SECRETS`.
+New gemeente: create its Auth0 application (Regular Web Application, callback `https://ecoscope-<slug>.<account>.workers.dev/auth/callback`, logout URL `…/login`) and its database `ecoscope-<slug>` (steps 1 and 2), put `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CONNECTION` and `secrets.required` in the env block, and add its entry to `ECOSCOPE_WORKER_SECRETS`.
 
 ### Local dev
 
@@ -48,7 +48,7 @@ SESSION_SECRET=<32+ random characters>
 # AUTH_DISABLED=1   # skip the login in `pnpm dev` only (never in a build), e.g. to preview tenants with ?tenant=
 ```
 
-Log in at `http://localhost:5173` with a user whose `ecoscope_tenant` is `default`. A login is for one gemeente, so `?tenant=<slug>` sends you back to the login page unless `AUTH_DISABLED=1`.
+Log in at `http://localhost:5173` with a user of the `ecoscope-default` database. A login is for one gemeente, so `?tenant=<slug>` sends you back to the login page unless `AUTH_DISABLED=1`.
 
 ## Routes: Kaart en Overzicht
 

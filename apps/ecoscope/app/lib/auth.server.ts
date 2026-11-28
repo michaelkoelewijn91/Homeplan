@@ -13,26 +13,32 @@ import {
   randomToken,
   safeRedirect,
   sessionTtlSeconds,
-  tenantClaim,
   validSession,
   type SessionUser,
 } from "./auth";
 
 /**
- * Login with Auth0 (authorization code flow + PKCE), one Auth0 application per gemeente: every Worker has its own
- * `AUTH0_CLIENT_ID` (var) and `AUTH0_CLIENT_SECRET` (secret). The Auth0 Action `auth0/tenant-check.js` refuses users
- * of another gemeente and puts the gemeente in the ID token; `finishLogin` and the guard check it again here.
+ * Login with Auth0 (authorization code flow + PKCE). Every gemeente has its own Auth0 application and its own Auth0
+ * database connection (`AUTH0_CONNECTION`, its user accounts), enabled for that application only: an account of
+ * one gemeente does not exist for another's application. Each Worker has its own `AUTH0_CLIENT_ID` (var) and
+ * `AUTH0_CLIENT_SECRET` (secret); the ID token must be for that client, and the session is bound to the gemeente.
  */
 
-type AuthConfig = { domain: string; clientId: string; clientSecret: string; sessionSecret: string };
+type AuthConfig = { domain: string; clientId: string; clientSecret: string; connection: string; sessionSecret: string };
 
 /** The logged-in user, set by `authMiddleware` for every loader and action behind it. */
 export const userContext = createContext<SessionUser | null>(null);
 
 function authConfig(): AuthConfig | null {
-  const { AUTH0_DOMAIN: domain, AUTH0_CLIENT_ID: clientId, AUTH0_CLIENT_SECRET: clientSecret, SESSION_SECRET: sessionSecret } = env;
-  if (!domain || !clientId || !clientSecret || !sessionSecret || sessionSecret.length < 32) return null;
-  return { domain, clientId, clientSecret, sessionSecret };
+  const {
+    AUTH0_DOMAIN: domain,
+    AUTH0_CLIENT_ID: clientId,
+    AUTH0_CLIENT_SECRET: clientSecret,
+    AUTH0_CONNECTION: connection,
+    SESSION_SECRET: sessionSecret,
+  } = env;
+  if (!domain || !clientId || !clientSecret || !connection || !sessionSecret || sessionSecret.length < 32) return null;
+  return { domain, clientId, clientSecret, connection, sessionSecret };
 }
 
 /** Local development only (`AUTH_DISABLED=1` in `.dev.vars`): `import.meta.env.DEV` is false in every build. */
@@ -74,7 +80,7 @@ function jwks(domain: string) {
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 const notConfigured = () => {
-  console.error("Ecoscope login is not configured: set AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET and SESSION_SECRET");
+  console.error("Ecoscope login is not configured: set AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CONNECTION, AUTH0_CLIENT_SECRET and SESSION_SECRET");
   return new Response("Inloggen is voor deze gemeente nog niet ingesteld.", { status: 503, headers: { "Cache-Control": "no-store" } });
 };
 
@@ -129,6 +135,9 @@ export async function startLogin(request: Request, redirectTo: string | null): P
   authorize.search = new URLSearchParams({
     response_type: "code",
     client_id: config.clientId,
+    // Straight to this gemeente's database (no connection picker). Auth0 refuses a connection that is not enabled
+    // for this application, so changing it in the URL gets nobody in.
+    connection: config.connection,
     redirect_uri: `${new URL(request.url).origin}/auth/callback`,
     scope: "openid profile email",
     state: state.state,
@@ -188,11 +197,7 @@ export async function finishLogin(request: Request): Promise<Response> {
     return fail("failed");
   }
   if (claims.nonce !== loginSession.get("nonce")) return fail("expired");
-  // Second check of the Auth0 Action: a login from another gemeente (or without the claim) never gets a session.
-  if (claims[tenantClaim] !== tenant.slug || typeof claims.sub !== "string") {
-    console.warn("Auth0 login for another gemeente refused", claims.sub, claims[tenantClaim], tenant.slug);
-    return fail("denied");
-  }
+  if (typeof claims.sub !== "string") return fail("failed");
 
   const session = await sessions.getSession();
   session.set("user", {

@@ -3,7 +3,6 @@ import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tenantClaim } from "./auth";
 import { authMiddleware, finishLogin, startLogin, userContext } from "./auth.server";
 
 const origin = "https://ecoscope-waddinxveen.example.dev";
@@ -12,6 +11,7 @@ const clientId = "client-waddinxveen";
 let privateKey: CryptoKey;
 let jwk: JWK;
 let claims: Record<string, unknown>;
+let audience: string;
 
 beforeAll(async () => {
   ({ privateKey, publicKey: jwk } = await generateKeyPair("RS256").then(async (keys) => ({ ...keys, publicKey: await exportJWK(keys.publicKey) })));
@@ -20,8 +20,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   process.env.TENANT = "waddinxveen";
-  Object.assign(env, { AUTH0_DOMAIN: domain, AUTH0_CLIENT_ID: clientId, AUTH0_CLIENT_SECRET: "secret", SESSION_SECRET: "s".repeat(32) });
-  claims = { [tenantClaim]: "waddinxveen", name: "Ann", email: "ann@waddinxveen.nl" };
+  Object.assign(env, { AUTH0_DOMAIN: domain, AUTH0_CLIENT_ID: clientId, AUTH0_CLIENT_SECRET: "secret", AUTH0_CONNECTION: "ecoscope-waddinxveen", SESSION_SECRET: "s".repeat(32) });
+  claims = { name: "Ann", email: "ann@waddinxveen.nl" };
+  audience = clientId;
   // Auth0: its JWKS and the token endpoint, which answers with an ID token carrying `claims` and the nonce of the login.
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -31,7 +32,7 @@ beforeEach(() => {
       const idToken = await new SignJWT({ ...claims, nonce: pendingNonce })
         .setProtectedHeader({ alg: "RS256", kid: "k1" })
         .setIssuer(`https://${domain}/`)
-        .setAudience(clientId)
+        .setAudience(audience)
         .setSubject("auth0|ann")
         .setIssuedAt()
         .setExpirationTime("1h")
@@ -55,6 +56,7 @@ async function loginRoundTrip(state?: string) {
   const authorize = new URL(start.headers.get("Location")!);
   expect(authorize.origin).toBe(`https://${domain}`);
   expect(authorize.searchParams.get("client_id")).toBe(clientId);
+  expect(authorize.searchParams.get("connection")).toBe("ecoscope-waddinxveen");
   expect(authorize.searchParams.get("redirect_uri")).toBe(`${origin}/auth/callback`);
   pendingNonce = authorize.searchParams.get("nonce")!;
   const cookie = start.headers.get("Set-Cookie")!.split(";")[0];
@@ -91,16 +93,16 @@ describe("login round trip", () => {
     expect(context.get(userContext)).toMatchObject({ sub: "auth0|ann", tenant: "waddinxveen", email: "ann@waddinxveen.nl" });
   });
 
-  it("refuses a user of another gemeente", async () => {
-    claims[tenantClaim] = "zoeterwoude";
+  it("refuses an ID token for another gemeente's application", async () => {
+    audience = "client-zoeterwoude";
     const callback = await loginRoundTrip();
-    expect(callback.headers.get("Location")).toBe("/login?error=denied");
+    expect(callback.headers.get("Location")).toBe("/login?error=failed");
     expect(sessionCookie(callback)).toBeUndefined();
   });
 
-  it("refuses a token without the gemeente (Action not active)", async () => {
-    delete claims[tenantClaim];
-    expect((await loginRoundTrip()).headers.get("Location")).toBe("/login?error=denied");
+  it("shows Auth0's refusal (e.g. an account of another gemeente's database)", async () => {
+    const callback = await finishLogin(new Request(`${origin}/auth/callback?error=access_denied&state=x`));
+    expect(callback.headers.get("Location")).toBe("/login?error=denied");
   });
 
   it("refuses a callback with another state", async () => {

@@ -3,9 +3,6 @@
  * tested; the request handling is in `auth.server.ts`. See "Login (Auth0)" in the Ecoscope README.
  */
 
-/** ID-token claim the Auth0 Action "Ecoscope tenant check" sets (`auth0/tenant-check.js`): the user's gemeente. */
-export const tenantClaim = "https://ecoscope.homeplan/tenant";
-
 /** Absolute lifetime of a login: after this you log in again, also when active. */
 export const sessionTtlSeconds = 8 * 60 * 60;
 

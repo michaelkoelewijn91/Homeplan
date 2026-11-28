@@ -24,7 +24,9 @@
     // previews and `pnpm dev` share the application "Ecoscope - Default (dev en previews)". Its client secret and
     // SESSION_SECRET are secrets (CI uploads them from the GitHub secret ECOSCOPE_WORKER_SECRETS; locally .dev.vars).
     "AUTH0_DOMAIN": "homeplan.eu.auth0.com",
-    "AUTH0_CLIENT_ID": "7SWKtF3l9SvATJZqvBgtsAprP7LxZ2n8"
+    "AUTH0_CLIENT_ID": "7SWKtF3l9SvATJZqvBgtsAprP7LxZ2n8",
+    // The gemeente's own Auth0 database connection (its user accounts), enabled only for its own application.
+    "AUTH0_CONNECTION": "ecoscope-default"
   },
   // Not inherited by the envs: each repeats it.
   "secrets": { "required": ["AUTH0_CLIENT_SECRET", "SESSION_SECRET"] },
@@ -36,21 +38,21 @@
   "env": {
     "kaag-en-braassem": {
       "name": "ecoscope-kaag-en-braassem",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem", "AUTH0_DOMAIN": "homeplan.eu.auth0.com", "AUTH0_CLIENT_ID": "EqsuaD9olK3nFBjC05rMINKUVsCybyUU" },
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem", "AUTH0_DOMAIN": "homeplan.eu.auth0.com", "AUTH0_CONNECTION": "ecoscope-kaag-en-braassem", "AUTH0_CLIENT_ID": "EqsuaD9olK3nFBjC05rMINKUVsCybyUU" },
       "secrets": { "required": ["AUTH0_CLIENT_SECRET", "SESSION_SECRET"] },
       "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
     },
     "waddinxveen": {
       "name": "ecoscope-waddinxveen",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen", "AUTH0_DOMAIN": "homeplan.eu.auth0.com", "AUTH0_CLIENT_ID": "xFV4HbpnwLKmuyBFtUZMODYxXP82glKH" },
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen", "AUTH0_DOMAIN": "homeplan.eu.auth0.com", "AUTH0_CONNECTION": "ecoscope-waddinxveen", "AUTH0_CLIENT_ID": "xFV4HbpnwLKmuyBFtUZMODYxXP82glKH" },
       "secrets": { "required": ["AUTH0_CLIENT_SECRET", "SESSION_SECRET"] },
       "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
     },
     "zoeterwoude": {
       "name": "ecoscope-zoeterwoude",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude", "AUTH0_DOMAIN": "homeplan.eu.auth0.com", "AUTH0_CLIENT_ID": "i0502B36xcv3QlTVeWnSI0HYIVX1325L" },
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude", "AUTH0_DOMAIN": "homeplan.eu.auth0.com", "AUTH0_CONNECTION": "ecoscope-zoeterwoude", "AUTH0_CLIENT_ID": "i0502B36xcv3QlTVeWnSI0HYIVX1325L" },
       "secrets": { "required": ["AUTH0_CLIENT_SECRET", "SESSION_SECRET"] },
       "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
