@@ -3,9 +3,9 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 
 import { energyLabels, type EnergyLabel } from "@sustainability/model";
 import type { Feature, Geometry, MultiPolygon, Polygon } from "geojson";
-import type { GeoJSON, LayerGroup, Map as LeafletMap, MarkerClusterGroup, Polygon as Outline } from "leaflet";
+import type { GeoJSON, LatLngBounds, LayerGroup, Map as LeafletMap, MarkerClusterGroup, Polygon as Outline } from "leaflet";
 import { Tooltip } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
 import { matches, type Filters } from "~/lib/filters";
@@ -43,14 +43,16 @@ const maxZoom = 20;
 /** OpenStreetMap has no tiles past this; Leaflet scales them up. */
 const maxTileZoom = 19;
 const fallbackBrand = "#1e5b44";
+/** How to use the map by keyboard (one map per page). */
+const hintId = "kaart-uitleg";
 /** Outline of every woning; the fill is its energielabel colour. */
 const outlineColor = "#15201a";
 /** Woningen without any label (no registration, no bouwjaar). */
 const noLabelColor = "#9aa29d";
 
 /** Hover text of a woning on the map. */
-const describe = ({ bouwjaar, label, labelGeschat }: PandProps) =>
-  [bouwjaar && `Bouwjaar ${bouwjaar}`, label && `Label ${label}${labelGeschat ? " (geschat)" : ""}`].filter(Boolean).join(" · ");
+const describe = ({ adres, bouwjaar, label, labelGeschat }: PandProps) =>
+  [adres, bouwjaar && `Bouwjaar ${bouwjaar}`, label && `Label ${label}${labelGeschat ? " (geschat)" : ""}`].filter(Boolean).join(" · ");
 
 const notes: Record<Exclude<Note, null>, string> = {
   loading: "Woningen laden…",
@@ -61,7 +63,8 @@ const notes: Record<Exclude<Note, null>, string> = {
 /**
  * OpenStreetMap with the found address or postcode, its CBS wijk and its woningen (BAG panden, loaded once per
  * search by the layout, see `usePanden`) that pass `filters`. Zoomed out, the woningen show as clusters. A woning is
- * clickable: `onSelect` gets it. Fills its parent. Leaflet needs `window`, so it loads in an effect.
+ * clickable: `onSelect` gets it, and a selected woning is moved into view (also when picked elsewhere, such as the
+ * woningenlijst in `aside`, top left under the wijk). Fills its parent. Leaflet needs `window`, so it loads in an effect.
  */
 export function WijkMap({
   found,
@@ -69,14 +72,18 @@ export function WijkMap({
   filters,
   selectedId,
   onSelect,
+  aside,
 }: {
   found: Found | null;
   panden: PandenState;
   filters: Filters;
   selectedId: string | null;
   onSelect: (pand: SelectedPand) => void;
+  /** Shown top left, under the wijk (the woningenlijst). */
+  aside?: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const corner = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<Handle | null>(null);
   const loaded = state?.status === "ok" ? state.panden : null;
   const note: Note = !state ? null : state.status === "loading" ? "loading" : state.status === "error" ? "error" : state.panden.length ? null : "empty";
@@ -110,6 +117,8 @@ export function WijkMap({
       for (const label of energyLabels) labelColors.current.set(label, css.getPropertyValue(labelToken[label]).trim());
       instance = L.map(container.current, { zoomControl: false, maxZoom }).fitBounds(netherlands);
       L.control.zoom({ position: "bottomleft", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
+      // Leaflet makes the map itself focusable (arrows pan, + and − zoom); tell what it is and how to use it.
+      container.current.setAttribute("aria-describedby", hintId);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom,
         maxNativeZoom: maxTileZoom,
@@ -228,7 +237,10 @@ export function WijkMap({
       const path = id && paths.current.get(id);
       if (path) handle.panden.resetStyle(path);
     }
-    if (selectedId) paths.current.get(selectedId)?.bringToFront();
+    const path = selectedId && paths.current.get(selectedId);
+    if (!path) return;
+    path.bringToFront();
+    bringIntoView(handle, path.getBounds(), corner.current);
   }, [handle, selectedId]);
 
   const label = found?.wijk
@@ -238,27 +250,34 @@ export function WijkMap({
       : "Kaart van Nederland";
   return (
     <div className="relative h-full w-full">
+      {/* Before the map, so the woningenlijst comes first by Tab. */}
+      <div ref={corner} className="pointer-events-none absolute top-5 bottom-24 left-5 z-10 flex flex-col items-start gap-2">
+        {found?.wijk && (
+          <p className="flex h-11 shrink-0 items-center gap-2.5 rounded-full border border-line-soft bg-white px-[18px] text-sm font-medium text-ink">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="text-brand"
+            >
+              <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" />
+              <circle cx="12" cy="9" r="2.5" />
+            </svg>
+            Wijk {found.wijk.name}
+          </p>
+        )}
+        {aside}
+      </div>
       <div ref={container} role="region" aria-label={label} className="relative z-0 h-full w-full bg-line" />
-      {found?.wijk && (
-        <p className="pointer-events-none absolute top-5 left-5 z-10 flex h-11 items-center gap-2.5 rounded-full border border-line-soft bg-white px-[18px] text-sm font-medium text-ink">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="text-brand"
-          >
-            <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" />
-            <circle cx="12" cy="9" r="2.5" />
-          </svg>
-          Wijk {found.wijk.name}
-        </p>
-      )}
+      <p id={hintId} hidden>
+        Schuif met de pijltjestoetsen, zoom met plus en min. Kies een woning in de woningenlijst.
+      </p>
       <p
         aria-live="polite"
         className="pointer-events-none absolute top-5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-line-soft bg-white px-4 py-2 text-sm font-medium text-ink empty:hidden"
@@ -328,8 +347,29 @@ function clusterIcon(L: Handle["L"], brand: string, count: number) {
   return L.divIcon({
     className: "",
     iconSize: [size, size],
-    html: `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:${brand};color:#fff;font:600 13px/1 var(--font-sans);border:3px solid rgb(255 255 255 / .8);box-shadow:0 1px 4px rgb(0 0 0 / .3)">${count}</span>`,
+    // Leaflet makes it a focusable button (Enter zooms in); the hidden text gives it a name.
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:${brand};color:#fff;font:600 13px/1 var(--font-sans);border:3px solid rgb(255 255 255 / .8);box-shadow:0 1px 4px rgb(0 0 0 / .3)">${count}<span class="sr-only"> woningen, inzoomen</span></span>`,
   });
+}
+
+/**
+ * Pans (and zooms in to at least `outlineZoom`) so `bounds` lies clear of what covers the map: the open woningenlijst
+ * in `corner`, the woning panel on the right (wide screens) or at the bottom (small screens).
+ */
+function bringIntoView({ L, map }: Handle, bounds: LatLngBounds, corner: HTMLElement | null) {
+  const { x: width, y: height } = map.getSize();
+  const wide = window.matchMedia("(min-width: 1024px)").matches;
+  // The open list (its content only renders while open).
+  const list = corner?.querySelector("section");
+  const left = wide && list ? list.getBoundingClientRect().right - map.getContainer().getBoundingClientRect().left + 20 : 20;
+  let topLeft = L.point(left, 80);
+  let bottomRight = L.point(wide ? 420 : 20, wide ? 40 : height * 0.62 + 20);
+  if (width - topLeft.x - bottomRight.x < 80 || height - topLeft.y - bottomRight.y < 80) [topLeft, bottomRight] = [L.point(20, 20), L.point(20, 20)];
+  const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+  const se = map.latLngToContainerPoint(bounds.getSouthEast());
+  const clear = nw.x >= topLeft.x && nw.y >= topLeft.y && se.x <= width - bottomRight.x && se.y <= height - bottomRight.y;
+  if (clear && map.getZoom() >= outlineZoom) return;
+  map.fitBounds(bounds, { paddingTopLeft: topLeft, paddingBottomRight: bottomRight, maxZoom: Math.max(map.getZoom(), outlineZoom) });
 }
 
 function show({ L, map, layers }: Handle, brand: string, found: Found | null) {

@@ -132,6 +132,10 @@ async function bag3d(bbox: Bbox): Promise<Map<string, { bouwlagen: number | null
   }
 }
 
+/** The lowest street and number, in natural order ("Laan 2" before "Laan 10"). */
+export const firstAddress = (adressen: string[]) => [...adressen].sort(byAddress)[0] ?? null;
+const byAddress = new Intl.Collator("nl-NL", { numeric: true, sensitivity: "base" }).compare;
+
 /** A pand before its energielabel is added (the labels differ per tenant; the BAG part is cached per scope). */
 type BagPand = Omit<Pand, "labels" | "label" | "labelGeschat" | "labelJaar">;
 
@@ -151,8 +155,9 @@ async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise
     verblijfsobjecten(bbox),
     bag3d(bbox),
   ]);
-  // The panden of the scope's residential addresses.
-  const inScope = new Set(addresses.flatMap(({ vbo }) => pandOf.get(vbo) ?? []));
+  // The panden of the scope's residential addresses, with those addresses.
+  const inScope = new Map<string, string[]>();
+  for (const { vbo, adres } of addresses) for (const pand of pandOf.get(vbo) ?? []) inScope.set(pand, [...(inScope.get(pand) ?? []), adres]);
 
   // By id: a pand can come back on two pages.
   const residential = new Map<string, PandFeature & { geometry: Polygon | MultiPolygon }>();
@@ -176,6 +181,7 @@ async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise
     if (!inScope.has(id)) continue;
     panden.push({
       id,
+      adres: firstAddress(inScope.get(id)!),
       bouwjaar: properties.bouwjaar,
       woningen: properties.aantal_verblijfsobjecten ?? 1,
       type: types.get(id)!,

@@ -74,27 +74,29 @@ export async function wijkcodeOfPostcode(postcode: string) {
 const freePageSize = 100;
 const maxFreePages = 10;
 
-/** A BAG verblijfsobject id and its point, [lon, lat]. */
-type ScopeAddress = { vbo: string; point: [number, number] };
+/** A BAG verblijfsobject id, its point ([lon, lat]) and its street and number ("Spireaweide 2"). */
+type ScopeAddress = { vbo: string; point: [number, number]; adres: string };
 
 /** Every address of a scope: the adres itself, or every address at a postcode within the gemeente `gemeentecode`. */
 export async function addressesOf(doc: LocatieDoc, gemeentecode: string | null): Promise<ScopeAddress[]> {
-  const toAddress = (adres: Pick<LocatieDoc, "adresseerbaarobject_id" | "centroide_ll">) => {
+  const toAddress = (adres: Pick<LocatieDoc, "adresseerbaarobject_id" | "centroide_ll" | "weergavenaam">) => {
     const point = parsePoint(adres.centroide_ll);
-    return adres.adresseerbaarobject_id && point ? [{ vbo: adres.adresseerbaarobject_id, point }] : [];
+    // "Spireaweide 2, 2742GC Waddinxveen" → "Spireaweide 2".
+    const street = adres.weergavenaam.split(",")[0].trim();
+    return adres.adresseerbaarobject_id && point ? [{ vbo: adres.adresseerbaarobject_id, point, adres: street }] : [];
   };
   if (doc.type === "adres") return toAddress(doc);
   if (!doc.postcode || !/^\d{4}[A-Z]{2}$/.test(doc.postcode)) return [];
 
   const all: ScopeAddress[] = [];
   for (let page = 0; page < maxFreePages; page++) {
-    const answer = await getJson<{ response: { numFound: number; docs: Pick<LocatieDoc, "adresseerbaarobject_id" | "centroide_ll">[] } }>(
+    const answer = await getJson<{ response: { numFound: number; docs: Pick<LocatieDoc, "adresseerbaarobject_id" | "centroide_ll" | "weergavenaam">[] } }>(
       `${locatieserver}/free`,
       {
         q: `postcode:${doc.postcode}`,
         // Gemeentecode too: a postcode can cross a gemeente border.
         fq: ["type:adres", gemeentecode && `gemeentecode:${gemeentecode}`].filter(Boolean).join(" AND "),
-        fl: "adresseerbaarobject_id,centroide_ll",
+        fl: "adresseerbaarobject_id,centroide_ll,weergavenaam",
         rows: String(freePageSize),
         start: String(page * freePageSize),
       },
