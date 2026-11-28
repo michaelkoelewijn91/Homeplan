@@ -47,7 +47,7 @@ jobs:
 
       - id: list
         working-directory: apps/homeplan
-        run: echo "workers=$(node scripts/workers.mjs)" >> "$GITHUB_OUTPUT"
+        run: echo "workers=$(pnpm exec sustainability-workers)" >> "$GITHUB_OUTPUT"
 
   # One job per Worker, in parallel. A failing Worker does not stop the others; re-run only the failed jobs.
   deploy:

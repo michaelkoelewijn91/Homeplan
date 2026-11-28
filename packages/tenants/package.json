@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./server": "./src/resolve.server.ts",
     "./vite": "./src/vite.ts"
   },
   "scripts": {

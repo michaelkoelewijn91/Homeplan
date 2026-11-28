@@ -1,6 +1,7 @@
-// Lists every Worker in wrangler.jsonc: the top-level one ("" = no CLOUDFLARE_ENV) plus one per env.
-//   node scripts/workers.mjs           → JSON for the GitHub Actions matrix: [{"name":"homeplan","env":""},…]
-//   node scripts/workers.mjs --deploy  → deploys them one by one (`pnpm deploy:all`), stops at the first failure
+#!/usr/bin/env node
+// Lists every Worker in the app's wrangler.jsonc (run in the app folder): the top-level one ("" = no CLOUDFLARE_ENV) plus one per env.
+//   sustainability-workers           → JSON for the GitHub Actions matrix: [{"name":"homeplan","env":""},…]
+//   sustainability-workers --deploy  → deploys them one by one (`pnpm deploy:all`), stops at the first failure
 import { execSync } from "node:child_process";
 import { experimental_readRawConfig } from "wrangler";
 
