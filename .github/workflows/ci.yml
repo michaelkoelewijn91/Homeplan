@@ -1,0 +1,43 @@
+name: CI
+
+# Every PR to main must pass typecheck, lint, tests and build for all apps and packages.
+on:
+  pull_request:
+    branches: [main]
+  # Manual run (Actions → CI → Run workflow).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Uses the pnpm version pinned in packageManager (package.json).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Turbo's local cache: unchanged packages skip their tasks on the next run.
+      - uses: actions/cache@v5
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      # One turbo run, so tasks of all apps and packages run in parallel; --continue reports every failure, not just the first.
+      - run: pnpm turbo run typecheck lint test build --continue
