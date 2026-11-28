@@ -1,4 +1,4 @@
-import { bagWfs, getJson, goneVbo, isResidential, latestWoz, locatieserver } from "@sustainability/pdok";
+import { bagWfs, createCache, getJson, goneVbo, isResidential, latestWoz, locatieserver } from "@sustainability/pdok";
 
 import { parsePoint } from "./locatieserver.server";
 import type { Gebied, Ligging, PandAdres, PandDetail } from "./pand-detail";
@@ -136,9 +136,7 @@ async function fetchDetail(id: string): Promise<PandDetail | null> {
   };
 }
 
-const cacheTtlMs = 24 * 60 * 60 * 1000;
-const cacheLimit = 500;
-const cache = new Map<string, { at: number; detail: PandDetail | null }>();
+const cache = createCache<PandDetail | null>("ecoscope:pand", { ttl: 24 * 60 * 60 });
 
 /**
  * The details of a residential BAG pand (cached for a day): its addresses with oppervlakte, status and WOZ, and where
@@ -146,13 +144,7 @@ const cache = new Map<string, { at: number; detail: PandDetail | null }>();
  * anywhere).
  */
 export async function pandDetailFor(id: string, gemeentecode: string | null): Promise<PandDetail | null> {
-  let hit = cache.get(id);
-  if (!hit || Date.now() - hit.at >= cacheTtlMs) {
-    hit = { at: Date.now(), detail: await fetchDetail(id) };
-    if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-    cache.set(id, hit);
-  }
-  const { detail } = hit;
+  const detail = await cache(id, () => fetchDetail(id));
   if (detail && gemeentecode && detail.ligging?.gemeente?.code !== gemeentecode) return null;
   return detail;
 }

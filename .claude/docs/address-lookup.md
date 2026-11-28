@@ -32,7 +32,7 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
 | File | Role |
 | --- | --- |
 | `app/lib/address-lookup.ts` | Shared types (`AddressQuery`, `AddressResult` union) + `addressLookupPath()`. Safe to import on the client |
-| `app/lib/address-lookup.server.ts` | All PDOK, LV WOZ, 3DBAG and EP-Online calls (`wozFor()`, `bag3dFor()`, `labelFor()`), field mapping, in-memory cache (24 h, max 500 addresses) |
+| `app/lib/address-lookup.server.ts` | All PDOK, LV WOZ, 3DBAG and EP-Online calls (`wozFor()`, `bag3dFor()`, `labelFor()`), field mapping, 24 h cache via `createCache` from `@sustainability/pdok` (memory + Cache API, see Deploy "Lookup cache and rate limit") |
 | `packages/pdok/src/` (`@sustainability/pdok`, shared with Ecoscope) | Endpoints (`endpoints.ts`, incl. the CBS edition `cbsYear`), `getJson()` (`http.ts`), `isResidential`, `gonePand`/`goneVbo`, `roofShapes` (3DBAG `b3_dak_type`) and `latestWoz()` (`bag.ts`) |
 | `packages/model/src/home-type.ts` (+ `.test.ts`, shared with Ecoscope) | Pure geometry: `touches()`, `classifyHomeTypes()` (batch), `classifyHomeType()` |
 | `app/lib/roof.ts` (+ `.test.ts`) | Pure geometry: `faceOf()` (Newell normal → area, tilt, azimuth), `solarRoof()`, `maxPanelsFor()`. Safe on the client |
@@ -168,5 +168,5 @@ The export script sets `STATIC_EXPORT=1`, so the root loader returns `addressLoo
   | 8224JW 1X | not-found, additions A, B |
   | 2242JP 1S27 | not-residential (holiday park) |
 
-- **Restart after changing lookup logic:** the in-memory cache keeps old answers for a day, so restart the dev server.
+- **Restart after changing lookup logic:** the lookup cache keeps old answers for a day, so restart the dev server.
 - **Shell loops:** in zsh, `set -- $var` doesn't word-split, so run test loops with `bash -c`.

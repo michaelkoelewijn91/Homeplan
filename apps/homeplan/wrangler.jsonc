@@ -8,6 +8,9 @@
   "observability": { "enabled": true },
   // Free URL without own domain: homeplan.<account>.workers.dev (and <slug>.… per env below).
   "workers_dev": true,
+  // Rate limit for the open /api lookups: 120 calls per minute per client IP (per data centre, approximate).
+  // namespace_id is any number unique in the account; bindings are not inherited, so each env repeats it.
+  "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   "vars": {
     // Apex domain for tenant subdomains: <slug>.<BASE_DOMAIN>. Set this once the domain is on Cloudflare.
     "BASE_DOMAIN": "",
@@ -30,15 +33,18 @@
   "env": {
     "kaag-en-braassem": {
       "name": "kaag-en-braassem",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" }
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
     },
     "waddinxveen": {
       "name": "waddinxveen",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" }
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
     },
     "zoeterwoude": {
       "name": "zoeterwoude",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude" }
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
     }
   }
 }

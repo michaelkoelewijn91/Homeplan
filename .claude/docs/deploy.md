@@ -64,7 +64,7 @@ pnpm wrangler secret list --env <slug>                     # names only, never v
 pnpm wrangler secret delete EP_ONLINE_API_KEY --env <slug>
 ```
 
-A new secret takes effect at once (new version, no redeploy). The 24 h lookup cache keeps old answers per isolate until it expires.
+A new secret takes effect at once (new version, no redeploy). The 24 h lookup cache keeps old answers until it expires (per isolate, and per data centre once the Cache API is active).
 
 **Vars** (non-secret config: `TENANT`, `BASE_DOMAIN`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST`)
 
@@ -138,7 +138,9 @@ curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braass
 
 - **No time at module level.** Workers freeze the clock at 1970 while a module loads (`new Date()` / `Date.now()` outside a request). Read the time inside a function that runs per request, like `maxBuildYear()` in `packages/model/src/plan.ts`. `pnpm dev` does not show this; a production build under `wrangler dev` does.
 
-- The address-lookup cache (`Map` in `address-lookup.server.ts`) lives per isolate: volatile and not shared. Fine for now; Cache API/KV if hit rate matters.
+- **Lookup cache and rate limit** (both apps, from `@sustainability/pdok`):
+  - `createCache(name, { ttl, limit, keep })` (`packages/pdok/src/cache.ts`) wraps every PDOK/CBS/3DBAG lookup: an in-memory map per isolate (merges concurrent misses) in front of the Workers Cache API (`caches.default`, shared per data centre). The Cache API only works on a custom domain; on workers.dev it is a no-op, so until the domain is live only the memory layer helps. Names are prefixed per app (`homeplan:address`, `ecoscope:panden`, …) so the apps never share keys on one zone. KV was skipped: its free tier allows 1,000 writes a day, too few for a write per cache miss.
+  - Rate limit: the `API_RATE_LIMITER` binding (`ratelimits` in `wrangler.jsonc`, repeated per env; namespace `1001` Homeplan, `1002` Ecoscope) allows 120 `/api` calls per minute per client IP (per data centre, approximate). Each `/api` loader calls `tooManyLookups(request)` (`app/lib/rate-limit.server.ts`) first and answers `{ status: "error" }` with 429 and `Retry-After: 60`. Change the limit in `wrangler.jsonc` (every env), run `pnpm cf-typegen`, redeploy. Works on workers.dev and in `wrangler dev`.
 - Server bundle is ~1.1 MB + three.js (~600 kB gzip total), well within the Worker size limit.
 - The same per-tenant Worker setup (env with `TENANT=<slug>`) also serves a municipality that needs isolation later.
 
