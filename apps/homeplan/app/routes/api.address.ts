@@ -1,4 +1,4 @@
-import { homePlanSchema } from "@sustainability/homescan";
+import { homePlanSchema } from "@sustainability/model";
 import { data } from "react-router";
 
 import type { AddressResult } from "~/lib/address-lookup";

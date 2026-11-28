@@ -1,4 +1,4 @@
-import { defaultCalc, defaultPackages, optionalSteps } from "@sustainability/homescan";
+import { defaultCalc, defaultPackages, optionalSteps } from "@sustainability/model";
 import { defaultTheme } from "@sustainability/tenants";
 
 import { tenantSchema, type Tenant } from "./schema";

@@ -94,7 +94,7 @@ Alles in `packages/tenants/src/municipalities/<slug>.ts`. **Gedeeld** = op het h
 | **Teksten** | `copy.homeIntro`, `wozHint`, `disclaimer`; gedeeld: `help`, `footer`, `consent` | `help` is een kaart bij de vervolgstappen, bijv. voor het Energieloket. `disclaimer` wordt achter de standaardtekst gezet. |
 | **Energiemaatregelen** | `steps` | Welke energiemaatregelen beschikbaar zijn: `solar`, `battery`, `heatPump`, `ev`. De zes scanstappen staan altijd aan. De batterij vereist zonnepanelen. |
 | **Pakketten** | `packages` | Verbeterpakketten met `required`, `optional` en `recommendWhen`. De lijst vervangt de standaard en mag geen maatregel noemen die in `steps` uit staat. |
-| **Rekenwaarden** | `calc` | Elk getal uit [packages/homescan/src/calculation.ts](../../packages/homescan/src/calculation.ts) kan overschreven worden, ook de startprijzen voor stroom en gas (`calc.prices`). |
+| **Rekenwaarden** | `calc` | Elk getal uit [packages/model/src/calculation.ts](../../packages/model/src/calculation.ts) kan overschreven worden, ook de startprijzen voor stroom en gas (`calc.prices`). |
 | **Startwaarden** | `inputDefaults` | Waarmee het formulier begint, bijv. `{ type: "corner", woz: 350_000 }`. |
 | **Regelingen** | `schemes` | Gemeentelijke subsidies en leningen, zie hieronder. |
 
@@ -122,7 +122,7 @@ schemes: [
     name: "Subsidie warmtepomp",
     description: "Aanvulling op de ISDE.",
     url: "https://…",
-    appliesTo: "hp",                 // een maatregel uit packages/homescan/src/building.ts, of "any"
+    appliesTo: "hp",                 // een maatregel uit packages/model/src/building.ts, of "any"
     amount: { type: "fixed", value: 750 },
     // of: { type: "percentage", value: 15, max: 600 }   (max: null = geen plafond)
   },

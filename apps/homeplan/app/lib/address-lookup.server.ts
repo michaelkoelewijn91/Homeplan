@@ -1,4 +1,4 @@
-import { energyLabels, maxBuildYear, type EnergyLabel, type HomeType } from "@sustainability/homescan";
+import { energyLabels, maxBuildYear, type EnergyLabel, type HomeType } from "@sustainability/model";
 
 import type { AddressQuery, AddressResult, RoofType } from "./address-lookup";
 import { classifyHomeType, type Footprint } from "./home-type";

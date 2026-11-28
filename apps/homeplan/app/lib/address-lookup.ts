@@ -1,4 +1,4 @@
-import type { EnergyLabel, HomeType } from "@sustainability/homescan";
+import type { EnergyLabel, HomeType } from "@sustainability/model";
 
 import type { SolarRoof } from "./roof";
 

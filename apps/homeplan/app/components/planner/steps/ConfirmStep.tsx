@@ -1,4 +1,4 @@
-import { homeTypes, maxBuildYear, type HomePlanInput } from "@sustainability/homescan";
+import { homeTypes, maxBuildYear, type HomePlanInput } from "@sustainability/model";
 import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 

@@ -1,4 +1,4 @@
-import { buildingFields, type HomePlanInput } from "@sustainability/homescan";
+import { buildingFields, type HomePlanInput } from "@sustainability/model";
 import { useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useFetcher, useRouteLoaderData } from "react-router";

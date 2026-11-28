@@ -1,4 +1,4 @@
-import type { HomePlanInput } from "@sustainability/homescan";
+import type { HomePlanInput } from "@sustainability/model";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";

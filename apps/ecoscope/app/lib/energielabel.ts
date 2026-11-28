@@ -1,4 +1,4 @@
-import { defaultHomes, periodFor } from "@sustainability/homescan/homes";
+import { defaultHomes, periodFor } from "@sustainability/model/homes";
 
 /** Energielabel classes under NTA 8800 (the method since 2021, as EP-Online registers them), best first. */
 export const energieLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
@@ -40,7 +40,7 @@ export function dominantLabel(counts: LabelCounts): EnergieLabel | null {
   return best;
 }
 
-/** Typical label for a bouwjaar: the planner's build period table (`@sustainability/homescan`, homes.ts). */
+/** Typical label for a bouwjaar: the planner's build period table (`@sustainability/model`, homes.ts). */
 export function estimateLabel(bouwjaar: number | null): EnergieLabel | null {
   if (bouwjaar === null) return null;
   return periodFor(defaultHomes, bouwjaar).label;

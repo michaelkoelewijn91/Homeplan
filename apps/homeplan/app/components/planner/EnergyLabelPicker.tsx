@@ -1,4 +1,4 @@
-import { energyLabels, type EnergyLabel } from "@sustainability/homescan";
+import { energyLabels, type EnergyLabel } from "@sustainability/model";
 import { RadioGroup } from "radix-ui";
 import { useId } from "react";
 

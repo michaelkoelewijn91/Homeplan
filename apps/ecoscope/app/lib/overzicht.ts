@@ -1,4 +1,4 @@
-import { glassTypes, roofLevels, type MeasureKey, type PlanModel, type ScoreStatus } from "@sustainability/homescan";
+import { glassTypes, roofLevels, type MeasureKey, type PlanModel, type ScoreStatus } from "@sustainability/model";
 import type { Localized } from "@sustainability/tenants";
 
 import { energieVoor, maatregelNamen, staatNamen, type Bouwdelen, type Energie } from "./energie";

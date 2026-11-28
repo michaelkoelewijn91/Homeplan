@@ -1,4 +1,4 @@
-import { withDefaultPackages } from "@sustainability/homescan";
+import { withDefaultPackages } from "@sustainability/model";
 import { createDefineTenant, isPlainObject } from "@sustainability/tenants";
 
 import { defaultTenant } from "./default";

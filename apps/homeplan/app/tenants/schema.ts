@@ -1,4 +1,4 @@
-import { packageSchema, homePlanSchema, measureKeys, optionalSteps, type CalcConfig } from "@sustainability/homescan";
+import { packageSchema, homePlanSchema, measureKeys, optionalSteps, type CalcConfig } from "@sustainability/model";
 import {
   baseTenantSchema,
   copySchema,

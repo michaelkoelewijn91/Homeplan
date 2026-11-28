@@ -49,7 +49,7 @@ routes.ts
 - Scenarios. A woning "improves" when the package saves at least €5 a year (`minBesparing`). Per package:
   - `mogelijk`: woningen that improve; `behaald`: woningen that already have it all
   - `investering`, `subsidie`, `netto`, `besparing`: over the woningen that improve
-  - `perMaatregel`: from `EnergieScenario.aankoop`, the purchase per measure taken from homescan `plan.measures[].purchase`
+  - `perMaatregel`: from `EnergieScenario.aankoop`, the purchase per measure taken from `@sustainability/model` `plan.measures[].purchase`
   - `na`: totals after the package (woningen that don't improve stay unchanged), and the labels after
 - Everything runs client-side in `useMemo` on `shown`, so the Overzicht follows the filters.
 

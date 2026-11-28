@@ -13,7 +13,7 @@ import {
   type ScoreStatus,
   type HomePlan,
   type HomePlanInput,
-} from "@sustainability/homescan";
+} from "@sustainability/model";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 
