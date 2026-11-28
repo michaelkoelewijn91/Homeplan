@@ -42,6 +42,16 @@ Needs three GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare templa
 - Each deploy job writes `EP_ONLINE_API_KEY` to a temp JSON file and passes it to `wrangler deploy --secrets-file`, so the secret ships with the new version of every Worker (no `wrangler secret put` needed, also not for a new municipality). The job fails if the GitHub secret is missing.
 - Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow.
 
+## PR previews
+
+`.github/workflows/preview-homeplan.yml` gives every PR to `main` its own Worker with the default tenant: `homeplan-pr-<number>` at `https://homeplan-pr-<number>.michaelkoelewijn91.workers.dev`.
+
+- Opened, pushed or reopened: builds the top-level config, then rewrites `build/server/wrangler.json` (name `homeplan-pr-<number>`, no `routes`, no crons, `workers_dev: true`, `DEFAULT_TENANT=default`) and deploys it with `EP_ONLINE_API_KEY`. A bot comment on the PR holds the URL and is updated on every push.
+- Closed or merged: deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. The workflow only ever creates or deletes names matching `homeplan-pr-<digits>`, so production Workers are never touched.
+- Uses the same `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `EP_ONLINE_API_KEY` secrets. PRs from forks and Dependabot get no secrets, so they get no preview (CI still runs).
+- The preview shares the rate-limit namespace (`1001`) with production; harmless for preview traffic.
+- Leftover preview (e.g. a cancelled cleanup): `pnpm wrangler delete --name homeplan-pr-<number>`, or re-run the cleanup job of the closed PR.
+
 ## Managing the Workers (how-to)
 
 Run everything from `apps/homeplan`, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). The Worker name equals the slug. For the default Worker, leave out `--env <slug>` and use `homeplan` where a name is asked.
