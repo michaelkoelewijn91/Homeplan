@@ -222,7 +222,7 @@ export const en: Messages = {
 
   address: {
     eyebrow: "Free home scan",
-    title: "Find out what your home needs.",
+    title: "Find out how your home can improve.",
     intro:
       "Enter your address. We look up your home and show you in a few minutes what you can improve, what it costs and what it saves.",
     question: "Where do you live?",
