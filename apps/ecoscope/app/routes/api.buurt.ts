@@ -21,7 +21,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   try {
     const buurt = await buurtFor(point.data, gemeentecodeOf(tenant));
-    const headers = { "Cache-Control": "public, max-age=86400" };
+    const headers = { "Cache-Control": "private, max-age=86400" };
     return buurt ? data<BuurtResult>({ status: "ok", buurt }, { headers }) : data<BuurtResult>({ status: "none" }, { status: 404, headers });
   } catch (error) {
     console.error("Buurt lookup failed", point.data, error);

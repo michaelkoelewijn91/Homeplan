@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useFetcher, useLocation, useOutletContext } from "react-router";
+import { Form, NavLink, Outlet, useFetcher, useLocation, useOutletContext } from "react-router";
 
 import { AddressCheck } from "~/components/AddressCheck";
 import { FilterPanel } from "~/components/FilterPanel";
@@ -9,7 +9,7 @@ import { buurtPath, type BuurtResult, type BuurtState } from "~/lib/buurt";
 import { availableFilters, defaultFilters, matches, type Filters } from "~/lib/filters";
 import type { Pand } from "~/lib/panden";
 import { usePanden, type PandenState } from "~/lib/use-panden";
-import { nl, useTenant } from "~/tenants/context";
+import { nl, useTenant, useUser } from "~/tenants/context";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const number = new Intl.NumberFormat("nl-NL");
@@ -38,6 +38,7 @@ export const useEcoscope = () => useOutletContext<EcoscopeContext>();
 export default function Layout() {
   const { brand, copy, slug } = useTenant();
   const { search } = useLocation();
+  const user = useUser();
   const [found, setFound] = useState<Found | null>(null);
   const [filters, setFilters] = useState(defaultFilters);
   // The clicked woning, shown in the panel on the map.
@@ -160,6 +161,19 @@ export default function Layout() {
             ))}
           </div>
           {found && <span className="truncate text-sm text-muted">{found.address}</span>}
+          {user && (
+            <Form method="post" action="/logout" reloadDocument className="ml-auto flex shrink-0 items-center gap-3">
+              <span className="hidden max-w-[220px] truncate text-sm text-muted sm:inline" title={user.email}>
+                {user.name || user.email}
+              </span>
+              <button
+                type="submit"
+                className={`h-11 px-1 text-sm font-semibold text-brand underline underline-offset-[3px] hover:text-ink ${focus}`}
+              >
+                Uitloggen
+              </button>
+            </Form>
+          )}
         </nav>
         <div className="relative min-h-0 flex-1">
           <Outlet context={context} />

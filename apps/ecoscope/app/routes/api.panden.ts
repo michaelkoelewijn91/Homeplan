@@ -23,7 +23,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   try {
     const panden = await pandenFor(scope.data, gemeentecodeOf(tenant), labelsFor(tenant.slug));
     if (!panden) return data<PandenResult>({ status: "invalid" }, { status: 404 });
-    return data<PandenResult>({ status: "ok", panden }, { headers: { "Cache-Control": "public, max-age=86400" } });
+    return data<PandenResult>({ status: "ok", panden }, { headers: { "Cache-Control": "private, max-age=86400" } });
   } catch (error) {
     console.error("Panden lookup failed", scope.data, error);
     return data<PandenResult>({ status: "error" }, { status: 502 });

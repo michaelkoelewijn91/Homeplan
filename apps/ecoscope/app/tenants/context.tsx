@@ -10,6 +10,11 @@ export function useTenant(): Tenant {
   return useRouteLoaderData<typeof rootLoader>("root")?.tenant ?? defaultTenant;
 }
 
+/** Who is logged in (root loader), or null (login page, error boundary, `AUTH_DISABLED` in dev). */
+export function useUser() {
+  return useRouteLoaderData<typeof rootLoader>("root")?.user ?? null;
+}
+
 /** Ecoscope is Dutch-only for now. */
 export const nl = (value: Localized) => pickLocalized(value, "nl");
 

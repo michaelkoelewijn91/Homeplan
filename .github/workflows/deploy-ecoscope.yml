@@ -75,11 +75,27 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The login secrets of this Worker (its own Auth0 application) ship with every deploy, from the JSON secret
+      # ECOSCOPE_WORKER_SECRETS: {"<worker name>": {"AUTH0_CLIENT_SECRET": "…", "SESSION_SECRET": "…"}, …}.
+      # A Worker without its entry is not deployed (it would answer 503 on every page).
       - name: Deploy ${{ matrix.worker.name }}
+        working-directory: apps/ecoscope
         run: |
+          : "${ECOSCOPE_WORKER_SECRETS:?GitHub secret ECOSCOPE_WORKER_SECRETS is not set}"
           if [ -n "$WORKER_ENV" ]; then export CLOUDFLARE_ENV="$WORKER_ENV"; fi
-          pnpm --filter ecoscope run deploy
+          secrets="$RUNNER_TEMP/worker-secrets.json"
+          jq -e --arg name "$WORKER_NAME" '
+            .[$name]
+            | select((.AUTH0_CLIENT_SECRET | type) == "string" and (.SESSION_SECRET | type) == "string" and (.SESSION_SECRET | length) >= 32)
+            | { AUTH0_CLIENT_SECRET, SESSION_SECRET }
+          ' <<< "$ECOSCOPE_WORKER_SECRETS" > "$secrets" \
+            || { echo "ECOSCOPE_WORKER_SECRETS has no valid entry for $WORKER_NAME (AUTH0_CLIENT_SECRET, SESSION_SECRET of 32+ characters)"; rm -f "$secrets"; exit 1; }
+          pnpm build
+          pnpm exec wrangler deploy --secrets-file "$secrets"
+          rm -f "$secrets"
         env:
           WORKER_ENV: ${{ matrix.worker.env }}
+          WORKER_NAME: ${{ matrix.worker.name }}
+          ECOSCOPE_WORKER_SECRETS: ${{ secrets.ECOSCOPE_WORKER_SECRETS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

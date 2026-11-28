@@ -20,7 +20,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   try {
     const pand = await pandDetailFor(id.data, gemeentecodeOf(resolveTenant(request)));
     if (!pand) return data<PandDetailResult>({ status: "not-found" }, { status: 404 });
-    return data<PandDetailResult>({ status: "ok", pand }, { headers: { "Cache-Control": "public, max-age=86400" } });
+    return data<PandDetailResult>({ status: "ok", pand }, { headers: { "Cache-Control": "private, max-age=86400" } });
   } catch (error) {
     console.error("Pand detail lookup failed", id.data, error);
     return data<PandDetailResult>({ status: "error" }, { status: 502 });

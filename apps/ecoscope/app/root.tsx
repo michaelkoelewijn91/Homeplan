@@ -2,11 +2,17 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration }
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import type { ViewUser } from "./lib/auth";
+import { authMiddleware, userContext } from "./lib/auth.server";
 import { themeCss, useTenant } from "./tenants/context";
 import { resolveTenant } from "./tenants/resolve.server";
 
-export function loader({ request }: Route.LoaderArgs) {
-  return { tenant: resolveTenant(request) };
+/** The auth guard: every route below root needs a login of this gemeente, except the login routes. */
+export const middleware: Route.MiddlewareFunction[] = [authMiddleware];
+
+export function loader({ request, context }: Route.LoaderArgs) {
+  const user = context.get(userContext);
+  return { tenant: resolveTenant(request), user: user ? ({ name: user.name, email: user.email } satisfies ViewUser) : null };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {

@@ -17,7 +17,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   try {
     const suggestions = await suggestAddresses(q.data, gemeentecode);
-    return data<SuggestResult>({ status: "ok", suggestions }, { headers: { "Cache-Control": "public, max-age=3600" } });
+    return data<SuggestResult>({ status: "ok", suggestions }, { headers: { "Cache-Control": "private, max-age=3600" } });
   } catch (error) {
     console.error("Address suggest failed", error);
     return data<SuggestResult>({ status: "error" }, { status: 502 });

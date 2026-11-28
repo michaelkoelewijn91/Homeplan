@@ -19,7 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   try {
     const result = await lookupAddress(id.success ? { id: id.data } : { q: q.data! }, gemeentecode);
-    return data<AddressResult>(result, { headers: { "Cache-Control": "public, max-age=86400" } });
+    return data<AddressResult>(result, { headers: { "Cache-Control": "private, max-age=86400" } });
   } catch (error) {
     console.error("Address lookup failed", error);
     return data<AddressResult>({ status: "error" }, { status: 502 });
