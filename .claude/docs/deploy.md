@@ -2,7 +2,7 @@
 
 All paths here are relative to `apps/homeplan`. **Ecoscope** (`apps/ecoscope`) has the same setup; see "Ecoscope" at the end.
 
-One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serves every municipality. The `@cloudflare/vite-plugin` in `vite.config.ts` makes `pnpm dev` and `pnpm build` run on workerd, so dev matches production. React Router uses its web entry (`renderToReadableStream`); `@react-router/node`/`serve` are gone.
+One Worker (`homeplan`, config in `wrangler.jsonc`, entry `workers/app.ts`) serves every municipality. The `@cloudflare/vite-plugin` in the shared Vite config (`vite.config.ts` → `@sustainability/config/vite`) makes `pnpm dev` and `pnpm build` run on workerd, so dev matches production. React Router uses its web entry (`renderToReadableStream`); `@react-router/node`/`serve` are gone.
 
 ## Status (2026-11-20)
 
@@ -20,7 +20,7 @@ Until there is a domain, every municipality gets its own Worker on the free work
 | `homeplan` (default tenant) | `homeplan.<account>.workers.dev`                  | `pnpm run deploy`              |
 | `kaag-en-braassem` | `kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
 
-`pnpm deploy:all` deploys all of them, one by one (`scripts/workers.mjs --deploy` reads the list from `wrangler.jsonc`). `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
+`pnpm deploy:all` deploys all of them, one by one (`sustainability-workers --deploy`, the `bin` of `packages/config/workers.mjs`, reads the list from `wrangler.jsonc`). `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
 
 - Each env is a block under `env` in `wrangler.jsonc` with `"name": "<slug>"` (so the URL is `<slug>.<account>.workers.dev`, not wrangler's default `homeplan-<slug>`) and `TENANT=<slug>`. Vars are **not** inherited, so every env repeats `BASE_DOMAIN`/`DEFAULT_TENANT`.
 - With the Vite plugin the env is chosen **at build time**: `CLOUDFLARE_ENV=<slug> pnpm build` writes the flattened config to `build/server/wrangler.json`, and `wrangler deploy` uses that. `wrangler deploy --env` does not work on the built output; use the `deploy:<slug>` scripts.
@@ -32,7 +32,7 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 `.github/workflows/deploy-homeplan.yml` (repo root) runs when a PR that touches `apps/homeplan/**`, `packages/**`, the lockfile or the workspace file is merged into `main` (or by hand: Actions → Deploy Homeplan → Run workflow). Direct pushes to `main` do not deploy. A new app gets its own workflow with its own `paths` filter.
 
-- Job `plan` runs `node scripts/workers.mjs` in `apps/homeplan`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
+- Job `plan` runs `pnpm exec sustainability-workers` in `apps/homeplan`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
 - Job `deploy` is a matrix over that list: one job per Worker, in parallel (`max-parallel: 10` against Cloudflare API rate limits). Total time stays ~one build, however many municipalities.
 - `fail-fast: false`: a failing Worker does not stop the others; that one stays on its previous version. Re-run only the failed jobs, or fix forward with a new PR.
 - A new env in `wrangler.jsonc` is deployed automatically; no workflow change. GitHub caps a matrix at 256 jobs.
@@ -100,7 +100,7 @@ Remove its env block and `deploy:<slug>` script, then `pnpm wrangler delete --na
 
 ## Tenants on subdomains
 
-`resolveTenant()` (`app/tenants/resolve.server.ts`, which passes the env vars to `resolveTenant` / `createRegistry` in `@sustainability/tenants`) matches the request host: explicit `hosts` of a tenant first, then `<slug>.<BASE_DOMAIN>`. `BASE_DOMAIN` and `www.BASE_DOMAIN` give the default tenant. Unknown or nested subdomains (`a.b.<domein>`) → 404. A new tenant needs no `hosts` entry to work on its subdomain.
+`resolveTenant()` (`app/tenants/resolve.server.ts`, via `createTenantResolver` in `@sustainability/tenants/server`, which passes the env vars to `resolveTenant`) matches the request host: explicit `hosts` of a tenant first, then `<slug>.<BASE_DOMAIN>`. `BASE_DOMAIN` and `www.BASE_DOMAIN` give the default tenant. Unknown or nested subdomains (`a.b.<domein>`) → 404. A new tenant needs no `hosts` entry to work on its subdomain.
 
 `x-forwarded-host` is ignored unless `TRUST_FORWARDED_HOST=1` (clients can set it themselves; on Cloudflare the URL host is the real one).
 
@@ -110,7 +110,7 @@ Remove its env block and `deploy:<slug>` script, then `pnpm wrangler delete --na
 | -------------------------------------------------- | ---------------------------------------------------- | ------------------------------- |
 | `BASE_DOMAIN`                                      | `vars` in `wrangler.jsonc`                           | Apex for `<slug>.<BASE_DOMAIN>` |
 | `EP_ONLINE_API_KEY`                                | secret, set by CI from the GitHub secret             | Energielabel lookup             |
-| `TENANT`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST` | optional vars                                        | See `resolve.server.ts`         |
+| `TENANT`, `DEFAULT_TENANT`, `TRUST_FORWARDED_HOST` | optional vars                                        | See `packages/tenants/src/resolve.server.ts` |
 
 `nodejs_compat` (compat date ≥ 2025-04-01) fills `process.env` from vars and secrets. After changing `wrangler.jsonc`, run `pnpm cf-typegen` (also part of `pnpm typecheck`).
 
@@ -144,7 +144,7 @@ curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braass
 
 ## Ecoscope
 
-`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts, `scripts/workers.mjs`, and its own workflow `.github/workflows/deploy-ecoscope.yml` (runs on merged PRs touching `apps/ecoscope/**`, `packages/**`, lockfile, workspace file; same GitHub secrets). Run the commands above from `apps/ecoscope`.
+`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts (shared `sustainability-workers`), and its own workflow `.github/workflows/deploy-ecoscope.yml` (runs on merged PRs touching `apps/ecoscope/**`, `packages/**`, lockfile, workspace file; same GitHub secrets). Run the commands above from `apps/ecoscope`.
 
 Worker names are prefixed with `ecoscope-` so they don't clash with Homeplan's Workers on the same account:
 
