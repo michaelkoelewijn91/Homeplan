@@ -1,22 +1,18 @@
+import { bagWfs, getJson, goneVbo, isResidential, latestWoz, locatieserver } from "@sustainability/pdok";
+
 import { parsePoint } from "./locatieserver.server";
-import type { Gebied, Ligging, PandAdres, PandDetail, Woz } from "./pand-detail";
-import { isResidential } from "./panden.server";
-import { getJson } from "./pdok.server";
+import type { Gebied, Ligging, PandAdres, PandDetail } from "./pand-detail";
 
 // The details of one pand for the woning panel, all free and keyless:
 // BAG WFS verblijfsobjecten filtered on the pand (~0.1 s), the Locatieserver for buurt, wijk, provincie, percelen and
 // the nummeraanduiding (~0.2 s), and LV WOZ per address (the undocumented API behind wozwaardeloket.nl, as Homeplan).
-const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
-const locatieserver = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
-const wozApi = "https://api.kadaster.nl/lvwoz/wozwaardeloket-api/v1/wozwaarde/nummeraanduiding";
-const wozTimeoutMs = 3000;
+
 /** An apartment building can have hundreds of addresses; the panel lists this many. */
-export const adresLimit = 100;
+const adresLimit = 100;
 /** One WOZ call per address: only for the first few, so a big building stays quick and polite to the API. */
-export const wozLimit = 12;
+const wozLimit = 12;
 /** Verblijfsobject ids per Locatieserver request. */
 const adresChunk = 50;
-const goneVbo = new Set(["Niet gerealiseerd verblijfsobject", "Verblijfsobject ingetrokken", "Verblijfsobject ten onrechte opgevoerd"]);
 
 type VboFeature = {
   properties: {
@@ -51,8 +47,6 @@ type AdresDoc = {
   centroide_rd?: string;
 };
 
-type WozAnswer = { wozWaarden?: { peildatum: string; vastgesteldeWaarde: number | null }[] };
-
 const gebied = (code?: string, naam?: string): Gebied | null => (code && naam ? { code, naam } : null);
 
 /** "Jan Campertlaan 38A-2, 2741AB Waddinxveen", from the BAG fields, for an address the Locatieserver lacks. */
@@ -65,20 +59,6 @@ const byAdres = (a: VboFeature["properties"], b: VboFeature["properties"]) =>
   a.huisnummer - b.huisnummer ||
   `${a.huisletter ?? ""}${a.toevoeging ?? ""}`.localeCompare(`${b.huisletter ?? ""}${b.toevoeging ?? ""}`, "nl", { numeric: true });
 
-/** Latest vastgestelde WOZ-waarde, or null when unknown or the API fails (never rejects). Same rules as Homeplan's `wozFor`. */
-async function wozFor(nummeraanduiding: string): Promise<Woz | null> {
-  try {
-    const answer = await getJson<WozAnswer>(`${wozApi}/${nummeraanduiding}`, {}, wozTimeoutMs);
-    const latest = (answer.wozWaarden ?? [])
-      .filter((entry) => entry.vastgesteldeWaarde)
-      .sort((a, b) => b.peildatum.localeCompare(a.peildatum))[0];
-    return latest?.vastgesteldeWaarde ? { waarde: latest.vastgesteldeWaarde, peildatum: latest.peildatum } : null;
-  } catch (error) {
-    console.warn("WOZ lookup failed", nummeraanduiding, error);
-    return null;
-  }
-}
-
 /** The Locatieserver adres documents of these verblijfsobjecten, by verblijfsobject id (the hoofdadres when there are more). */
 async function adresDocs(vbos: string[]): Promise<Map<string, AdresDoc>> {
   // The ids go in `fq`: `q` takes at most 400 characters (~18 ids). Chunks keep the URL short and stay under the
@@ -86,7 +66,7 @@ async function adresDocs(vbos: string[]): Promise<Map<string, AdresDoc>> {
   const chunks = Array.from({ length: Math.ceil(vbos.length / adresChunk) }, (_, i) => vbos.slice(i * adresChunk, (i + 1) * adresChunk));
   const answers = await Promise.all(
     chunks.map((ids) =>
-      getJson<{ response: { docs: AdresDoc[] } }>(locatieserver, {
+      getJson<{ response: { docs: AdresDoc[] } }>(`${locatieserver}/free`, {
         q: "*:*",
         fq: `type:adres AND adresseerbaarobject_id:(${ids.join(" OR ")})`,
         fl: "adresseerbaarobject_id,nummeraanduiding_id,weergavenaam,gemeentecode,gemeentenaam,wijkcode,wijknaam,buurtcode,buurtnaam,provinciecode,provincienaam,gekoppeld_perceel,centroide_ll,centroide_rd",
@@ -142,7 +122,7 @@ async function fetchDetail(id: string): Promise<PandDetail | null> {
         adres: doc?.weergavenaam ?? bagAdres(vbo),
         oppervlakte: vbo.oppervlakte || null,
         status: vbo.status,
-        woz: doc && index < wozLimit ? await wozFor(doc.nummeraanduiding_id) : null,
+        woz: doc && index < wozLimit ? await latestWoz(doc.nummeraanduiding_id) : null,
       };
     }),
   );

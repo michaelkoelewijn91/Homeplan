@@ -1,7 +1,7 @@
-import type { EnergieLabel } from "~/lib/energielabel";
+import type { EnergyLabel } from "@sustainability/model";
 
 /** The `--color-label-*` token (app.css) per class. */
-export const labelToken: Record<EnergieLabel, string> = {
+export const labelToken: Record<EnergyLabel, string> = {
   "A++++": "--color-label-a4",
   "A+++": "--color-label-a3",
   "A++": "--color-label-a2",
@@ -16,7 +16,7 @@ export const labelToken: Record<EnergieLabel, string> = {
 };
 
 /** Filled swatch per label; full class names so Tailwind sees them. */
-export const labelFill: Record<EnergieLabel, string> = {
+export const labelFill: Record<EnergyLabel, string> = {
   "A++++": "border-label-a4 bg-label-a4 text-white",
   "A+++": "border-label-a3 bg-label-a3 text-white",
   "A++": "border-label-a2 bg-label-a2 text-white",

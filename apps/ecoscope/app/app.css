@@ -24,7 +24,6 @@
   /* Derived from the tokens above, so a tenant never has to supply them (same mixes as Homeplan). */
   --color-ink-hover: color-mix(in oklab, var(--color-ink) 88%, white);
   --color-muted-strong: color-mix(in oklab, var(--color-muted) 85%, var(--color-ink));
-  --color-surface-strong: color-mix(in oklab, var(--color-surface) 55%, var(--color-line));
   --color-line-soft: color-mix(in oklab, var(--color-line) 55%, white);
   --color-line-mid: color-mix(in oklab, var(--color-line) 82%, var(--color-muted));
   --color-line-strong: color-mix(in oklab, var(--color-line) 60%, var(--color-muted));

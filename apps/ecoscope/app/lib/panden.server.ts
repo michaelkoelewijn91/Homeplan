@@ -1,32 +1,24 @@
+import { bag3dWfs, bagWfs, getJson, gonePand, goneVbo, isResidential, roofShapes } from "@sustainability/pdok";
 import type { MultiPolygon, Point, Polygon } from "geojson";
 
 import { pandLabel, type LabelsByPand } from "./energielabel";
 import { addressesOf, locate, type LocatieDoc } from "./locatieserver.server";
 import { bboxAround, classify, toMetres, type DakType, type Pand } from "./panden";
-import { getJson } from "./pdok.server";
 
 // Kadaster BAG via the PDOK WFS (free, no key), like Homeplan's neighbours lookup. The OGC API `pand` collection
 // has the same data but takes 6–60 s for a 400 × 400 m bbox (and sometimes answers 500); the WFS takes < 0.5 s.
-const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
-// 3DBAG WFS (free, no key): bouwlagen and daktype per pand, ~0.2 s for 400 × 400 m. Homeplan reads the same
+// The 3DBAG WFS gives bouwlagen and daktype per pand, ~0.2 s for 400 × 400 m. Homeplan reads the same
 // fields per pand from the 3DBAG API, which takes ~1 s each.
-const bag3dWfs = "https://data.3dbag.nl/api/BAG3D/wfs";
 /** Both WFSs return at most 1000 features per request (the BAG sometimes a few fewer), so page with `startIndex`. */
 const pageSize = 1000;
 /** A postcode is a few hundred panden at most; a long rural one spans a bbox with a few thousand. */
 const maxPages = 5;
 /** Load this much around the scope's addresses: the woningtype needs the neighbours of the panden at the edge. */
 const marginM = 30;
-/** Panden that are not (or no longer) standing. */
-const gone = new Set(["Pand gesloopt", "Niet gerealiseerd pand", "Pand ten onrechte opgevoerd"]);
-/** Verblijfsobjecten that are not (or no longer) there. */
-const goneVbo = new Set(["Niet gerealiseerd verblijfsobject", "Verblijfsobject ingetrokken", "Verblijfsobject ten onrechte opgevoerd"]);
-/** 3DBAG `b3_dak_type`; `no points`, `could not detect` and `unknown` stay unknown. */
-const dakTypes: Record<string, DakType> = {
-  slanted: "schuin",
-  horizontal: "plat",
-  "single horizontal": "plat",
-  "multiple horizontal": "plat",
+/** The 3DBAG roof shape as a daktype. */
+const dakTypeOf = (b3DakType: string | null): DakType | null => {
+  const shape = roofShapes[b3DakType ?? ""];
+  return shape ? (shape === "slanted" ? "schuin" : "plat") : null;
 };
 
 type PandFeature = {
@@ -66,9 +58,6 @@ export function heightOf({ b3_h_max: top, b3_h_maaiveld: ground }: Pick<Bag3dFea
   if (top == null || ground == null || top <= ground) return null;
   return Math.round((top - ground) * 10) / 10;
 }
-
-/** Copy of Homeplan's `isResidential` (apps don't import from each other); keep the two in step. */
-export const isResidential = (gebruiksdoel: string | null) => gebruiksdoel?.split(",").includes("woonfunctie") ?? false;
 
 /** Every feature of a WFS GetFeature in `bbox`, page by page. */
 async function features<T>(url: string, typeNames: string, [west, south, east, north]: Bbox, extra: Record<string, string> = {}) {
@@ -132,7 +121,7 @@ async function bag3d(bbox: Bbox): Promise<Map<string, { bouwlagen: number | null
         properties.identificatie.replace(/^NL\.IMBAG\.Pand\./, ""),
         {
           bouwlagen: properties.b3_bouwlagen || null,
-          dak: dakTypes[properties.b3_dak_type ?? ""] ?? null,
+          dak: dakTypeOf(properties.b3_dak_type),
           hoogte: heightOf(properties),
         },
       ]),
@@ -169,7 +158,7 @@ async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise
   const residential = new Map<string, PandFeature & { geometry: Polygon | MultiPolygon }>();
   for (const feature of bagPanden) {
     const { properties, geometry } = feature;
-    if (!geometry || gone.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
+    if (!geometry || gonePand.has(properties.status) || !isResidential(properties.gebruiksdoel)) continue;
     residential.set(properties.identificatie, { ...feature, geometry });
   }
   // Classified with every residential pand in the bbox, so the panden at the edge of the scope see their neighbours.

@@ -53,7 +53,7 @@ export function Stat({ label, value, note }: { label: string; value: React.React
 }
 
 /** A footer trend line as on the shadcn cards: the change with an arrow, and what it is about below. */
-export function Trend({ change, text, note }: { change: number; text: string; note?: string }) {
+function Trend({ change, text, note }: { change: number; text: string; note?: string }) {
   const down = change < 0;
   return (
     <>
@@ -198,7 +198,7 @@ export function AreaTrend({
   );
 }
 
-export type Slice = { naam: string; waarde: number; kleur: string };
+type Slice = { naam: string; waarde: number; kleur: string };
 
 /**
  * A donut ("Pie Chart - Donut with Text"): the total in the middle with what it counts, the parts in a legend below

@@ -1,8 +1,9 @@
 // Pure parts of `scripts/energielabels.mjs` (the monthly EP-Online import), here so vitest can test them.
 // Not imported by the app. Relative imports only: the script loads this file with Vite's `runnerImport`.
+import type { EnergyLabel } from "@sustainability/model/calculation";
 import type { MultiPolygon, Polygon, Position } from "geojson";
 
-import { toEnergieLabel, type EnergieLabel, type LabelsByPand } from "./energielabel";
+import { toEnergieLabel, type LabelsByPand } from "./energielabel";
 
 /**
  * A calculation for a building permit ("Vergunningsaanvraag", "Vergunningsaanvraag/melding WKB") is not a label.
@@ -10,7 +11,7 @@ import { toEnergieLabel, type EnergieLabel, type LabelsByPand } from "./energiel
  */
 const isPermit = (status: string) => status.startsWith("Vergunningsaanvraag");
 
-type Label = { registered: string; label: EnergieLabel; panden: string[] };
+type Label = { registered: string; label: EnergyLabel; panden: string[] };
 
 /**
  * Reads the EP-Online totaalbestand (CSV, `;`-separated: two metadata lines, then a header) line by line and keeps,

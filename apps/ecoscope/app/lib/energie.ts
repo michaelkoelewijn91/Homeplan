@@ -1,8 +1,11 @@
 import {
+  buildingNames,
   createPlanModel,
   defaultCalc,
   defaultPackages,
+  heatPumpNames,
   maxBuildYear,
+  measureNames,
   optionalSteps,
   packageSchema,
   withDefaultPackages,
@@ -34,53 +37,25 @@ const homeTypes: Record<WoningType, HomeType> = {
   appartement: "apartment",
 };
 
-/** Homeplan measure names (Homeplan's `t.measures`), Dutch only like the rest of Ecoscope. */
-export const maatregelNamen: Record<MeasureKey, string> = {
-  facade: "Gevelisolatie",
-  floor: "Vloerisolatie",
-  flatRoof: "Plat dak isoleren",
-  pitchedRoof: "Schuin dak isoleren",
-  glazing: "HR++ glas",
-  airSealing: "Kieren dichten",
-  ventilation: "Vraaggestuurde ventilatie",
-  showerRecovery: "Douche-wtw",
-  solarBoiler: "Zonneboiler",
-  induction: "Inductie koken",
-  hp: "Hybride warmtepomp",
-  lowTemp: "Lage-temperatuurverwarming",
-  solar: "Zonnepanelen",
-  battery: "Thuisbatterij",
-  ev: "Laadpaal",
-};
+/** Measure names (the model's, as Homeplan), Dutch only like the rest of Ecoscope; the heat pump in a package is hybrid. */
+export const maatregelNamen: Record<MeasureKey, string> = { ...measureNames.nl, hp: heatPumpNames.nl.hybrid };
 
-/** Homeplan's names for the state of a building part or installation (Homeplan's `t.building`). */
+const b = buildingNames.nl;
+/** Names for the state of a building part or installation (the model's, as Homeplan's `t.building`). */
 export const staatNamen = {
-  isolatie: {
-    none: "Geen isolatie",
-    limited: "Beperkte isolatie",
-    fair: "Redelijke isolatie",
-    good: "Goede isolatie",
-    excellent: "Zeer goede isolatie",
-    absent: "Niet aanwezig",
-  },
-  glas: { single: "Enkel glas", double: "Dubbel glas", hrpp: "HR++ glas", triple: "Triple glas" },
-  verwarming: { boiler: "Cv-ketel op gas", hybrid: "Hybride warmtepomp", heatPump: "Volledige warmtepomp" },
+  isolatie: b.insulation,
+  glas: b.glass,
+  verwarming: b.heating,
   // Hot water follows the heating: a hybrid heat pump leaves it to the boiler.
-  warmWater: { boiler: "Cv-ketel op gas", hybrid: "Cv-ketel op gas", heatPump: "Warmtepomp" },
-  ventilatie: {
-    natural: "Natuurlijke ventilatie",
-    mechanical: "Mechanische afzuiging",
-    demand: "Vraaggestuurd (CO₂)",
-    balanced: "Balansventilatie met wtw",
-    decentral: "Decentrale balansventilatie",
-  },
-  koken: { gas: "Koken op gas", electric: "Elektrisch of keramisch", induction: "Inductie" },
-} as const;
+  warmWater: { boiler: b.heating.boiler, hybrid: b.heating.boiler, heatPump: "Warmtepomp" },
+  ventilatie: b.ventilation,
+  koken: b.cooking,
+};
 
 /** A home's yearly energy:label and EP2 (kWh/m², NTA 8800), gas (m³), stroom (kWh), CO₂ (kg) and cost (€). */
 export type EnergieStand = { label: EnergyLabel; ep2: number; gas: number; stroom: number; co2: number; kosten: number };
 
-export type EnergieScenario = EnergieStand & {
+type EnergieScenario = EnergieStand & {
   id: string;
   naam: Localized;
   /** The package's required measures that apply to this woning, in the order they are stacked. */

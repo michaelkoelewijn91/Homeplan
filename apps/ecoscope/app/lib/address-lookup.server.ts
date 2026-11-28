@@ -1,11 +1,11 @@
+import { cbsItems, getJson } from "@sustainability/pdok";
 import type { MultiPolygon, Polygon } from "geojson";
 
 import type { AddressResult, AddressSuggestion, Wijk } from "./address-lookup";
 import { locate, parsePoint, suggest, wijkcodeOfPostcode } from "./locatieserver.server";
-import { getJson } from "./pdok.server";
 
-// CBS Wijken en Buurten on PDOK. A new edition every year: bump the year when PDOK publishes it.
-const wijkenApi = "https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/wijken/items";
+// CBS Wijken en Buurten on PDOK (a new edition every year: bump `cbsYear` in @sustainability/pdok).
+const wijkenApi = cbsItems("wijken");
 const wijkTimeoutMs = 5000;
 const maxSuggestions = 8;
 
@@ -26,7 +26,7 @@ async function wijkFor(code: string): Promise<Wijk | null> {
   const hit = wijkCache.get(code);
   if (hit) return hit;
   try {
-    const answer = await getJson<{ features: WijkFeature[] }>(wijkenApi, { f: "json", wijkcode: code, limit: "1" }, wijkTimeoutMs);
+    const answer = await getJson<{ features: WijkFeature[] }>(wijkenApi, { f: "json", wijkcode: code, limit: "1" }, { timeout: wijkTimeoutMs });
     const feature = answer.features[0];
     if (!feature?.geometry) return null;
     const wijk: Wijk = {

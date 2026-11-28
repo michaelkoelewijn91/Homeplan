@@ -1,8 +1,8 @@
+import { getJson, locatieserver } from "@sustainability/pdok";
+
 import type { AddressSuggestion } from "./address-lookup";
-import { getJson } from "./pdok.server";
 
 // Kadaster open data via PDOK (free, no key): the Locatieserver suggest, lookup and free endpoints.
-const locatieserver = "https://api.pdok.nl/bzk/locatieserver/search/v3_1";
 
 /** A Locatieserver adres or postcode document, the fields Ecoscope reads. */
 export type LocatieDoc = {
@@ -75,7 +75,7 @@ const freePageSize = 100;
 const maxFreePages = 10;
 
 /** A BAG verblijfsobject id and its point, [lon, lat]. */
-export type ScopeAddress = { vbo: string; point: [number, number] };
+type ScopeAddress = { vbo: string; point: [number, number] };
 
 /** Every address of a scope: the adres itself, or every address at a postcode within the gemeente `gemeentecode`. */
 export async function addressesOf(doc: LocatieDoc, gemeentecode: string | null): Promise<ScopeAddress[]> {

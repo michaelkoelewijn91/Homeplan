@@ -1,27 +1,17 @@
-import { energyLabels, maxBuildYear, type EnergyLabel, type HomeType } from "@sustainability/model";
+import { classifyHomeType, energyLabels, maxBuildYear, type EnergyLabel, type Footprint, type HomeType } from "@sustainability/model";
+import { bag3dApi, bagApi, bagWfs, epOnlineApi, getJson, isResidential, latestWoz, locatieserver, roofShapes } from "@sustainability/pdok";
 
-import type { AddressQuery, AddressResult, RoofType } from "./address-lookup";
-import { classifyHomeType, type Footprint } from "./home-type";
+import type { AddressQuery, AddressResult } from "./address-lookup";
 import { faceOf, solarRoof, type Point3, type RoofFace } from "./roof";
 
-// Kadaster open data via PDOK (free, no key). The Locatieserver finds the address fast; the BAG OGC API
-// gives the details (filtering the BAG on postcode + huisnummer takes ~8 s, by id it takes ~60 ms).
-const locatieserver = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free";
-const bagApi = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections";
-// The BAG WFS for the panden around the home: the OGC API takes 2–20 s for a bbox, the WFS ~0.1 s,
-// and the WFS leaves out panden that are demolished or never built.
-const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
-// LV WOZ, the (undocumented, keyless) API behind wozwaardeloket.nl. Optional: if it fails, the lookup still succeeds.
-const wozApi = "https://api.kadaster.nl/lvwoz/wozwaardeloket-api/v1/wozwaarde/nummeraanduiding";
+// Kadaster open data via PDOK (free, no key; endpoints in @sustainability/pdok). The Locatieserver finds the address
+// fast; the BAG OGC API gives the details (filtering the BAG on postcode + huisnummer takes ~8 s, by id it takes ~60 ms).
+// The BAG WFS gives the panden around the home (the OGC API takes 2–20 s for a bbox). LV WOZ, 3DBAG and EP-Online
+// (needs a key) are optional: if they fail, the lookup still succeeds.
 const wozTimeoutMs = 3000;
-// 3DBAG (TU Delft): roof shape and storeys per BAG pand. Free, no key, optional.
-const bag3dApi = "https://api.3dbag.nl/collections/pand/items";
 const bag3dTimeoutMs = 4000;
-// EP-Online Public API (RVO): registered energielabels. Needs a free key (https://epbdwebservices.rvo.nl/), optional.
-const epOnlineApi = "https://public.ep-online.nl/api/v5/PandEnergielabel/AdresseerbaarObject";
 const epOnlineTimeoutMs = 3000;
 const rd = "http://www.opengis.net/def/crs/EPSG/0/28992";
-const timeoutMs = 8000;
 /** Search radius (metres) around the home for neighbours, wide enough to see the neighbour's neighbours. */
 const neighbourhoodMargin = 30;
 
@@ -42,7 +32,6 @@ type Verblijfsobject = {
   oppervlakte: number | null;
   "pand.href"?: string[];
 };
-type WozAnswer = { wozWaarden?: { peildatum: string; vastgesteldeWaarde: number | null }[] };
 
 type CityJson = {
   metadata: { transform: { scale: Point3; translate: Point3 } };
@@ -73,19 +62,9 @@ type EpLabel = {
 
 type Pand = { identificatie: string; bouwjaar: number | null; aantal_verblijfsobjecten: number | null; gebruiksdoel: string | null };
 
-async function getJson<T>(
-  url: string,
-  params: Record<string, string>,
-  { timeout = timeoutMs, accept = "application/geo+json" } = {},
-): Promise<T> {
-  const target = new URL(url);
-  for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
-  const response = await fetch(target, { signal: AbortSignal.timeout(timeout), headers: { Accept: accept } });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${target.pathname}`);
-  return (await response.json()) as T;
-}
+/** The BAG answers GeoJSON. */
+const geo = { accept: "application/geo+json" };
 
-const isResidential = (gebruiksdoel: string | null) => gebruiksdoel?.split(",").includes("woonfunctie") ?? false;
 const normaliseAddition = (value: string) => value.toUpperCase().replace(/[\s-]/g, "");
 const additionOf = (adres: LocatieAdres) => `${adres.huisletter ?? ""}${adres.huisnummertoevoeging ?? ""}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -115,7 +94,7 @@ async function homeTypeFor(pand: Feature<Pand>): Promise<HomeType | undefined> {
     srsName: "EPSG:28992",
     bbox: `${bbox},urn:ogc:def:crs:EPSG::28992`,
     count: "1000",
-  });
+  }, geo);
   const residential = around.features.filter((feature) => isResidential(feature.properties.gebruiksdoel)).map(toFootprint);
   return classifyHomeType(home, residential);
 }
@@ -135,29 +114,9 @@ function additionFilter(addition: string) {
 
 /** Latest vastgestelde WOZ-waarde for a nummeraanduiding, or undefined when unknown or the API fails. */
 async function wozFor(nummeraanduidingId: string): Promise<{ woz: number; wozPeildatum: string } | undefined> {
-  try {
-    const answer = await getJson<WozAnswer>(`${wozApi}/${nummeraanduidingId}`, {}, {
-      timeout: wozTimeoutMs,
-      // The WOZ API answers geo+json with a 406.
-      accept: "application/json",
-    });
-    const latest = (answer.wozWaarden ?? [])
-      .filter((entry) => entry.vastgesteldeWaarde)
-      .sort((a, b) => b.peildatum.localeCompare(a.peildatum))[0];
-    if (!latest?.vastgesteldeWaarde) return undefined;
-    return { woz: clamp(latest.vastgesteldeWaarde, 50_000, 5_000_000), wozPeildatum: latest.peildatum };
-  } catch (error) {
-    console.warn("WOZ lookup failed", error);
-    return undefined;
-  }
+  const latest = await latestWoz(nummeraanduidingId, wozTimeoutMs);
+  return latest ? { woz: clamp(latest.waarde, 50_000, 5_000_000), wozPeildatum: latest.peildatum } : undefined;
 }
-
-const bag3dRoofTypes: Record<string, RoofType> = {
-  slanted: "slanted",
-  horizontal: "flat",
-  "single horizontal": "flat",
-  "multiple horizontal": "multiple flat",
-};
 
 type Bag3d = Pick<Extract<AddressResult, { status: "found" }>, "floors" | "roofType" | "roofPitchMax" | "height" | "solar">;
 
@@ -196,7 +155,7 @@ async function bag3dFor(pandId: string): Promise<Bag3d | undefined> {
     const faces = roofFaces(answer);
     const result: Bag3d = {};
     if (a.b3_bouwlagen && a.b3_bouwlagen > 0) result.floors = a.b3_bouwlagen;
-    const roofType = a.b3_dak_type ? bag3dRoofTypes[a.b3_dak_type] : undefined;
+    const roofType = a.b3_dak_type ? roofShapes[a.b3_dak_type] : undefined;
     if (roofType) result.roofType = roofType;
     if (roofType === "slanted" && faces.length) result.roofPitchMax = Math.round(Math.max(...faces.map((face) => face.tilt)));
     if (a.b3_h_dak_max != null && a.b3_h_maaiveld != null) {
@@ -221,7 +180,7 @@ async function labelFor(adresseerbaarObjectId: string): Promise<{ label: EnergyL
   const key = process.env.EP_ONLINE_API_KEY;
   if (!key) return undefined;
   try {
-    const response = await fetch(`${epOnlineApi}/${adresseerbaarObjectId}`, {
+    const response = await fetch(`${epOnlineApi}/PandEnergielabel/AdresseerbaarObject/${adresseerbaarObjectId}`, {
       signal: AbortSignal.timeout(epOnlineTimeoutMs),
       headers: { Accept: "application/json", Authorization: key },
     });
@@ -248,12 +207,12 @@ async function labelFor(adresseerbaarObjectId: string): Promise<{ label: EnergyL
 const maxListedAdditions = 12;
 
 async function searchAddresses(postcode: string, houseNumber: string, filter?: string) {
-  const search = await getJson<{ response: { docs: LocatieAdres[] } }>(locatieserver, {
+  const search = await getJson<{ response: { docs: LocatieAdres[] } }>(`${locatieserver}/free`, {
     q: `postcode:${postcode.replace(/\s/g, "").toUpperCase()} AND huisnummer:${houseNumber}`,
     fq: ["type:adres", filter].filter(Boolean).join(" AND "),
     fl: "nummeraanduiding_id,adresseerbaarobject_id,huisletter,huisnummertoevoeging,weergavenaam",
     rows: "100",
-  });
+  }, geo);
   return search.response.docs;
 }
 
@@ -277,7 +236,7 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
   const objects = await getJson<FeatureCollection<Verblijfsobject>>(`${bagApi}/verblijfsobject/items`, {
     f: "json",
     identificatie: match.adresseerbaarobject_id,
-  });
+  }, geo);
   const vbo = objects.features[0]?.properties;
   if (!vbo || !isResidential(vbo.gebruiksdoel)) return { status: "not-residential", address };
 
@@ -287,7 +246,7 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
   const pandUrl = vbo["pand.href"]?.[0];
   if (!pandUrl) return { ...result, ...(await extras()) };
   try {
-    const pand = await getJson<Feature<Pand>>(pandUrl, { f: "json", crs: rd });
+    const pand = await getJson<Feature<Pand>>(pandUrl, { f: "json", crs: rd }, geo);
     if (pand.properties.bouwjaar) result.year = clamp(pand.properties.bouwjaar, 1900, maxBuildYear());
     const [type, bag3d] = await Promise.all([homeTypeFor(pand), bag3dFor(pand.properties.identificatie)]);
     result.type = type;

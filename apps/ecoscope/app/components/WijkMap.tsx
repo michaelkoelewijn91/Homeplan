@@ -1,13 +1,13 @@
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 
+import { energyLabels, type EnergyLabel } from "@sustainability/model";
 import type { Feature, Geometry, MultiPolygon, Polygon } from "geojson";
 import type { GeoJSON, LayerGroup, Map as LeafletMap, MarkerClusterGroup, Polygon as Outline } from "leaflet";
 import { Tooltip } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 
 import type { AddressResult } from "~/lib/address-lookup";
-import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
 import { matches, type Filters } from "~/lib/filters";
 import type { Pand } from "~/lib/panden";
 import type { PandenState } from "~/lib/use-panden";
@@ -88,8 +88,8 @@ export function WijkMap({
   const redraw = useRef<(() => void) | null>(null);
   const brand = useRef(fallbackBrand);
   /** Hex per label, read from the `--color-label-*` tokens (Leaflet styles take plain colours). */
-  const labelColors = useRef(new Map<EnergieLabel, string>());
-  const fillOf = (label: EnergieLabel | null) => (label && labelColors.current.get(label)) || noLabelColor;
+  const labelColors = useRef(new Map<EnergyLabel, string>());
+  const fillOf = (label: EnergyLabel | null) => (label && labelColors.current.get(label)) || noLabelColor;
   const paths = useRef(new Map<string, Outline>());
   useEffect(() => {
     select.current = onSelect;
@@ -107,7 +107,7 @@ export function WijkMap({
       if (cancelled || !container.current) return;
       const css = getComputedStyle(container.current);
       brand.current = css.getPropertyValue("--color-brand").trim() || fallbackBrand;
-      for (const label of energieLabels) labelColors.current.set(label, css.getPropertyValue(labelToken[label]).trim());
+      for (const label of energyLabels) labelColors.current.set(label, css.getPropertyValue(labelToken[label]).trim());
       instance = L.map(container.current, { zoomControl: false, maxZoom }).fitBounds(netherlands);
       L.control.zoom({ position: "bottomleft", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(instance);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -278,7 +278,7 @@ function Legend() {
       <span className="font-semibold">Energielabel</span>
       <Tooltip.Provider delayDuration={100}>
         <ul className="flex gap-0.5" aria-label="Kleuren per energielabel">
-          {energieLabels.map((label) => (
+          {energyLabels.map((label) => (
             <Tooltip.Root key={label}>
               <Tooltip.Trigger asChild>
                 <li

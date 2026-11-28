@@ -182,7 +182,7 @@ export function TextInput({
 }: React.ComponentProps<"input"> & { label: string; hint?: string; error?: string; prefix?: string; labelClassName?: string }) {
   const id = useId();
   const t = useT();
-  // Schema messages are keys (see formErrors in home-plan.ts).
+  // Schema messages are keys (see formErrors in @sustainability/model).
   const errorText = error && (t.errors[error as FormError] ?? error);
   return (
     <div className={className}>
