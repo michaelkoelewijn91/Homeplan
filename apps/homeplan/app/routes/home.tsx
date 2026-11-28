@@ -8,7 +8,7 @@ import { BrandLogo } from "~/components/planner/BrandLogo";
 import { ChevronLeftIcon, ChevronRightIcon } from "~/components/planner/icons";
 import { LiveEstimate } from "~/components/planner/LiveEstimate";
 import { LocaleSwitch } from "~/components/planner/LocaleSwitch";
-import { LookupProvider, useAddressChecked } from "~/components/planner/lookup-context";
+import { LookupProvider, useAddressChecked, useFoundHome } from "~/components/planner/lookup-context";
 import { StepNav } from "~/components/planner/StepNav";
 import { ActionsStep } from "~/components/planner/steps/ActionsStep";
 import { AddressStep } from "~/components/planner/steps/AddressStep";
@@ -135,18 +135,18 @@ export default function Home() {
       </div>
 
       <main className="grid w-full flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)] lg:grid-rows-[auto_1fr] px-4 pt-6 pb-12 sm:px-[clamp(16px,4vw,48px)]">
-        <div className="lg:col-start-2 lg:row-start-1 print:hidden">
-          <HouseViewer
-            step={allSteps.findIndex((s) => s.id === current.id)}
-            position={step + 1}
-            label={t.steps[current.id]}
-            input={houseInput}
-            focus={focusPart}
-          />
-        </div>
-
         <FormProvider {...form}>
           <LookupProvider>
+            <div className="lg:col-start-2 lg:row-start-1 print:hidden">
+              <PlannerHouse
+                step={allSteps.findIndex((s) => s.id === current.id)}
+                position={step + 1}
+                label={t.steps[current.id]}
+                input={houseInput}
+                focus={focusPart}
+              />
+            </div>
+
             <form
               noValidate
               onSubmit={(event) => {
@@ -177,15 +177,21 @@ export default function Home() {
                 />
               </div>
             </form>
+
+            <LiveEstimate plan={plan} stepId={current.id} />
           </LookupProvider>
         </FormProvider>
-
-        <LiveEstimate plan={plan} stepId={current.id} />
       </main>
 
       <SiteFooter />
     </div>
   );
+}
+
+/** The 3D house, with the bouwlagen of the found home so it gets the real number of storeys. */
+function PlannerHouse(props: Omit<React.ComponentProps<typeof HouseViewer>, "floors">) {
+  const found = useFoundHome();
+  return <HouseViewer {...props} floors={found?.floors} />;
 }
 
 /** "Verder" button; on the address step it waits until "Zoek mijn woning" finished for the current address. */

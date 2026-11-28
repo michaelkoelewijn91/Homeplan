@@ -45,6 +45,15 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 - **Street** (`buildStreet()`): pavement and road along `z ∈ [11.5, 18.8]`, 120 m long so the fog hides the ends, with white lamp posts.
 - **Apartment** (`buildApartment()`): when `type === "apartment"` the house (`houseRoot`, incl. panels, battery, heat pump, charger) pops out and a 4-storey portiekflat (`apartmentRoot`, `AW = 7.2`, `FH = 2.9`, flat roof with parapet, balconies) pops in. The user's flat (`MY_FLOOR`) balcony pulses on step 0. Camera overrides live in `apartmentPresets`. Shared helpers: `this.facade(openings, w, h, parent)` and `this.sideWalls(w, d, h, ridge, parent)`.
 
+## Roof shape and storeys (3DBAG)
+
+- `HouseState` carries `roofKind` (form field, prefilled by the address lookup from the 3DBAG `roofType`) and `floors` (3DBAG `b3_bouwlagen`, passed by `PlannerHouse` in `routes/home.tsx` from `useFoundHome()`, so it is only set while the found address is in the form).
+- `buildHouse()` returns `{ back, pitched, flat }`. Both roofs are `roofGroup()`s (inner group in house coordinates, outer group pops around the wall top). Gable triangles, ridge, gutters and the twin's chimney sit in `pitched`; the parapet, coping and deck in `flat`. The twin follows the same toggle; terraced neighbours swap their roof prism for a parapet band (`neighbourRoofs`).
+- `roofKind === "flat"` (not apartments) shows the flat roof; `"mixed"` stays pitched.
+- `extraStoreys()`: one extra storey (`STOREY` = 2.8 m) when `floors` ≥ 4 on a pitched roof (3DBAG counts the attic) or ≥ 3 on a flat one. Groups in `this.uppers` grow in (`scale.y`), groups in `this.lifted` (roofs, the detached attic window, neighbour roofs) rise by `extra * STOREY`; the terraced neighbours get the storey too. `presetPosition()` frames higher and further out when the storey is there.
+- Flat roof solar: `flatPanelPops` (3 × `FLAT_ROWS` = 18, tilted `FLAT_TILT` to the south, front row first) instead of `panelPops`; the solar step uses `flatSolarPreset` (looks down over the parapet) and never `backSolarPreset`.
+- Not modelled: bungalows (1 bouwlaag) and more than one extra storey.
+
 ## Adding a new part (pattern)
 
 1. Add a `build<Part>()` method and call it in the constructor (after `buildHouse()` if it attaches to `this.backFacade`).
