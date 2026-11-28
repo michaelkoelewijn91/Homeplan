@@ -32,8 +32,9 @@ AddressCheck.tsx ──useFetcher.load──▶ /api/address (resource route) �
 | File | Role |
 | --- | --- |
 | `app/lib/address-lookup.ts` | Shared types (`AddressQuery`, `AddressResult` union) + `addressLookupPath()`. Safe to import on the client |
-| `app/lib/address-lookup.server.ts` | All PDOK and LV WOZ calls (`getJson()`, `wozFor()`), field mapping, in-memory cache (24 h, max 500 addresses) |
-| `app/lib/home-type.ts` (+ `.test.ts`) | Pure geometry: `touches()`, `classifyHomeType()` |
+| `app/lib/address-lookup.server.ts` | All PDOK, LV WOZ, 3DBAG and EP-Online calls (`wozFor()`, `bag3dFor()`, `labelFor()`), field mapping, in-memory cache (24 h, max 500 addresses) |
+| `packages/pdok/src/` (`@sustainability/pdok`, shared with Ecoscope) | Endpoints (`endpoints.ts`, incl. the CBS edition `cbsYear`), `getJson()` (`http.ts`), `isResidential`, `gonePand`/`goneVbo`, `roofShapes` (3DBAG `b3_dak_type`) and `latestWoz()` (`bag.ts`) |
+| `packages/model/src/home-type.ts` (+ `.test.ts`, shared with Ecoscope) | Pure geometry: `touches()`, `classifyHomeTypes()` (batch), `classifyHomeType()` |
 | `app/lib/roof.ts` (+ `.test.ts`) | Pure geometry: `faceOf()` (Newell normal → area, tilt, azimuth), `solarRoof()`, `maxPanelsFor()`. Safe on the client |
 | `app/lib/build-period.ts` (+ `.test.ts`) | Static bouwperiode table + verbeterpunten by build year (our own copy) |
 | `app/components/planner/HouseFacts.tsx` | `RoofFacts` (bouwlagen, daktype, zon-op-dak; top of the **solar settings** in `MeasureSettings`) and `BuildPeriodCard` (`confirm` step, follows the `year` field, so it also works without a lookup or in the static export) |
@@ -48,8 +49,8 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
 
 - **Id**: the Locatieserver `fl` also asks for `nummeraanduiding_id` (the WOZ API is keyed on the nummeraanduiding, not the verblijfsobject).
 - **Parallel**: `lookup()` starts `const woz = wozFor(match.nummeraanduiding_id)` right after the address match, before the BAG calls, and only awaits it at the end (`{ ...result, ...(await woz) }`, on both return paths of a `found` result). For `not-residential` the promise is just dropped.
-- **Never rejects**: `wozFor()` catches every error (timeout, 404, 406, bad JSON), logs `WOZ lookup failed` and returns `undefined`. So WOZ never turns a result into `error` and the BAG fields still come through.
-- **`getJson(url, params, { timeout, accept })`**: the defaults are `timeoutMs` (8 s) and `application/geo+json` for PDOK. `wozFor()` passes `wozTimeoutMs` (3 s) and `application/json`.
+- **Never rejects**: `latestWoz()` (in `@sustainability/pdok`, used by `wozFor()`) catches every error (timeout, 404, 406, bad JSON), logs `WOZ lookup failed` and returns `undefined`. So WOZ never turns a result into `error` and the BAG fields still come through.
+- **`getJson(url, params, { timeout, accept })`** (`@sustainability/pdok`): the defaults are 8 s and `application/json`. Homeplan passes `geo` (`application/geo+json`) for its BAG and Locatieserver calls; `wozFor()` passes `wozTimeoutMs` (3 s) and `application/json`.
 - **Value**: drop entries without `vastgesteldeWaarde`, sort by `peildatum` descending (ISO strings, so `localeCompare` works), take the first, and clamp it to the `woz` bounds of `homePlanSchema` (50.000–5.000.000).
 - **UI**: `euro` (`Intl.NumberFormat` nl-NL EUR, no decimals) and `peildatum` (`Intl.DateTimeFormat` nl-NL, `timeZone: "UTC"` so 2025-01-01 never shifts to 31-12) format the note. The note says "gevonden in het Kadaster en het WOZ-loket" only when `woz` is present.
 - **Cache caveat**: the 24 h cache stores the whole result, so a WOZ call that failed temporarily leaves that address without WOZ until the entry expires or the server restarts.

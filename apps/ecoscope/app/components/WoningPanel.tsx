@@ -2,7 +2,7 @@ import { Accordion, Collapsible, Dialog } from "radix-ui";
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
 
-import { glassTypes, heatingTypes, roofLevels, ventilationTypes, cookingTypes, type ScoreStatus } from "@sustainability/model";
+import { glassTypes, heatingTypes, roofLevels, ventilationTypes, cookingTypes, energyLabels, type EnergyLabel, type ScoreStatus } from "@sustainability/model";
 
 import {
   energieVoor,
@@ -13,7 +13,6 @@ import {
   type Energie,
   type EnergieStand,
 } from "~/lib/energie";
-import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
 import { dakTypeLabels, woningTypeLabels } from "~/lib/filters";
 import { pandDetailPath, wozSummary, type PandDetail, type PandDetailResult } from "~/lib/pand-detail";
 import { nl, useTenant } from "~/tenants/context";
@@ -425,7 +424,7 @@ function standRows(stand: EnergieStand): [string, React.ReactNode][] {
   ];
 }
 
-function LabelBadge({ label }: { label: EnergieLabel }) {
+function LabelBadge({ label }: { label: EnergyLabel }) {
   return (
     <span className={`inline-flex h-6 min-w-7 items-center justify-center rounded-[6px] border px-1.5 font-display text-[13px] font-bold ${labelFill[label]}`}>
       {label}
@@ -490,7 +489,7 @@ function Id({ id, note }: { id: string; note?: string | null }) {
 
 /** The energielabel: registered (with the spread over the woningen of an apartment building) or estimated. */
 function LabelFact({ pand }: { pand: SelectedPand }) {
-  const registered = energieLabels.filter((label) => pand.labels[label]);
+  const registered = energyLabels.filter((label) => pand.labels[label]);
   const total = registered.reduce((sum, label) => sum + pand.labels[label]!, 0);
   const note = pand.labelGeschat
     ? "Geschat op bouwjaar"

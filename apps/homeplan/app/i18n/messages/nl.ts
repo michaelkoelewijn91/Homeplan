@@ -1,4 +1,4 @@
-import type { InsulationLevel, FormError, HomeType, Orientation, StepId } from "@sustainability/model";
+import { buildingNames, heatPumpNames, measureNames, type FormError, type HomeType, type Orientation, type StepId } from "@sustainability/model";
 
 import type { BuildPeriodId } from "~/lib/build-period";
 import type { RoofType } from "~/lib/address-lookup";
@@ -96,47 +96,30 @@ export const nl = {
   } satisfies Record<RoofType, string>,
 
   building: {
-    insulation: {
-      none: "Geen isolatie",
-      limited: "Beperkte isolatie",
-      fair: "Redelijke isolatie",
-      good: "Goede isolatie",
-      excellent: "Zeer goede isolatie",
-      absent: "Niet aanwezig",
-    } satisfies Record<InsulationLevel | "absent", string>,
-    glass: { single: "Enkel glas", double: "Dubbel glas", hrpp: "HR++ glas", triple: "Triple glas" },
-    heating: { boiler: "Cv-ketel op gas", hybrid: "Hybride warmtepomp", heatPump: "Volledige warmtepomp" },
-    ventilation: {
-      natural: "Natuurlijke ventilatie",
-      mechanical: "Mechanische afzuiging",
-      demand: "Vraaggestuurd (CO₂)",
-      balanced: "Balansventilatie met wtw",
-      decentral: "Decentrale balansventilatie",
-    },
-    cooking: { gas: "Koken op gas", electric: "Elektrisch of keramisch", induction: "Inductie" },
+    ...buildingNames.nl,
     showerRecovery: { no: "Geen douche-wtw", yes: "Douche-wtw aanwezig" },
   },
 
   measures: {
-    facade: { name: "Gevelisolatie", sub: "Spouw vullen of gevel isoleren" },
-    floor: { name: "Vloerisolatie", sub: "Isolatie onder de begane grond" },
-    flatRoof: { name: "Plat dak isoleren", sub: "Isolatie op de dakbedekking" },
-    pitchedRoof: { name: "Schuin dak isoleren", sub: "Isolatie aan de binnenkant" },
-    glazing: { name: "HR++ glas", sub: "Enkel en dubbel glas vervangen" },
-    airSealing: { name: "Kieren dichten", sub: "Minder tocht langs ramen, deuren en naden" },
-    ventilation: { name: "Vraaggestuurde ventilatie", sub: "Ventileert op basis van CO₂" },
-    showerRecovery: { name: "Douche-wtw", sub: "Hergebruikt warmte van douchewater" },
-    solarBoiler: { name: "Zonneboiler", sub: "Verwarmt je tapwater met de zon" },
-    induction: { name: "Inductie koken", sub: "Koken zonder gas" },
-    hp: { name: "Warmtepomp", sub: "Hybride of volledig elektrisch" },
-    lowTemp: { name: "Lage-temperatuurverwarming", sub: "Grotere radiatoren of vloerverwarming" },
-    solar: { name: "Zonnepanelen", sub: "Wek je eigen stroom op" },
-    battery: { name: "Thuisbatterij", sub: "Bewaar zonnestroom voor later" },
-    ev: { name: "Laadpaal", sub: "Laad je elektrische auto thuis" },
+    facade: { name: measureNames.nl.facade, sub: "Spouw vullen of gevel isoleren" },
+    floor: { name: measureNames.nl.floor, sub: "Isolatie onder de begane grond" },
+    flatRoof: { name: measureNames.nl.flatRoof, sub: "Isolatie op de dakbedekking" },
+    pitchedRoof: { name: measureNames.nl.pitchedRoof, sub: "Isolatie aan de binnenkant" },
+    glazing: { name: measureNames.nl.glazing, sub: "Enkel en dubbel glas vervangen" },
+    airSealing: { name: measureNames.nl.airSealing, sub: "Minder tocht langs ramen, deuren en naden" },
+    ventilation: { name: measureNames.nl.ventilation, sub: "Ventileert op basis van CO₂" },
+    showerRecovery: { name: measureNames.nl.showerRecovery, sub: "Hergebruikt warmte van douchewater" },
+    solarBoiler: { name: measureNames.nl.solarBoiler, sub: "Verwarmt je tapwater met de zon" },
+    induction: { name: measureNames.nl.induction, sub: "Koken zonder gas" },
+    hp: { name: measureNames.nl.hp, sub: "Hybride of volledig elektrisch" },
+    lowTemp: { name: measureNames.nl.lowTemp, sub: "Grotere radiatoren of vloerverwarming" },
+    solar: { name: measureNames.nl.solar, sub: "Wek je eigen stroom op" },
+    battery: { name: measureNames.nl.battery, sub: "Bewaar zonnestroom voor later" },
+    ev: { name: measureNames.nl.ev, sub: "Laad je elektrische auto thuis" },
   },
 
   /** Name of the heat pump measure once its type is known. */
-  heatPumpNames: { hybrid: "Hybride warmtepomp", full: "Volledig elektrische warmtepomp" },
+  heatPumpNames: heatPumpNames.nl,
 
   measureVariants: {
     facade: {

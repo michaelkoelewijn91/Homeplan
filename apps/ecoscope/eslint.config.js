@@ -20,4 +20,21 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Whitelabel: UI colours come from theme tokens (app/app.css), never raw hex in class names (as Homeplan).
+    files: ["app/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Literal[value=/\\[#[0-9a-fA-F]{3,8}\\]|rgba\\(/]",
+          message: "Use a theme token (app/app.css) instead of a hardcoded colour.",
+        },
+        {
+          selector: "TemplateElement[value.raw=/\\[#[0-9a-fA-F]{3,8}\\]|rgba\\(/]",
+          message: "Use a theme token (app/app.css) instead of a hardcoded colour.",
+        },
+      ],
+    },
+  },
 );

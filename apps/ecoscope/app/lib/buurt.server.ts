@@ -1,10 +1,10 @@
+import { cbsItems, getJson } from "@sustainability/pdok";
 import type { MultiPolygon, Polygon } from "geojson";
 
 import { containsPoint, type Buurt } from "./buurt";
-import { getJson } from "./pdok.server";
 
-// Which buurt lies at a point: CBS Wijken en Buurten on PDOK (same edition as the wijk in address-lookup.server.ts).
-const buurtenApi = "https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/buurten/items";
+// Which buurt lies at a point: CBS Wijken en Buurten on PDOK (the edition is set in @sustainability/pdok).
+const buurtenApi = cbsItems("buurten");
 // Its key figures: CBS StatLine OData, "Kerncijfers wijken en buurten". Bump the tables (and the keys: CBS numbers
 // them per table) when a newer year has the figures filled in.
 const kerncijfers = { table: "85984NED", jaar: 2024 };
@@ -59,7 +59,7 @@ async function row(table: string, code: string, select: string[]): Promise<Row |
   const answer = await getJson<{ value: Row[] }>(
     odata(table),
     { $filter: `WijkenEnBuurten eq '${code}'`, $select: ["WijkenEnBuurten", ...select].join(",") },
-    timeout,
+    { timeout },
   );
   return answer.value[0] ?? null;
 }
@@ -114,7 +114,7 @@ async function buurtAt(point: [number, number], gemeentecode: string | null) {
   const answer = await getJson<{ features: BuurtFeature[] }>(
     buurtenApi,
     { f: "json", bbox: [lon - nudge, lat - nudge, lon + nudge, lat + nudge].join(","), limit: "10" },
-    timeout,
+    { timeout },
   );
   const feature = answer.features.find(({ geometry }) => {
     if (!geometry) return false;

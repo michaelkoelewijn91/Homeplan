@@ -1,3 +1,5 @@
+import { buildingNames, heatPumpNames, measureNames } from "@sustainability/model";
+
 import type { Messages } from "./nl";
 
 /** English UI text. Same shape as `nl.ts`; a missing or extra key fails `pnpm typecheck`. */
@@ -90,46 +92,29 @@ export const en: Messages = {
   },
 
   building: {
-    insulation: {
-      none: "No insulation",
-      limited: "Limited insulation",
-      fair: "Fair insulation",
-      good: "Good insulation",
-      excellent: "Very good insulation",
-      absent: "Not present",
-    },
-    glass: { single: "Single glazing", double: "Double glazing", hrpp: "HR++ glazing", triple: "Triple glazing" },
-    heating: { boiler: "Gas boiler", hybrid: "Hybrid heat pump", heatPump: "Full heat pump" },
-    ventilation: {
-      natural: "Natural ventilation",
-      mechanical: "Mechanical extraction",
-      demand: "Demand-controlled (CO₂)",
-      balanced: "Balanced ventilation with heat recovery",
-      decentral: "Decentralised balanced ventilation",
-    },
-    cooking: { gas: "Gas cooking", electric: "Electric or ceramic", induction: "Induction" },
+    ...buildingNames.en,
     showerRecovery: { no: "No shower heat recovery", yes: "Shower heat recovery present" },
   },
 
   measures: {
-    facade: { name: "Wall insulation", sub: "Fill the cavity or insulate the walls" },
-    floor: { name: "Floor insulation", sub: "Insulation under the ground floor" },
-    flatRoof: { name: "Flat roof insulation", sub: "Insulation on top of the roofing" },
-    pitchedRoof: { name: "Pitched roof insulation", sub: "Insulation on the inside" },
-    glazing: { name: "HR++ glazing", sub: "Replace single and double glazing" },
-    airSealing: { name: "Draught-proofing", sub: "Fewer draughts around windows, doors and joints" },
-    ventilation: { name: "Demand-controlled ventilation", sub: "Ventilates based on CO₂" },
-    showerRecovery: { name: "Shower heat recovery", sub: "Reuses heat from shower water" },
-    solarBoiler: { name: "Solar water heater", sub: "Heats your tap water with the sun" },
-    induction: { name: "Induction cooking", sub: "Cooking without gas" },
-    hp: { name: "Heat pump", sub: "Hybrid or all-electric" },
-    lowTemp: { name: "Low-temperature heating", sub: "Larger radiators or underfloor heating" },
-    solar: { name: "Solar panels", sub: "Generate your own electricity" },
-    battery: { name: "Home battery", sub: "Store solar power for later" },
-    ev: { name: "Charging point", sub: "Charge your electric car at home" },
+    facade: { name: measureNames.en.facade, sub: "Fill the cavity or insulate the walls" },
+    floor: { name: measureNames.en.floor, sub: "Insulation under the ground floor" },
+    flatRoof: { name: measureNames.en.flatRoof, sub: "Insulation on top of the roofing" },
+    pitchedRoof: { name: measureNames.en.pitchedRoof, sub: "Insulation on the inside" },
+    glazing: { name: measureNames.en.glazing, sub: "Replace single and double glazing" },
+    airSealing: { name: measureNames.en.airSealing, sub: "Fewer draughts around windows, doors and joints" },
+    ventilation: { name: measureNames.en.ventilation, sub: "Ventilates based on CO₂" },
+    showerRecovery: { name: measureNames.en.showerRecovery, sub: "Reuses heat from shower water" },
+    solarBoiler: { name: measureNames.en.solarBoiler, sub: "Heats your tap water with the sun" },
+    induction: { name: measureNames.en.induction, sub: "Cooking without gas" },
+    hp: { name: measureNames.en.hp, sub: "Hybrid or all-electric" },
+    lowTemp: { name: measureNames.en.lowTemp, sub: "Larger radiators or underfloor heating" },
+    solar: { name: measureNames.en.solar, sub: "Generate your own electricity" },
+    battery: { name: measureNames.en.battery, sub: "Store solar power for later" },
+    ev: { name: measureNames.en.ev, sub: "Charge your electric car at home" },
   },
 
-  heatPumpNames: { hybrid: "Hybrid heat pump", full: "All-electric heat pump" },
+  heatPumpNames: heatPumpNames.en,
 
   measureVariants: {
     facade: {

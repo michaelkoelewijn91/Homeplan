@@ -1,10 +1,10 @@
 import type { EnergyLabel, HomeType } from "@sustainability/model";
+import type { RoofShape } from "@sustainability/pdok";
 
 import type { SolarRoof } from "./roof";
 
 /** Roof shapes from the 3DBAG; labels in `t.roofTypes`. */
-export const roofTypes = ["slanted", "flat", "multiple flat"] as const;
-export type RoofType = (typeof roofTypes)[number];
+export type RoofType = RoofShape;
 
 export type AddressQuery = { postcode: string; houseNumber: string; houseNumberAddition: string };
 

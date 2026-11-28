@@ -1,11 +1,9 @@
+import { energyLabels, type EnergyLabel } from "@sustainability/model/calculation";
 import { defaultHomes, periodFor } from "@sustainability/model/homes";
 
-/** Energielabel classes under NTA 8800 (the method since 2021, as EP-Online registers them), best first. */
-export const energieLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
-export type EnergieLabel = (typeof energieLabels)[number];
 
 /** Registered labels of a pand: how many of its woningen have each class. */
-export type LabelCounts = Partial<Record<EnergieLabel, number>>;
+export type LabelCounts = Partial<Record<EnergyLabel, number>>;
 
 /** Registered labels of a pand and the year the newest of them was registered (null in KV from before 2026-11). */
 export type PandLabels = { counts: LabelCounts; jaar: number | null };
@@ -23,17 +21,17 @@ export function readLabels(raw: Record<string, PandLabels | LabelCounts>): Label
 /** KV key of one tenant's labels. */
 export const labelsKey = (slug: string) => `labels:${slug}`;
 
-/** An EP-Online `Energieklasse` as one of `energieLabels`. Since NTA 8800:2025 there is A+++++; it counts as A++++. */
-export function toEnergieLabel(raw: string): EnergieLabel | null {
+/** An EP-Online `Energieklasse` as one of `energyLabels`. Since NTA 8800:2025 there is A+++++; it counts as A++++. */
+export function toEnergieLabel(raw: string): EnergyLabel | null {
   const value = raw.trim().toUpperCase();
   if (/^A\+{5,}$/.test(value)) return "A++++";
-  return (energieLabels as readonly string[]).includes(value) ? (value as EnergieLabel) : null;
+  return (energyLabels as readonly string[]).includes(value) ? (value as EnergyLabel) : null;
 }
 
 /** The class most woningen in the pand have; on a tie the worse one, so a pand never looks better than it is. */
-export function dominantLabel(counts: LabelCounts): EnergieLabel | null {
-  let best: EnergieLabel | null = null;
-  for (const label of energieLabels) {
+export function dominantLabel(counts: LabelCounts): EnergyLabel | null {
+  let best: EnergyLabel | null = null;
+  for (const label of energyLabels) {
     const count = counts[label] ?? 0;
     if (count > 0 && count >= (best ? counts[best]! : 0)) best = label;
   }
@@ -41,7 +39,7 @@ export function dominantLabel(counts: LabelCounts): EnergieLabel | null {
 }
 
 /** Typical label for a bouwjaar: the planner's build period table (`@sustainability/model`, homes.ts). */
-export function estimateLabel(bouwjaar: number | null): EnergieLabel | null {
+export function estimateLabel(bouwjaar: number | null): EnergyLabel | null {
   if (bouwjaar === null) return null;
   return periodFor(defaultHomes, bouwjaar).label;
 }

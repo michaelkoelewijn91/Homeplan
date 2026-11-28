@@ -1,8 +1,7 @@
-import { glassTypes, roofLevels, type MeasureKey, type PlanModel, type ScoreStatus } from "@sustainability/model";
+import { energyLabels, glassTypes, roofLevels, type EnergyLabel, type MeasureKey, type PlanModel, type ScoreStatus } from "@sustainability/model";
 import type { Localized } from "@sustainability/tenants";
 
 import { energieVoor, maatregelNamen, staatNamen, type Bouwdelen, type Energie } from "./energie";
-import { energieLabels, type EnergieLabel } from "./energielabel";
 import { woningTypeLabels } from "./filters";
 import { woningTypes, type Pand } from "./panden";
 
@@ -12,7 +11,7 @@ import { woningTypes, type Pand } from "./panden";
  */
 
 type Woning = Omit<Pand, "geometry">;
-export type Telling = { naam: string; aantal: number }[];
+type Telling = { naam: string; aantal: number }[];
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
@@ -51,7 +50,7 @@ function groepen(panden: Woning[], value: (pand: Woning) => number | null, group
   return unknown ? [...rows, { naam: onbekend, aantal: unknown }] : rows;
 }
 
-export type Kenmerken = {
+type Kenmerken = {
   woningen: number;
   panden: number;
   /** The bouwjaar most woningen have (the earliest on a tie). */
@@ -87,9 +86,9 @@ export function kenmerken(panden: Woning[]): Kenmerken {
   };
 }
 
-export type LabelVerdeling = {
+type LabelVerdeling = {
   /** Woningen per label: registered at EP-Online, or estimated from the bouwjaar. */
-  labels: { label: EnergieLabel; geregistreerd: number; geschat: number }[];
+  labels: { label: EnergyLabel; geregistreerd: number; geschat: number }[];
   /** Woningen with neither (no registration and no bouwjaar, or the unregistered rest of an apartment building). */
   zonder: number;
   /** Registered woningen per year of their pand's newest registration. */
@@ -97,8 +96,8 @@ export type LabelVerdeling = {
 };
 
 export function labelVerdeling(panden: Woning[]): LabelVerdeling {
-  const rows = energieLabels.map((label) => ({ label, geregistreerd: 0, geschat: 0 }));
-  const row = (label: EnergieLabel) => rows[energieLabels.indexOf(label)];
+  const rows = energyLabels.map((label) => ({ label, geregistreerd: 0, geschat: 0 }));
+  const row = (label: EnergyLabel) => rows[energyLabels.indexOf(label)];
   const perJaar = new Map<number, number>();
   let zonder = 0;
   for (const pand of panden) {
@@ -106,8 +105,8 @@ export function labelVerdeling(panden: Woning[]): LabelVerdeling {
       row(pand.label).geschat += pand.woningen;
       continue;
     }
-    const registered = sum(energieLabels.map((label) => pand.labels[label] ?? 0));
-    for (const label of energieLabels) row(label).geregistreerd += pand.labels[label] ?? 0;
+    const registered = sum(energyLabels.map((label) => pand.labels[label] ?? 0));
+    for (const label of energyLabels) row(label).geregistreerd += pand.labels[label] ?? 0;
     zonder += Math.max(0, pand.woningen - registered);
     if (registered && pand.labelJaar) perJaar.set(pand.labelJaar, (perJaar.get(pand.labelJaar) ?? 0) + registered);
   }
@@ -116,8 +115,8 @@ export function labelVerdeling(panden: Woning[]): LabelVerdeling {
 }
 
 /** Yearly totals over the woningen (gas m³, stroom kWh, CO₂ kg) and the mean EP2 (kWh/m²) per woning. */
-export type Totalen = { gas: number; stroom: number; co2: number; ep2: number };
-export type Staat = { key: string; naam: string; status: ScoreStatus; aantal: number };
+type Totalen = { gas: number; stroom: number; co2: number; ep2: number };
+type Staat = { key: string; naam: string; status: ScoreStatus; aantal: number };
 export type BouwdeelOverzicht = {
   naam: string;
   /** Woningen per state, worst first; only states that occur. */
@@ -127,7 +126,7 @@ export type BouwdeelOverzicht = {
   /** Of those, matig or slecht geïsoleerd (status poor or fair). */
   matig: number;
 };
-export type MaatregelKosten = { key: MeasureKey; naam: string; aankoop: number };
+type MaatregelKosten = { key: MeasureKey; naam: string; aankoop: number };
 export type ScenarioOverzicht = {
   id: string;
   naam: Localized;
@@ -146,9 +145,9 @@ export type ScenarioOverzicht = {
   nu: Totalen;
   na: Totalen;
   /** Woningen per label after the package. */
-  labels: { label: EnergieLabel; aantal: number }[];
+  labels: { label: EnergyLabel; aantal: number }[];
 };
-export type EnergieOverzicht = {
+type EnergieOverzicht = {
   /** Woningen the model could compute (it needs a bouwjaar and an oppervlakte). */
   berekend: number;
   /** Woningen it could not. */
@@ -243,7 +242,7 @@ export function energieOverzicht(panden: Woning[], model: PlanModel): EnergieOve
       labels: [],
     };
     const perMaatregel = new Map<MeasureKey, number>();
-    const labels = new Map<EnergieLabel, number>();
+    const labels = new Map<EnergyLabel, number>();
     for (const { energie, w } of berekend) {
       const scenario = energie.scenarios.find((s) => s.id === pakket.id);
       const improves = !!scenario && scenario.besparing >= minBesparing;
@@ -270,7 +269,7 @@ export function energieOverzicht(panden: Woning[], model: PlanModel): EnergieOve
     result.perMaatregel = [...perMaatregel]
       .filter(([, aankoop]) => aankoop > 0)
       .map(([key, aankoop]) => ({ key, naam: maatregelNamen[key], aankoop }));
-    result.labels = energieLabels.filter((label) => labels.get(label)).map((label) => ({ label, aantal: labels.get(label)! }));
+    result.labels = energyLabels.filter((label) => labels.get(label)).map((label) => ({ label, aantal: labels.get(label)! }));
     return result;
   });
 

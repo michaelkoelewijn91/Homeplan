@@ -1,4 +1,4 @@
-import { energieLabels, type EnergieLabel } from "~/lib/energielabel";
+import { energyLabels, type EnergyLabel } from "@sustainability/model";
 import { dakTypes, woningTypes, type DakType, type Pand, type WoningType } from "~/lib/panden";
 
 export { dakTypes, woningTypes, type DakType, type WoningType };
@@ -14,14 +14,14 @@ export const woningTypeLabels: Record<WoningType, string> = {
 export const dakTypeLabels: Record<DakType, string> = { plat: "Plat", schuin: "Schuin" };
 
 /** Bouwlagen per option; the last one is that many or more. */
-export const bouwlagenOptions = ["1", "2", "3", "4+"] as const;
-export type Bouwlagen = (typeof bouwlagenOptions)[number];
+const bouwlagenOptions = ["1", "2", "3", "4+"] as const;
+type Bouwlagen = (typeof bouwlagenOptions)[number];
 const bouwlagenOption = (bouwlagen: number): Bouwlagen => (bouwlagen >= 4 ? "4+" : (String(bouwlagen) as Bouwlagen));
 
-export { energieLabels, type EnergieLabel };
+export { energyLabels, type EnergyLabel };
 
 export const zonnepanelenOptions = ["alle", "met", "zonder"] as const;
-export type Zonnepanelen = (typeof zonnepanelenOptions)[number];
+type Zonnepanelen = (typeof zonnepanelenOptions)[number];
 
 /** What the filter panel sets. Ranges stay the typed text; empty means no limit. */
 export type Filters = {
@@ -35,7 +35,7 @@ export type Filters = {
   /** Whole metres, ground to the highest roof point. */
   hoogteVan: string;
   hoogteTot: string;
-  labels: EnergieLabel[];
+  labels: EnergyLabel[];
   /** Year the (newest) label was registered; set, it keeps only registered labels. */
   labelJaarVan: string;
   labelJaarTot: string;
@@ -55,7 +55,7 @@ export const defaultFilters: Filters = {
   daken: [...dakTypes],
   hoogteVan: "",
   hoogteTot: "",
-  labels: [...energieLabels],
+  labels: [...energyLabels],
   labelJaarVan: "",
   labelJaarTot: "",
   geschat: true,
@@ -92,7 +92,7 @@ export function matches(pand: Filterable, filters: Filters): boolean {
     inSet(pand.bouwlagen === null ? null : bouwlagenOption(pand.bouwlagen), filters.bouwlagen, bouwlagenOptions) &&
     inSet(pand.dak, filters.daken, dakTypes) &&
     inRange(pand.hoogte, whole(filters.hoogteVan), whole(filters.hoogteTot)) &&
-    inSet(pand.label, filters.labels, energieLabels) &&
+    inSet(pand.label, filters.labels, energyLabels) &&
     inRange(pand.labelJaar, year(filters.labelJaarVan), year(filters.labelJaarTot)) &&
     (filters.geschat || (pand.label !== null && !pand.labelGeschat))
   );
@@ -110,7 +110,7 @@ export function activeCounts(filters: Filters) {
       Number(filters.daken.length < dakTypes.length) +
       Number(whole(filters.hoogteVan) !== null || whole(filters.hoogteTot) !== null),
     energie:
-      Number(filters.labels.length < energieLabels.length) +
+      Number(filters.labels.length < energyLabels.length) +
       Number(year(filters.labelJaarVan) !== null || year(filters.labelJaarTot) !== null) +
       Number(!filters.geschat) +
       Number(filters.zonnepanelen !== "alle"),
@@ -127,7 +127,7 @@ export type Available = {
   bouwlagen: Bouwlagen[];
   daken: DakType[];
   hoogte: Bounds | null;
-  labels: EnergieLabel[];
+  labels: EnergyLabel[];
   labelJaar: Bounds | null;
   /** Some woning has an estimated label, so "Ook geschatte labels" changes something. */
   geschat: boolean;
@@ -160,7 +160,7 @@ export function availableFilters(panden: Iterable<Filterable>): Available {
     bouwlagen: present(bouwlagenOptions, list.map((pand) => (pand.bouwlagen === null ? null : bouwlagenOption(pand.bouwlagen)))),
     daken: present(dakTypes, list.map((pand) => pand.dak)),
     hoogte: boundsOf(list.map((pand) => pand.hoogte), 1),
-    labels: present(energieLabels, list.map((pand) => pand.label)),
+    labels: present(energyLabels, list.map((pand) => pand.label)),
     labelJaar: boundsOf(list.map((pand) => pand.labelJaar), 1),
     geschat: list.some((pand) => pand.label !== null && pand.labelGeschat),
   };

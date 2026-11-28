@@ -57,7 +57,7 @@ routes.ts
 
 - `GET /api/buurt?lon=&lat=` (dev: `&tenant=`) returns a `BuurtResult`. The point is `found.point` (the address, or the centre of the postcode), so a postcode that crosses buurten shows the buurt of that point.
 - Steps:
-  1. PDOK `wijken-en-buurten-2025/ogc/v1/collections/buurten`: a tiny bbox around the point, then `containsPoint()` (ray casting) to find the buurt. Its `gemeentecode` must be `GM<tenant gemeentecode>`; otherwise the answer is `none`.
+  1. PDOK Wijken en Buurten `buurten` (`cbsItems("buurten")`, edition `cbsYear` in `@sustainability/pdok`): a tiny bbox around the point, then `containsPoint()` (ray casting) to find the buurt. Its `gemeentecode` must be `GM<tenant gemeentecode>`; otherwise the answer is `none`.
   2. CBS StatLine OData `85984NED` ("Kerncijfers wijken en buurten 2024") on `WijkenEnBuurten eq '<buurtcode>'`: inwoners, leeftijd, huishoudens, opleiding, arbeidsparticipatie, woningen (voorraad, WOZ, koop/huur), energy (mean stroom levering and gas per woning, % zonnestroom, % aardgasvrij), auto's.
   3. `85618NED` (2023) for `GemiddeldInkomenPerInwoner_81`, because CBS publishes income a year later. If this call fails, `inkomen` is null and the rest still shows.
 - **CBS numbers its OData keys per table** (`AantalInwoners_5`, `GemiddeldInkomenPerInwoner_81`). When moving to a newer table, look the keys up again with `https://opendata.cbs.nl/ODataApi/odata/<table>/DataProperties` and update `keys` / `inkomenTable`. The rest of the PDOK data is still the 2025 edition.

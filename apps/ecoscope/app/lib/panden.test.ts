@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bboxAround, classify } from "./panden";
-import { heightOf, isResidential } from "./panden.server";
+import { heightOf } from "./panden.server";
 
 describe("bboxAround", () => {
   // Two addresses at 2742GC (Waddinxveen).
@@ -20,15 +20,6 @@ describe("bboxAround", () => {
   it("works for one point", () => {
     const [west, south, east, north] = bboxAround([points[0]], 0);
     expect([west, south, east, north]).toEqual([4.64355, 52.05464, 4.64355, 52.05464]);
-  });
-});
-
-describe("isResidential", () => {
-  it("needs woonfunctie in the gebruiksdoel", () => {
-    expect(isResidential("woonfunctie")).toBe(true);
-    expect(isResidential("winkelfunctie,woonfunctie")).toBe(true);
-    expect(isResidential("kantoorfunctie")).toBe(false);
-    expect(isResidential(null)).toBe(false);
   });
 });
 

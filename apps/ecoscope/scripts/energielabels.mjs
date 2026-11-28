@@ -16,9 +16,6 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { runnerImport } from "vite";
 
-const epOnline = "https://public.ep-online.nl/api/v5";
-const gemeentenApi = "https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/gemeenten/items";
-const bagWfs = "https://service.pdok.nl/lv/bag/wfs/v2_0";
 const pageSize = 1000;
 /** A gemeente's bbox holds tens of thousands of panden; stop at 200k. */
 const maxPages = 200;
@@ -32,6 +29,8 @@ const slugs = args.filter((arg, i) => !arg.startsWith("--") && i !== fileIndex +
 
 const load = async (path) => (await runnerImport(path, { configFile: false, logLevel: "error" })).module;
 const { municipalities } = await load("../../packages/tenants/src/municipalities/index.ts");
+const { bagWfs, cbsItems, epOnlineApi: epOnline } = await load("../../packages/pdok/src/endpoints.ts");
+const gemeentenApi = cbsItems("gemeenten");
 const { collectLabels, footprintPoint, inPolygon } = await load("./app/lib/energielabel-import.ts");
 const { labelsKey } = await load("./app/lib/energielabel.ts");
 
