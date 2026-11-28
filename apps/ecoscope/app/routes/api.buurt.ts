@@ -1,7 +1,9 @@
+import { rateLimitedHeaders } from "@sustainability/pdok";
 import { data } from "react-router";
 
 import { pointSchema, type BuurtResult } from "~/lib/buurt";
 import { buurtFor } from "~/lib/buurt.server";
+import { tooManyLookups } from "~/lib/rate-limit.server";
 import { gemeentecodeOf } from "~/tenants/gemeente";
 import { resolveTenant } from "~/tenants/resolve.server";
 import type { Route } from "./+types/api.buurt";
@@ -11,6 +13,7 @@ import type { Route } from "./+types/api.buurt";
  * the tenant's gemeente (`none` elsewhere). See `~/lib/buurt`.
  */
 export async function loader({ request }: Route.LoaderArgs) {
+  if (await tooManyLookups(request)) return data<BuurtResult>({ status: "error" }, { status: 429, headers: rateLimitedHeaders });
   const tenant = resolveTenant(request);
   const params = new URL(request.url).searchParams;
   const point = pointSchema.safeParse([params.get("lon"), params.get("lat")]);

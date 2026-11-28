@@ -1,4 +1,4 @@
-import { cbsItems, getJson } from "@sustainability/pdok";
+import { cbsItems, createCache, getJson } from "@sustainability/pdok";
 import type { MultiPolygon, Polygon } from "geojson";
 
 import { containsPoint, type Buurt } from "./buurt";
@@ -125,20 +125,17 @@ async function buurtAt(point: [number, number], gemeentecode: string | null) {
   return { code: feature.properties.buurtcode, naam: feature.properties.buurtnaam };
 }
 
-const cacheTtlMs = 24 * 60 * 60 * 1000;
-const cacheLimit = 300;
-const cache = new Map<string, { at: number; buurt: Buurt | null }>();
+const cache = createCache<Buurt | null>("ecoscope:buurt", { ttl: 24 * 60 * 60, limit: 300 });
 
 /**
  * The CBS key figures of the buurt at `point` (the search's address, or a postcode's centre), only within the
  * gemeente. Null when no buurt lies there. Cached per buurt point for a day. Income comes from an older table; when
  * that call fails, `inkomen` is null and the rest still shows.
  */
-export async function buurtFor(point: [number, number], gemeentecode: string | null): Promise<Buurt | null> {
-  const key = `${gemeentecode ?? "*"}|${point.join(",")}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < cacheTtlMs) return hit.buurt;
+export const buurtFor = (point: [number, number], gemeentecode: string | null): Promise<Buurt | null> =>
+  cache(`${gemeentecode ?? "*"}|${point.join(",")}`, () => fetchBuurt(point, gemeentecode));
 
+async function fetchBuurt(point: [number, number], gemeentecode: string | null): Promise<Buurt | null> {
   const plek = await buurtAt(point, gemeentecode);
   let buurt: Buurt | null = null;
   if (plek) {
@@ -151,7 +148,5 @@ export async function buurtFor(point: [number, number], gemeentecode: string | n
     ]);
     if (figures) buurt = toBuurt(plek.code, plek.naam, figures, cbsNumber(income?.[inkomenTable.key]));
   }
-  if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), buurt });
   return buurt;
 }

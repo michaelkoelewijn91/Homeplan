@@ -11,6 +11,9 @@
   // Registered energielabels per tenant (key `labels:<slug>`), filled monthly by `pnpm energielabels` (README "Energielabels").
   // One namespace for every Worker; bindings are not inherited, so each env repeats it.
   "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }],
+  // Rate limit for the open /api lookups: 120 calls per minute per client IP (per data centre, approximate).
+  // namespace_id is any number unique in the account; bindings are not inherited, so each env repeats it.
+  "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
   "vars": {
     // Apex domain for tenant subdomains: <slug>.<BASE_DOMAIN>. Set this once the domain is on Cloudflare.
     "BASE_DOMAIN": "",
@@ -27,16 +30,19 @@
     "kaag-en-braassem": {
       "name": "ecoscope-kaag-en-braassem",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
     },
     "waddinxveen": {
       "name": "ecoscope-waddinxveen",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
     },
     "zoeterwoude": {
       "name": "ecoscope-zoeterwoude",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
     }
   }

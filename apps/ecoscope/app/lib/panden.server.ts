@@ -1,4 +1,4 @@
-import { bag3dWfs, bagWfs, getJson, gonePand, goneVbo, isResidential, roofShapes } from "@sustainability/pdok";
+import { bag3dWfs, bagWfs, createCache, getJson, gonePand, goneVbo, isResidential, roofShapes } from "@sustainability/pdok";
 import type { MultiPolygon, Point, Polygon } from "geojson";
 
 import { pandLabel, type LabelsByPand } from "./energielabel";
@@ -189,9 +189,8 @@ async function fetchScope(doc: LocatieDoc, gemeentecode: string | null): Promise
   return panden;
 }
 
-const cacheTtlMs = 24 * 60 * 60 * 1000;
-const cacheLimit = 300;
-const cache = new Map<string, { at: number; panden: BagPand[] }>();
+// Null (unknown scope or outside the gemeente) is cheap to find again, so it is not kept.
+const cache = createCache<BagPand[] | null>("ecoscope:panden", { ttl: 24 * 60 * 60, limit: 300, keep: (panden) => panden !== null });
 
 /**
  * The residential BAG panden of a search scope (a Locatieserver adres or postcode id) within the gemeente
@@ -204,15 +203,11 @@ export async function pandenFor(
   gemeentecode: string | null,
   labels: LabelsByPand | Promise<LabelsByPand>,
 ): Promise<Pand[] | null> {
-  const key = `${gemeentecode ?? "*"}|${scope}`;
-  let panden = cache.get(key);
-  if (!panden || Date.now() - panden.at >= cacheTtlMs) {
+  const panden = await cache(`${gemeentecode ?? "*"}|${scope}`, async () => {
     const doc = await locate(scope, gemeentecode);
-    if (!doc) return null;
-    panden = { at: Date.now(), panden: await fetchScope(doc, gemeentecode) };
-    if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-    cache.set(key, panden);
-  }
+    return doc ? fetchScope(doc, gemeentecode) : null;
+  });
+  if (!panden) return null;
   const byPand = await labels;
-  return panden.panden.map((pand) => ({ ...pand, ...pandLabel(byPand[pand.id], pand.bouwjaar) }));
+  return panden.map((pand) => ({ ...pand, ...pandLabel(byPand[pand.id], pand.bouwjaar) }));
 }

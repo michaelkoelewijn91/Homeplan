@@ -1,7 +1,9 @@
+import { rateLimitedHeaders } from "@sustainability/pdok";
 import { data } from "react-router";
 
 import { pandIdSchema, type PandDetailResult } from "~/lib/pand-detail";
 import { pandDetailFor } from "~/lib/pand-detail.server";
+import { tooManyLookups } from "~/lib/rate-limit.server";
 import { gemeentecodeOf } from "~/tenants/gemeente";
 import { resolveTenant } from "~/tenants/resolve.server";
 import type { Route } from "./+types/api.pand";
@@ -11,6 +13,7 @@ import type { Route } from "./+types/api.pand";
  * within the tenant's gemeente (another gemeente's pand is `not-found`). See `~/lib/pand-detail`.
  */
 export async function loader({ request }: Route.LoaderArgs) {
+  if (await tooManyLookups(request)) return data<PandDetailResult>({ status: "error" }, { status: 429, headers: rateLimitedHeaders });
   const id = pandIdSchema.safeParse(new URL(request.url).searchParams.get("id"));
   if (!id.success) return data<PandDetailResult>({ status: "invalid" }, { status: 400 });
 

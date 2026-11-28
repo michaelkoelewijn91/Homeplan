@@ -1,5 +1,5 @@
 import { classifyHomeType, energyLabels, maxBuildYear, type EnergyLabel, type Footprint, type HomeType } from "@sustainability/model";
-import { bag3dApi, bagApi, bagWfs, epOnlineApi, getJson, isResidential, latestWoz, locatieserver, roofShapes } from "@sustainability/pdok";
+import { bag3dApi, bagApi, bagWfs, createCache, epOnlineApi, getJson, isResidential, latestWoz, locatieserver, roofShapes } from "@sustainability/pdok";
 
 import type { AddressQuery, AddressResult } from "./address-lookup";
 import { faceOf, solarRoof, type Point3, type RoofFace } from "./roof";
@@ -262,18 +262,10 @@ async function lookup({ postcode, houseNumber, houseNumberAddition }: AddressQue
   return { ...result, ...(await extras()) };
 }
 
-const cacheTtlMs = 24 * 60 * 60 * 1000;
-const cacheLimit = 500;
-const cache = new Map<string, { at: number; result: AddressResult }>();
+const cache = createCache<AddressResult>("homeplan:address", { ttl: 24 * 60 * 60 });
 
 /** Looks up a home in the BAG by postcode + huisnummer (+ toevoeging). Cached per address for a day. */
-export async function lookupAddress(query: AddressQuery): Promise<AddressResult> {
+export function lookupAddress(query: AddressQuery): Promise<AddressResult> {
   const key = [query.postcode, query.houseNumber, query.houseNumberAddition].map(normaliseAddition).join("|");
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < cacheTtlMs) return hit.result;
-
-  const result = await lookup(query);
-  if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), result });
-  return result;
+  return cache(key, () => lookup(query));
 }

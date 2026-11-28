@@ -1,4 +1,4 @@
-import { cbsItems, getJson } from "@sustainability/pdok";
+import { cbsItems, createCache, getJson } from "@sustainability/pdok";
 import type { MultiPolygon, Polygon } from "geojson";
 
 import type { AddressResult, AddressSuggestion, Wijk } from "./address-lookup";
@@ -18,13 +18,13 @@ type WijkFeature = {
 export const suggestAddresses = (text: string, gemeentecode: string | null): Promise<AddressSuggestion[]> =>
   suggest(text, gemeentecode, maxSuggestions);
 
-const wijkCacheLimit = 200;
-const wijkCache = new Map<string, Wijk>();
+// A wijk boundary changes once a year (new CBS edition); null (unknown or failed) is not kept.
+const wijkCache = createCache<Wijk | null>("ecoscope:wijk", { ttl: 7 * 24 * 60 * 60, limit: 200, keep: (wijk) => wijk !== null });
 
 /** The wijk boundary for a wijkcode, or null when unknown or the CBS call fails. Never rejects. */
-async function wijkFor(code: string): Promise<Wijk | null> {
-  const hit = wijkCache.get(code);
-  if (hit) return hit;
+const wijkFor = (code: string): Promise<Wijk | null> => wijkCache(code, () => fetchWijk(code));
+
+async function fetchWijk(code: string): Promise<Wijk | null> {
   try {
     const answer = await getJson<{ features: WijkFeature[] }>(wijkenApi, { f: "json", wijkcode: code, limit: "1" }, { timeout: wijkTimeoutMs });
     const feature = answer.features[0];
@@ -35,8 +35,6 @@ async function wijkFor(code: string): Promise<Wijk | null> {
       municipality: feature.properties.gemeentenaam,
       geometry: feature.geometry,
     };
-    if (wijkCache.size >= wijkCacheLimit) wijkCache.delete(wijkCache.keys().next().value!);
-    wijkCache.set(code, wijk);
     return wijk;
   } catch (error) {
     console.warn("Wijk lookup failed", code, error);
@@ -53,9 +51,11 @@ async function lookup(id: string, gemeentecode: string | null): Promise<AddressR
   return { status: "found", id, kind: doc.type, address: doc.weergavenaam, point, wijk };
 }
 
-const cacheTtlMs = 24 * 60 * 60 * 1000;
-const cacheLimit = 500;
-const cache = new Map<string, { at: number; result: AddressResult }>();
+// Don't keep a result without wijk for a day: the CBS call may only have failed for a moment.
+const cache = createCache<AddressResult>("ecoscope:address", {
+  ttl: 24 * 60 * 60,
+  keep: (result) => result.status !== "found" || result.wijk !== null,
+});
 
 /**
  * Finds an address or postcode and its CBS wijk, by Locatieserver id or as the best match for typed text, only
@@ -64,14 +64,5 @@ const cache = new Map<string, { at: number; result: AddressResult }>();
 export async function lookupAddress(by: { id: string } | { q: string }, gemeentecode: string | null): Promise<AddressResult> {
   const id = "id" in by ? by.id : (await suggest(by.q, gemeentecode, 1))[0]?.id;
   if (!id) return { status: "not-found" };
-  const key = `${gemeentecode ?? "*"}|${id}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < cacheTtlMs) return hit.result;
-
-  const result = await lookup(id, gemeentecode);
-  // Don't keep a result without wijk for a day: the CBS call may only have failed for a moment.
-  if (result.status === "found" && !result.wijk) return result;
-  if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), result });
-  return result;
+  return cache(`${gemeentecode ?? "*"}|${id}`, () => lookup(id, gemeentecode));
 }
