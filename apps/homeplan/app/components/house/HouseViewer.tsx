@@ -29,12 +29,15 @@ export function HouseViewer({
   position,
   label,
   input,
+  floors,
   focus = null,
 }: {
   step: number;
   position: number;
   label: string;
   input: HomePlanInput;
+  /** Bouwlagen from the address lookup (3DBAG), when found. */
+  floors?: number;
   focus?: HousePart | null;
 }) {
   const t = useT();
@@ -42,9 +45,9 @@ export function HouseViewer({
   const colors = { accent: themeColors.accent, brand: themeColors.brand, house: houseColor };
   const containerRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HouseWorld | null>(null);
-  const latest = useRef({ step, input, colors, focus });
+  const latest = useRef({ step, input, floors, colors, focus });
   useEffect(() => {
-    latest.current = { step, input, colors, focus };
+    latest.current = { step, input, floors, colors, focus };
   });
 
   // Three.js only runs in the browser, so load it after hydration.
@@ -53,7 +56,7 @@ export function HouseViewer({
     void import("./house-world").then(({ HouseWorld }) => {
       if (disposed || !containerRef.current) return;
       const world = new HouseWorld(containerRef.current, latest.current.colors);
-      world.setState(latest.current.input);
+      world.setState({ ...latest.current.input, floors: latest.current.floors });
       world.setStep(latest.current.step);
       world.setFocus(latest.current.focus);
       worldRef.current = world;
@@ -65,10 +68,10 @@ export function HouseViewer({
     };
   }, []);
 
-  const { type, solarOn, panels, battery, ev, home, hp } = input;
+  const { type, solarOn, panels, battery, ev, home, hp, roofKind } = input;
   useEffect(() => {
-    worldRef.current?.setState({ type, solarOn, panels, battery, ev, home, hp });
-  }, [type, solarOn, panels, battery, ev, home, hp]);
+    worldRef.current?.setState({ type, solarOn, panels, battery, ev, home, hp, roofKind, floors });
+  }, [type, solarOn, panels, battery, ev, home, hp, roofKind, floors]);
 
   useEffect(() => {
     worldRef.current?.setStep(step);

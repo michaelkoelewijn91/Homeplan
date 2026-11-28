@@ -7,7 +7,17 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import type { HousePart } from "~/components/planner/steps/types";
 import { paverTexture, skyTexture, solarCellTexture } from "./textures";
 
-type HouseState = Pick<HomePlanInput, "type" | "solarOn" | "panels" | "battery" | "ev" | "home" | "hp">;
+/** `floors` is the 3DBAG bouwlagen estimate from the address lookup, when there is one. */
+type HouseState = Pick<HomePlanInput, "type" | "solarOn" | "panels" | "battery" | "ev" | "home" | "hp" | "roofKind"> & { floors?: number };
+
+/**
+ * Storeys above the standard two under the eaves. 3DBAG counts the attic of a pitched roof as a
+ * bouwlaag, so a pitched home needs 4 for a third storey, a flat-roofed one 3.
+ */
+function extraStoreys(flat: boolean, floors?: number) {
+  if (!floors) return 0;
+  return floors >= (flat ? 3 : 4) ? 1 : 0;
+}
 
 // House dimensions in metres. Front facade faces +z ("south"), ridge runs along x.
 const W = 6; // width
@@ -30,10 +40,18 @@ const AH = FH * FLOORS; // wall height including the parapet
 const PARAPET = 0.45;
 const MY_FLOOR = 2; // the user's flat, highlighted on the first step
 
+// Flat roof on the house: parapet around a deck, and a third storey when the 3DBAG says so.
+const PARAPET_H = 0.5;
+const STOREY = 2.8;
+
 const PANEL_W = 1.72;
 const PANEL_H = 1.13;
 const PANEL_COLS = 3;
 const PANEL_ROWS = 4;
+// Flat roof: rows tilted to the south inside the parapet.
+const FLAT_ROWS = 6;
+const FLAT_TILT = 0.21; // ~12°
+const FLAT_ROW_PITCH = 1.18;
 
 // Clay-model palette: everything is matte off-white except the user's home, the greenery and the panels.
 const CLAY = "#f3f1ec";
@@ -80,6 +98,8 @@ const detachedPresets: Partial<Record<number, Preset>> = {
 /** Solar step once panels spill onto the back slope: swing round to look at the back of the roof. */
 // Turns around the house like dragging it, zooming out and framing lower so the first-floor windows show too.
 const backSolarPreset: Preset = { pos: [4, 13, -17], target: [0, 5.2, 0] };
+/** Solar step on a flat roof: look down over the parapet onto the panel rows. */
+const flatSolarPreset: Preset = { pos: [-10, 18, 13], target: [0, 4.6, 0] };
 const SOLAR_STEP = 4;
 /** Delay before panels drop while the camera swings round, so you see them land. */
 const SWING_DELAY = 0.9;
@@ -157,6 +177,21 @@ export class HouseWorld {
   private apartmentPop!: Pop;
   private variant: "house" | "semi" | "detached" | "apartment" = "house";
   private backPanels = false;
+  /** Flat roof instead of the gabled one (`roofKind`, prefilled by the address lookup). */
+  private flat = false;
+  /** Extra storey above the standard two, eased from 0 to 1. */
+  private extra = 0;
+  private extraTarget = 0;
+  private flatPanelPops: Pop[] = [];
+  private pitchedPops: Pop[] = [];
+  private flatPops: Pop[] = [];
+  /** Groups that rise with the extra storey (roofs, the detached attic window) and the storeys that grow in. */
+  private lifted: THREE.Object3D[] = [];
+  private uppers: THREE.Object3D[] = [];
+  private neighbourRoofs: { pitched: THREE.Object3D; flat: THREE.Object3D }[] = [];
+  /** Roof variants of the user's home, where the solar panels are mounted. */
+  private pitchedRoof!: THREE.Object3D;
+  private flatRoof!: THREE.Object3D;
   private wall!: THREE.MeshStandardMaterial;
   private clay!: THREE.MeshStandardMaterial;
   private frameMat!: THREE.MeshStandardMaterial;
@@ -219,7 +254,10 @@ export class HouseWorld {
     this.buildMaterials();
     this.buildGround();
     this.buildStreet();
-    this.backFacade = this.buildHouse();
+    const own = this.buildHouse();
+    this.backFacade = own.back;
+    this.pitchedRoof = own.pitched;
+    this.flatRoof = own.flat;
     this.buildTwin();
     this.buildDetached();
     this.buildApartment();
@@ -235,6 +273,10 @@ export class HouseWorld {
     this.detachedPop = this.pop(this.detachedRoot);
     this.housePop.target = this.housePop.value = 1;
     this.houseRoot.visible = true;
+    for (const pop of this.pitchedPops) {
+      pop.target = pop.value = 1;
+      pop.obj.visible = true;
+    }
 
     this.applyPreset(0, true);
 
@@ -264,18 +306,33 @@ export class HouseWorld {
   setState(state: HouseState) {
     const panels = state.solarOn ? state.panels : 0;
     const before = this.preset(this.step);
+    const beforeExtra = this.extraTarget;
     this.variant = this.variantOf(state.type);
-    this.backPanels = panels > this.panelPops.length / 2;
+    this.flat = state.roofKind === "flat" && state.type !== "apartment";
+    this.extraTarget = state.type === "apartment" ? 0 : extraStoreys(this.flat, state.floors);
+    for (const pop of this.pitchedPops) pop.target = this.flat ? 0 : 1;
+    for (const pop of this.flatPops) pop.target = this.flat ? 1 : 0;
+    for (const { pitched, flat } of this.neighbourRoofs) {
+      pitched.visible = !this.flat;
+      flat.visible = this.flat;
+    }
+    // Panels follow the roof: the other roof's panels go with it.
+    const active = this.flat ? this.flatPanelPops : this.panelPops;
+    for (const pop of this.flat ? this.panelPops : this.flatPanelPops) {
+      pop.target = 0;
+      pop.delay = 0;
+    }
+    this.backPanels = !this.flat && panels > this.panelPops.length / 2;
     // The block is taller / the semi is wider / panels moved to the back, so re-frame the current step if its preset changed.
-    const reframe = this.preset(this.step) !== before;
+    const reframe = this.preset(this.step) !== before || this.extraTarget !== beforeExtra;
     const turn = this.step === SOLAR_STEP && this.preset(this.step) !== before && (before === backSolarPreset || this.preset(this.step) === backSolarPreset);
     if (reframe) this.applyPreset(this.step, this.reducedMotion, turn);
     const swing = reframe && this.step === SOLAR_STEP && !this.reducedMotion ? SWING_DELAY : 0;
     // Stagger only the panels that change: new ones appear in order, removed ones go last-first.
     let shown = 0;
     let hidden = 0;
-    const changing = this.panelPops.filter((pop, i) => pop.target !== (i < panels ? 1 : 0)).length;
-    this.panelPops.forEach((pop, i) => {
+    const changing = active.filter((pop, i) => pop.target !== (i < panels ? 1 : 0)).length;
+    active.forEach((pop, i) => {
       const target = i < panels ? 1 : 0;
       if (pop.target === target) return;
       pop.target = target;
@@ -347,15 +404,18 @@ export class HouseWorld {
   /** Narrow viewports pull the camera back so the subject still fits. */
   private preset(step: number) {
     const overrides: Partial<Record<number, Preset>> = { house: {}, semi: semiPresets, detached: detachedPresets, apartment: apartmentPresets }[this.variant];
+    if (step === SOLAR_STEP && this.flat) return flatSolarPreset;
     if (step === SOLAR_STEP && this.backPanels && this.variant !== "apartment") return backSolarPreset;
     return overrides[step] ?? presets[step];
   }
 
   private presetPosition(step: number) {
     const preset = this.preset(step);
-    const target = new THREE.Vector3(...preset.target);
+    // A taller home: frame it higher and from a little further away.
+    const rise = this.extraTarget * STOREY;
+    const target = new THREE.Vector3(...preset.target).add(new THREE.Vector3(0, rise * 0.6, 0));
     const offset = new THREE.Vector3(...preset.pos).sub(target);
-    offset.multiplyScalar(Math.max(1, 1.7 / this.aspect));
+    offset.multiplyScalar(Math.max(1, 1.7 / this.aspect) * (1 + rise * 0.04));
     return { pos: target.clone().add(offset), target };
   }
 
@@ -428,6 +488,14 @@ export class HouseWorld {
       if (Math.abs(pop.target - pop.value) < 0.001) pop.value = pop.target;
       pop.obj.visible = pop.value > 0.001;
       pop.obj.scale.copy(pop.full).multiplyScalar(Math.max(pop.value, 0.0001));
+    }
+
+    this.extra += (this.extraTarget - this.extra) * ease;
+    if (Math.abs(this.extraTarget - this.extra) < 0.001) this.extra = this.extraTarget;
+    for (const group of this.lifted) group.position.y = this.extra * STOREY;
+    for (const upper of this.uppers) {
+      upper.visible = this.extra > 0.001;
+      upper.scale.y = Math.max(this.extra, 0.0001);
     }
 
     for (const { material, target } of this.ghosts) {
@@ -709,26 +777,94 @@ export class HouseWorld {
     back.position.z = -D / 2;
     back.rotation.y = Math.PI;
 
-    // Side walls with the gable triangle; they sit between the front and back walls.
-    this.sideWalls(W, D, H, R, house, look.wall);
+    // Side walls between the front and back walls; the gable triangles belong to the pitched roof.
+    this.sideWalls(W, D, H, 0, house, look.wall);
 
-    // Roof: two smooth slabs, ridge cap, gutters, a chimney (twin only) and a canopy over the front door.
-    const { roof: top, trim } = look;
+    // Optional third storey, grown in from the top of the walls when the 3DBAG reports one.
+    const upper = new THREE.Group();
+    upper.position.y = H;
+    house.add(upper);
+    this.uppers.push(upper);
+    const upperFront = this.facade(
+      [
+        { x0: -2.45, x1: 0.45, y0: 0.6, y1: 2.2, mullionX: [-1.85] },
+        { x0: 1.2, x1: 2.3, y0: 1.0, y1: 2.1 },
+      ],
+      W,
+      STOREY,
+      upper,
+      look,
+    );
+    upperFront.position.z = D / 2;
+    const upperBack = this.facade(
+      [
+        { x0: -2.4, x1: -0.9, y0: 0.6, y1: 2.1 },
+        { x0: 0.4, x1: 2.0, y0: 0.6, y1: 2.1, mullionX: [1.2] },
+      ],
+      W,
+      STOREY,
+      upper,
+      look,
+    );
+    upperBack.position.z = -D / 2;
+    upperBack.rotation.y = Math.PI;
+    this.sideWalls(W, D, STOREY, 0, upper, look.wall);
+
+    // Everything on top rises with the extra storey.
+    const top = new THREE.Group();
+    house.add(top);
+    this.lifted.push(top);
+    const pitched = this.roofGroup(top, this.pitchedPops);
+    const flat = this.roofGroup(top, this.flatPops);
+
+    // Pitched: gables, two smooth slabs, ridge cap, gutters and a chimney (twin only).
+    const { roof: deck, trim } = look;
+    const gableShape = new THREE.Shape().moveTo(-D / 2, H).lineTo(D / 2, H).lineTo(0, H + R).lineTo(-D / 2, H);
+    const gable = new THREE.ExtrudeGeometry(gableShape, { depth: T, bevelEnabled: false });
+    for (const x of [-W / 2, W / 2 - T]) {
+      const side = this.mesh(gable, look.wall, pitched);
+      side.rotation.y = Math.PI / 2;
+      side.position.x = x;
+    }
     for (const side of [1, -1]) {
       const { slab, eave } = this.roofSlab(side);
-      const roof = this.mesh(new THREE.BoxGeometry(roofW, ROOF_T, ROOF_LEN), [trim, trim, top, trim, trim, trim], house);
+      const roof = this.mesh(new THREE.BoxGeometry(roofW, ROOF_T, ROOF_LEN), [trim, trim, deck, trim, trim, trim], pitched);
       roof.position.copy(slab.position).x = roofCx;
       roof.rotation.copy(slab.rotation);
-      this.rbox(roofW, 0.14, 0.16, 0.05, trim, house, [roofCx, eave.y - 0.06, eave.z + side * 0.06]);
+      this.rbox(roofW, 0.14, 0.16, 0.05, trim, pitched, [roofCx, eave.y - 0.06, eave.z + side * 0.06]);
     }
-    const ridge = this.mesh(new THREE.CylinderGeometry(0.12, 0.12, roofW, 20), trim, house);
+    const ridge = this.mesh(new THREE.CylinderGeometry(0.12, 0.12, roofW, 20), trim, pitched);
     ridge.rotation.z = Math.PI / 2;
     ridge.position.set(roofCx, H + R + ROOF_T / Math.cos(ALPHA) - 0.02, 0);
-
     // No chimney on the user's home: the back-slope solar panels sit where it would be.
-    if (house !== this.houseRoot) this.chimney(house, -2.1, look);
+    if (house !== this.houseRoot) this.chimney(pitched, -2.1, look);
+
+    // Flat: a deck inside a low parapet with a coping, like most Dutch flat-roofed homes.
+    this.box(W - 2 * T, 0.12, D - 2 * T, deck, flat, [0, H + 0.06, 0]).castShadow = false;
+    for (const z of [D / 2 - T / 2, -D / 2 + T / 2]) this.box(W, PARAPET_H, T, look.wall, flat, [0, H + PARAPET_H / 2, z]);
+    for (const x of [W / 2 - T / 2, -W / 2 + T / 2]) this.box(T, PARAPET_H, D - 2 * T, look.wall, flat, [x, H + PARAPET_H / 2, 0]);
+    const cope = T + 0.12;
+    for (const z of [D / 2 - T / 2 + 0.06, -D / 2 + T / 2 - 0.06]) this.box(W + 0.12, 0.08, cope, trim, flat, [0, H + PARAPET_H + 0.04, z]);
+    for (const x of [W / 2 - T / 2 + 0.06, -W / 2 + T / 2 - 0.06]) this.box(cope, 0.08, D, trim, flat, [x, H + PARAPET_H + 0.04, 0]);
+
+    // Canopy over the front door.
     this.rbox(1.5, 0.12, 0.75, 0.05, trim, house, [1.7, 2.62, D / 2 + 0.37]);
-    return back;
+    return { back, pitched, flat };
+  }
+
+  /**
+   * A roof variant that pops in and out around the top of the walls. Returns the inner group,
+   * which uses house coordinates (y from the ground) so the roof helpers work as they are.
+   */
+  private roofGroup(parent: THREE.Object3D, list: Pop[]) {
+    const outer = new THREE.Group();
+    outer.position.y = H;
+    const inner = new THREE.Group();
+    inner.position.y = -H;
+    outer.add(inner);
+    parent.add(outer);
+    this.pop(outer, list);
+    return inner;
   }
 
   /**
@@ -773,25 +909,33 @@ export class HouseWorld {
     gable.rotation.y = -Math.PI / 2; // local x → world +z, local +z (outward) → world -x
     gable.position.x = -W / 2;
     root.add(gable);
-    const sideWindow = (x0: number, x1: number, y0: number, y1: number, mullionX: number[] = []) => {
+    const sideWindow = (x0: number, x1: number, y0: number, y1: number, mullionX: number[] = [], parent: THREE.Object3D = gable) => {
       const w = x1 - x0;
       const h = y1 - y0;
       const cx = (x0 + x1) / 2;
       const cy = (y0 + y1) / 2;
       const f = 0.08;
-      const bar = (bw: number, bh: number, x: number, y: number) => this.box(bw, bh, 0.06, this.frameMat, gable, [x, y, 0.03]);
-      const pane = this.mesh(new THREE.PlaneGeometry(w, h), this.glass, gable);
+      const bar = (bw: number, bh: number, x: number, y: number) => this.box(bw, bh, 0.06, this.frameMat, parent, [x, y, 0.03]);
+      const pane = this.mesh(new THREE.PlaneGeometry(w, h), this.glass, parent);
       pane.position.set(cx, cy, 0.008);
       bar(w, f, cx, y1 - f / 2);
       bar(w, f, cx, y0 + f / 2);
       bar(f, h, x0 + f / 2, cy);
       bar(f, h, x1 - f / 2, cy);
       for (const x of mullionX) bar(f * 0.8, h, x, cy);
-      this.rbox(w + 0.14, 0.07, 0.2, 0.025, this.sill, gable, [cx, y0 - 0.035, 0.1]);
+      this.rbox(w + 0.14, 0.07, 0.2, 0.025, this.sill, parent, [cx, y0 - 0.035, 0.1]);
     };
     sideWindow(-1.6, 0.8, 0.8, 2.35, [-0.4]);
     sideWindow(-1.3, 0.5, 3.35, 4.85, [-0.4]);
-    sideWindow(-0.45, 0.45, 6.3, 7.2);
+    // The attic window sits in the gable: it rises with the roof and goes when the roof is flat.
+    const lift = new THREE.Group();
+    gable.add(lift);
+    this.lifted.push(lift);
+    const attic = new THREE.Group();
+    attic.position.y = 6.75;
+    lift.add(attic);
+    sideWindow(-0.45, 0.45, -0.45, 0.45, [], attic);
+    this.pop(attic, this.pitchedPops);
 
     // Garage: block extruded up from its footprint so UVs stay in metres.
     const gx0 = 3.5;
@@ -949,10 +1093,32 @@ export class HouseWorld {
           if (side === "left") x0 -= GABLE;
           else x1 += GABLE;
         }
-        const roof = this.mesh(new THREE.ExtrudeGeometry(roofProfile, { depth: x1 - x0, bevelEnabled: false }), m.roof, group);
+        // A row is built in one go: neighbours get the extra storey and lifted roof too.
+        const upper = new THREE.Group();
+        upper.position.y = H;
+        group.add(upper);
+        this.uppers.push(upper);
+        this.box(W - 0.04, STOREY, D, m.clay, upper, [cx, STOREY / 2, 0]);
+        addWindow(upper, m, cx - 2.45, cx + 0.45, 0.6, 2.2, D / 2, 1);
+        addWindow(upper, m, cx + 1.2, cx + 2.3, 1.0, 2.1, D / 2, 1);
+        addWindow(upper, m, cx - 2.0, cx - 0.4, 0.6, 2.1, -D / 2, -1, false);
+        addWindow(upper, m, cx + 0.9, cx + 2.4, 0.6, 2.1, -D / 2, -1, false);
+        const top = new THREE.Group();
+        group.add(top);
+        this.lifted.push(top);
+        const pitched = new THREE.Group();
+        top.add(pitched);
+        const roof = this.mesh(new THREE.ExtrudeGeometry(roofProfile, { depth: x1 - x0, bevelEnabled: false }), m.roof, pitched);
         roof.rotation.y = Math.PI / 2;
         roof.position.x = x0;
-        this.chimney(group, cx - 2.1, { wall: m.clay, roof: m.roof, trim: m.clay, door: m.clay });
+        this.chimney(pitched, cx - 2.1, { wall: m.clay, roof: m.roof, trim: m.clay, door: m.clay });
+        // Flat roof: a low parapet band in line with ours, shown instead when our roof is flat.
+        const flat = new THREE.Group();
+        flat.visible = false;
+        top.add(flat);
+        this.box(W - 0.04, PARAPET_H, D, m.clay, flat, [cx, H + PARAPET_H / 2, 0]);
+        this.box(W - 0.04, 0.08, D + 0.12, m.roof, flat, [cx, H + PARAPET_H + 0.04, 0]);
+        this.neighbourRoofs.push({ pitched, flat });
 
         // Same layout as our front and back facades (back is mirrored).
         const zf = D / 2;
@@ -1092,7 +1258,7 @@ export class HouseWorld {
       const anchor = new THREE.Group();
       anchor.position.copy(slab.position);
       anchor.rotation.copy(slab.rotation);
-      this.houseRoot.add(anchor);
+      this.pitchedRoof.add(anchor);
       // Slab-local z runs from ridge to eave for the front slab, the other way for the back.
       const ridgeEnd = -side * (ROOF_LEN / 2);
       for (let r = 0; r < PANEL_ROWS; r++) {
@@ -1102,6 +1268,21 @@ export class HouseWorld {
           panel.position.set((c - (PANEL_COLS - 1) / 2) * (PANEL_W + 0.03), ROOF_T / 2 + 0.07, ridgeEnd + side * along);
           this.pop(panel, this.panelPops).lift = 2.5;
         }
+      }
+    }
+
+    // Flat roof: rows tilted south on low frames, front row first so the first panels face the camera.
+    const frame = new THREE.MeshStandardMaterial({ color: "#d9dcde", roughness: 0.5, metalness: 0.2 });
+    const z0 = D / 2 - T - 0.2 - PANEL_H / 2;
+    for (let r = 0; r < FLAT_ROWS; r++) {
+      for (let c = 0; c < PANEL_COLS; c++) {
+        const mount = new THREE.Group();
+        mount.position.set((c - (PANEL_COLS - 1) / 2) * (PANEL_W + 0.02), H + 0.3, z0 - r * FLAT_ROW_PITCH);
+        const panel = this.mesh(geometry, materials, mount);
+        panel.rotation.x = FLAT_TILT;
+        this.box(PANEL_W - 0.2, 0.22, 0.05, frame, mount, [0, -0.08, -PANEL_H / 2 + 0.08]);
+        this.flatRoof.add(mount);
+        this.pop(mount, this.flatPanelPops).lift = 2.5;
       }
     }
   }

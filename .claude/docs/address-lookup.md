@@ -118,7 +118,7 @@ PDOK, LV WOZ, 3DBAG and EP-Online are only ever called from the server, never fr
   - Attributes sit on the `Building` object; the geometry (LoD 1.2, 1.3, 2.2) on its `BuildingPart`(s). Roof faces = the faces of the LoD 2.2 solid whose `semantics.values[shell][face]` points to a `RoofSurface`.
   - `b3_h_nok` is often `null`; use `b3_h_dak_max`. There is no slope attribute: compute it from the faces.
   - Some panden return 404. 4 s timeout, never rejects (`bag3dFor()`), the rest of the result stands.
-  - The roof data could also drive the 3D house later (flat roof, storeys).
+  - The roof data drives the 3D house: `roofKind` (flat or pitched) and `floors` (an extra storey), see the [house-3d skill](../skills/house-3d/SKILL.md).
 - **EP-Online**: `https://public.ep-online.nl/api/v5/PandEnergielabel/AdresseerbaarObject/{verblijfsobject id}` (or `/PandEnergielabel/Adres?postcode=&huisnummer=&huisletter=&huisnummertoevoeging=`). Swagger: `https://public.ep-online.nl/swagger` (spec at `/swagger/v5/swagger.json`).
   - Header `Authorization: <key>` (just the key, no "Bearer"). Without it: 401. Key in env **`EP_ONLINE_API_KEY`**; when unset, `labelFor()` makes no call and `label` is left out.
   - Free key, self-service at `https://epbdwebservices.rvo.nl/`. It is shown once (not mailed), works after ~5 min and expires after a year without use. Manual: RVO "handleiding EP-Online opvragen van bestanden" (2025).
