@@ -7,7 +7,7 @@ import {
   type HomePlan,
   type HomePlanInput,
   type MeasureKey,
-} from "@sustainability/homescan";
+} from "@sustainability/model";
 import { Label, Switch } from "radix-ui";
 import { useEffect } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";

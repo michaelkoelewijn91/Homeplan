@@ -1,4 +1,4 @@
-import type { HomePlanInput } from "@sustainability/homescan";
+import type { HomePlanInput } from "@sustainability/model";
 import { createContext, useContext, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 

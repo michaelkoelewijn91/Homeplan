@@ -1,5 +1,5 @@
 {
-  "name": "@sustainability/homescan",
+  "name": "@sustainability/model",
   "private": true,
   "type": "module",
   "exports": {

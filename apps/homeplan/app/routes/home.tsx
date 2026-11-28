@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { allSteps, homePlanSchema, type HomePlanInput, type StepId } from "@sustainability/homescan";
+import { allSteps, homePlanSchema, type HomePlanInput, type StepId } from "@sustainability/model";
 import { useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 

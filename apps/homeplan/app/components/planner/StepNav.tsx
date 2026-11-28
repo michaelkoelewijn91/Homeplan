@@ -1,4 +1,4 @@
-import type { Step } from "@sustainability/homescan";
+import type { Step } from "@sustainability/model";
 
 import { useT } from "~/i18n/context";
 import { CheckIcon } from "./icons";

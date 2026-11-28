@@ -1,4 +1,4 @@
-import type { InsulationLevel, FormError, HomeType, Orientation, StepId } from "@sustainability/homescan";
+import type { InsulationLevel, FormError, HomeType, Orientation, StepId } from "@sustainability/model";
 
 import type { BuildPeriodId } from "~/lib/build-period";
 import type { RoofType } from "~/lib/address-lookup";

@@ -1,4 +1,4 @@
-import type { HomePlan } from "@sustainability/homescan";
+import type { HomePlan } from "@sustainability/model";
 
 /** A building part the 3D house can highlight. */
 export type HousePart = "facade" | "roof" | "floor" | "glass";

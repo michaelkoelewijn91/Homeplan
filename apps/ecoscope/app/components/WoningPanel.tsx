@@ -2,7 +2,7 @@ import { Accordion, Collapsible, Dialog } from "radix-ui";
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
 
-import { glassTypes, heatingTypes, roofLevels, ventilationTypes, cookingTypes, type ScoreStatus } from "@sustainability/homescan";
+import { glassTypes, heatingTypes, roofLevels, ventilationTypes, cookingTypes, type ScoreStatus } from "@sustainability/model";
 
 import {
   energieVoor,

@@ -1,4 +1,4 @@
-import type { CalcConfig, MeasureKey, MeasureVariants, VariantMeasure, HomePlan } from "@sustainability/homescan";
+import type { CalcConfig, MeasureKey, MeasureVariants, VariantMeasure, HomePlan } from "@sustainability/model";
 
 import type { Format } from "~/lib/format";
 import type { Messages } from "./messages";

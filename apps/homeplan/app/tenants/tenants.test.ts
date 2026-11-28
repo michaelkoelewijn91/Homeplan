@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createPlanModel, defaultCalc, optionalSteps } from "@sustainability/homescan";
+import { createPlanModel, defaultCalc, optionalSteps } from "@sustainability/model";
 import { tenantAssetsDir } from "@sustainability/tenants/vite";
 import { describe, expect, it } from "vitest";
 

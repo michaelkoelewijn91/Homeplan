@@ -1,4 +1,4 @@
-import type { HomePlanInput } from "@sustainability/homescan";
+import type { HomePlanInput } from "@sustainability/model";
 import { useEffect, useRef } from "react";
 
 import type { HousePart } from "~/components/planner/steps/types";

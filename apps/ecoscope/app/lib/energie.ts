@@ -14,14 +14,14 @@ import {
   type LocalScheme,
   type MeasureKey,
   type PlanModel,
-} from "@sustainability/homescan";
+} from "@sustainability/model";
 import { appTenantConfigs, deepMerge, type Localized } from "@sustainability/tenants";
 import { z } from "zod";
 
 import type { Pand, WoningType } from "./panden";
 
 /**
- * Energy per woning with Homeplan's home scan model (`@sustainability/homescan`): today and after each improvement
+ * Energy per woning with Homeplan's home scan model (`@sustainability/model`): today and after each improvement
  * package of the gemeente, from what the map knows (type, bouwjaar, oppervlakte, label, daktype). Everything else is
  * the planner's assumption for that bouwjaar and label (3 bewoners, standard tariffs, no panels yet).
  */

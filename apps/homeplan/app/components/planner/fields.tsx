@@ -1,4 +1,4 @@
-import type { FormError } from "@sustainability/homescan";
+import type { FormError } from "@sustainability/model";
 import { Label, RadioGroup, Slider } from "radix-ui";
 import { useId } from "react";
 

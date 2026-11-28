@@ -51,7 +51,7 @@ Packages: `three` + `@types/three`. Addons import from `three/addons/...`.
 2. Build in a `THREE.Group` with its origin at the base/centre, using the helpers:
    - `this.box(w, h, d, material, parent, [x, y, z])`, `this.rbox(w, h, d, radius, …)` (rounded edges, the default for small parts) and `this.mesh(geometry, material, parent)` all enable cast/receive shadow. `hedgeBlock()`, `plot()`, `paving()` and `chimney()` cover the recurring garden and roof parts.
    - `this.pop(obj, list?)` → a `Pop` that scales in/out smoothly; set `pop.target = 1 | 0` in `setState`.
-   - `this.highlight(stepIndex, material)` → that material pulses in the tenant accent colour while the step is active. `step` is the fixed index in `allSteps` (`packages/homescan/src/plan.ts`); measures use the package step (index 4). Give it its **own** material instance so other objects don't pulse.
+   - `this.highlight(stepIndex, material)` → that material pulses in the tenant accent colour while the step is active. `step` is the fixed index in `allSteps` (`packages/model/src/plan.ts`); measures use the package step (index 4). Give it its **own** material instance so other objects don't pulse.
 3. Toggle it from `setState` based on the new `HouseState` fields.
 4. If a new step is added to `allSteps`, add a camera preset `{ pos, target, orbit? }` at that index, shift the later presets and overrides, and update the caption in `HouseViewer.tsx`.
 

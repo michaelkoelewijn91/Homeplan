@@ -1,4 +1,4 @@
-import { createPlanModel, type PlanModel } from "@sustainability/homescan";
+import { createPlanModel, type PlanModel } from "@sustainability/model";
 import { useRouteLoaderData } from "react-router";
 
 import type { loader as rootLoader } from "~/root";

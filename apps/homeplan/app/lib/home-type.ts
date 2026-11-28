@@ -1,4 +1,4 @@
-import type { HomeType } from "@sustainability/homescan";
+import type { HomeType } from "@sustainability/model";
 
 /** A building footprint in RD (EPSG:28992) metres: outer rings only. */
 export type Footprint = { id: string; rings: [number, number][][] };

@@ -6,7 +6,7 @@ The product principle is inspired by the SmartTwin quickscan (reference: `https:
 
 ## Flow
 
-Steps are `allSteps` in `packages/homescan/src/plan.ts`. Their index is fixed and drives the 3D camera. Components live in `app/components/planner/steps/`.
+Steps are `allSteps` in `packages/model/src/plan.ts`. Their index is fixed and drives the 3D camera. Components live in `app/components/planner/steps/`.
 
 | # | Id | Component | What it does |
 | --- | --- | --- | --- |
@@ -23,14 +23,14 @@ Out of scope so far: accounts, saving a scan, a server-generated report, a feedb
 
 ## Where the model lives
 
-The model is the shared package `@sustainability/homescan` (`packages/homescan`), so Ecoscope runs the same calculation per woning (`apps/ecoscope/app/lib/energie.ts`, with the tenant's `homeplan` calc, packages and schemes). Both apps import it as `@sustainability/homescan`. A change to the model changes both apps: run `pnpm test` from the repo root.
+The model is the shared package `@sustainability/model` (`packages/model`), so Ecoscope runs the same calculation per woning (`apps/ecoscope/app/lib/energie.ts`, with the tenant's `homeplan` calc, packages and schemes). Both apps import it as `@sustainability/model`. A change to the model changes both apps: run `pnpm test` from the repo root.
 
 | File | Role |
 | --- | --- |
-| `packages/homescan/src/homes.ts` | **Config**: assumptions per build period (label, insulation, glass, ventilation, heating, cooking) and model home per type (storeys, exposure, gas factor, own floor/roof). Lives in `calc.homes`, so a tenant can override it (an array replaces the whole array). Ecoscope's estimated label reads it too |
-| `packages/homescan/src/building.ts` | Levels and labels, `assumedBuilding()` (period + model home, raised by a better label), surface areas, measure catalogue, `measureOrder`, `measureApplies()`, packages and `recommendedPackage()` |
-| `packages/homescan/src/plan.ts` | Form schema, steps and `createPlanModel()`: `buildingFor()`, `selectionFor()`, `calculatePlan()` |
-| `packages/homescan/src/calculation.ts` | Every number (`defaultCalc`), overridable per tenant via `calc` |
+| `packages/model/src/homes.ts` | **Config**: assumptions per build period (label, insulation, glass, ventilation, heating, cooking) and model home per type (storeys, exposure, gas factor, own floor/roof). Lives in `calc.homes`, so a tenant can override it (an array replaces the whole array). Ecoscope's estimated label reads it too |
+| `packages/model/src/building.ts` | Levels and labels, `assumedBuilding()` (period + model home, raised by a better label), surface areas, measure catalogue, `measureOrder`, `measureApplies()`, packages and `recommendedPackage()` |
+| `packages/model/src/plan.ts` | Form schema, steps and `createPlanModel()`: `buildingFor()`, `selectionFor()`, `calculatePlan()` |
+| `packages/model/src/calculation.ts` | Every number (`defaultCalc`), overridable per tenant via `calc` |
 | `app/tenants/schema.ts`, `default.ts`, `define.ts` (uses `withDefaultPackages`) | Tenant `packages` and their validation |
 
 ## Input rules
@@ -57,7 +57,7 @@ The gas standing charge only disappears when no gas is left, so a full heat pump
 
 ## Measure variants
 
-A building part has one measure with one variant (`measureVariants` in `packages/homescan/src/building.ts`, form field `measureVariants`), so it can't be counted twice. `null` or a missing key means the default, which calculates like the measure without a choice. A variant changes cost and ISDE. Only glass and ventilation variants also change the heat demand; insulation variants all reach level `good`.
+A building part has one measure with one variant (`measureVariants` in `packages/model/src/building.ts`, form field `measureVariants`), so it can't be counted twice. `null` or a missing key means the default, which calculates like the measure without a choice. A variant changes cost and ISDE. Only glass and ventilation variants also change the heat demand; insulation variants all reach level `good`.
 
 - `lowTemp` needs a heat pump, existing or in the plan.
 - `solarBoiler` is dropped next to a full heat pump.
@@ -102,5 +102,5 @@ Rates and limits are in `calc.measures` and `calc.heatPump`.
 ## Testing
 
 - `pnpm tenants:check`, `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`.
-- `packages/homescan/src/plan.test.ts` holds the ISDE rules and a benchmark against Milieu Centraal for an average corner house. If it fails after a number changes, check the source instead of widening the margin.
+- `packages/model/src/plan.test.ts` holds the ISDE rules and a benchmark against Milieu Centraal for an average corner house. If it fails after a number changes, check the source instead of widening the margin.
 - In the preview, run 2742CG 16 through all steps for the default tenant and one municipality, on desktop and mobile.
