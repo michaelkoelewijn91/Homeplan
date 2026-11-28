@@ -1,7 +1,7 @@
 name: Preview Homeplan
 
 # Every PR to main gets its own Worker with the default tenant: homeplan-pr-<number>.<account>.workers.dev.
-# Pushing to the PR redeploys it; closing or merging the PR deletes it. Production Workers are never touched.
+# The logic lives in preview-worker.yml (shared with Ecoscope).
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -16,132 +16,14 @@ concurrency:
   group: preview-homeplan-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-env:
-  # Always homeplan-pr-<number>: the workflow only ever creates or deletes Workers with this prefix.
-  PREVIEW_WORKER: homeplan-pr-${{ github.event.pull_request.number }}
-
 jobs:
-  deploy:
-    # Forks and Dependabot get no repository secrets, so they get no preview (CI still runs for them).
-    if: >-
-      github.event.action != 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      # Built without any secret in the environment. Top-level Worker config: DEFAULT_TENANT=default.
-      - run: pnpm --filter homeplan build
-
-      # Rewrites the built config so this can only ever be a separate workers.dev Worker: own name, no routes
-      # (once the domain routes in wrangler.jsonc are live, they must stay on the production Worker), no crons.
-      - name: Point the build at the preview Worker
-        working-directory: apps/homeplan
-        run: |
-          [[ "$PREVIEW_WORKER" =~ ^homeplan-pr-[0-9]+$ ]] || { echo "Unexpected Worker name: $PREVIEW_WORKER"; exit 1; }
-          config=build/server/wrangler.json
-          jq --arg name "$PREVIEW_WORKER" '
-            .name = $name
-            | del(.route, .routes)
-            | .workers_dev = true
-            | .triggers = { crons: [] }
-            | .vars.DEFAULT_TENANT = "default"
-            | .vars.BASE_DOMAIN = ""
-          ' "$config" > "$RUNNER_TEMP/wrangler.json"
-          mv "$RUNNER_TEMP/wrangler.json" "$config"
-
-      - name: Deploy ${{ env.PREVIEW_WORKER }}
-        id: deploy
-        working-directory: apps/homeplan
-        run: |
-          set -o pipefail
-          : "${CLOUDFLARE_API_TOKEN:?GitHub secret CLOUDFLARE_API_TOKEN is not set}"
-          secrets="$RUNNER_TEMP/worker-secrets.json"
-          if [ -n "$EP_ONLINE_API_KEY" ]; then
-            jq -n '{EP_ONLINE_API_KEY: env.EP_ONLINE_API_KEY}' > "$secrets"
-          else
-            echo '{}' > "$secrets"
-          fi
-          pnpm exec wrangler deploy --secrets-file "$secrets" \
-            --message "PR #${{ github.event.pull_request.number }} @ ${HEAD_SHA::7}" | tee "$RUNNER_TEMP/deploy.log"
-          rm -f "$secrets"
-          url=$(grep -oE "https://$PREVIEW_WORKER\.[a-z0-9-]+\.workers\.dev" "$RUNNER_TEMP/deploy.log" | head -n1)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EP_ONLINE_API_KEY: ${{ secrets.EP_ONLINE_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Comment the preview URL
-        uses: actions/github-script@v8
-        env:
-          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
-        with:
-          script: |
-            const url = process.env.PREVIEW_URL;
-            const sha = context.payload.pull_request.head.sha.slice(0, 7);
-            const body = [
-              "<!-- homeplan-preview -->",
-              url
-                ? `**Homeplan preview** (default tenant): ${url}`
-                : `**Homeplan preview** deployed as \`${process.env.PREVIEW_WORKER}\`, but the URL was not found in the wrangler output.`,
-              "",
-              `Commit ${sha}. Redeployed on every push; deleted when this PR is closed or merged.`,
-            ].join("\n");
-            await upsertComment(body);
-
-            async function upsertComment(body) {
-              const { owner, repo } = context.repo;
-              const issue_number = context.payload.pull_request.number;
-              const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-              const mine = comments.find((c) => c.user.type === "Bot" && c.body.includes("<!-- homeplan-preview -->"));
-              if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
-              else await github.rest.issues.createComment({ owner, repo, issue_number, body });
-            }
-
-  cleanup:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # Cloudflare API instead of wrangler: no checkout or install of PR code needed. A missing Worker (404) is fine.
-      - name: Delete ${{ env.PREVIEW_WORKER }}
-        run: |
-          [[ "$PREVIEW_WORKER" =~ ^homeplan-pr-[0-9]+$ ]] || { echo "Unexpected Worker name: $PREVIEW_WORKER"; exit 1; }
-          : "${CLOUDFLARE_API_TOKEN:?GitHub secret CLOUDFLARE_API_TOKEN is not set}"
-          status=$(curl -sS -o "$RUNNER_TEMP/delete.json" -w '%{http_code}' -X DELETE \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$PREVIEW_WORKER?force=true")
-          case "$status" in
-            200) echo "Deleted $PREVIEW_WORKER" ;;
-            404) echo "$PREVIEW_WORKER does not exist (no preview was deployed)" ;;
-            *) echo "Delete failed (HTTP $status)"; cat "$RUNNER_TEMP/delete.json"; exit 1 ;;
-          esac
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Mark the preview comment as removed
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const issue_number = context.payload.pull_request.number;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-            const mine = comments.find((c) => c.user.type === "Bot" && c.body.includes("<!-- homeplan-preview -->"));
-            if (mine) {
-              const body = `<!-- homeplan-preview -->\n~~**Homeplan preview**~~: Worker \`${process.env.PREVIEW_WORKER}\` deleted (PR closed).`;
-              await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
-            }
+  preview:
+    uses: ./.github/workflows/preview-worker.yml
+    with:
+      app: homeplan
+      title: Homeplan
+      ep-online-api-key: true
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EP_ONLINE_API_KEY: ${{ secrets.EP_ONLINE_API_KEY }}
