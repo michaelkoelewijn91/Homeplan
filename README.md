@@ -1,19 +1,32 @@
 # Sustainability monorepo
 
-pnpm-workspace met [Turborepo](https://turborepo.com).
+pnpm-workspace met [Turborepo](https://turborepo.com). Beide apps zijn whitelabel (één deployment, veel gemeenten) en draaien op React Router 8 + Vite + Tailwind 4 op Cloudflare Workers.
 
 | Map | Wat |
 | --- | --- |
-| [apps/homeplan](apps/homeplan) | Homeplan: whitelabel woningscan voor gemeenten (React Router 8 + Cloudflare Workers) |
-| `packages/` | Gedeelde code (nog leeg) |
+| [apps/homeplan](apps/homeplan) | Homeplan: woningscan en verduurzamingsplan per woning, met 3D-huis (dakvorm en bouwlagen uit 3DBAG) |
+| [apps/ecoscope](apps/ecoscope) | Ecoscope: woningen op de kaart en in een (toetsenbord-toegankelijke) lijst, plus `/overzicht` met CBS-buurtcijfers |
+| [packages/tenants](packages/tenants) | `@sustainability/tenants`: whitelabel-kern, gemeentedata en -assets; tenant-resolver in `@sustainability/tenants/server` |
+| [packages/model](packages/model) | `@sustainability/model`: rekenmodel van de woningscan (gebouw, maatregelen, plan) |
+| [packages/pdok](packages/pdok) | `@sustainability/pdok`: Kadaster/PDOK (BAG), LV WOZ, 3DBAG, CBS en EP-Online, plus de lookup-cache |
+| [packages/config](packages/config) | `@sustainability/config`: gedeelde Vite-, Vitest- en ESLint-config en het `sustainability-workers` deploy-script |
+
+Apps importeren nooit uit elkaar; gedeelde code staat in `packages/`. De `/api`-routes van beide apps hebben rate limiting (120 calls per minuut per IP).
 
 ## Aan de slag
 
 ```bash
-pnpm install                    # alle apps
+pnpm install                    # alle apps en packages
 pnpm dev                        # alle apps in dev-modus (turbo)
 pnpm build | typecheck | lint | test
-pnpm --filter homeplan <script> # één script van één app
+pnpm --filter homeplan <script> # één script van één app (of: pnpm homeplan <script>)
 ```
 
 Gebruik altijd `pnpm`, nooit `npm` of `yarn`. Per app: zie de README in de app-map.
+
+## CI en deploy
+
+- Elke PR naar `main` draait [CI](.github/workflows/ci.yml): typecheck, lint, test en build voor alle apps en packages.
+- Een gemergde PR deployt de betrokken app naar al zijn gemeente-Workers ([Homeplan](.github/workflows/deploy-homeplan.yml), [Ecoscope](.github/workflows/deploy-ecoscope.yml)). Direct pushen naar `main` deployt niet.
+
+Meer documentatie: [CLAUDE.md](CLAUDE.md) en [.claude/docs](.claude/docs).
