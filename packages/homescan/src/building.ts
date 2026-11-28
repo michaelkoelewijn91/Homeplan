@@ -2,6 +2,8 @@ import { deepMerge, isPlainObject, localized } from "@sustainability/tenants";
 import { z } from "zod";
 
 import { baseLabels, type BaseLabel, type CalcConfig } from "./calculation";
+import { periodFor, type HomesConfig } from "./homes";
+import type { HomeType } from "./plan";
 
 // Static metadata for the home scan: building parts, installations, measures and packages.
 // Every number lives in the tenant's CalcConfig.
@@ -26,7 +28,7 @@ export const glassTypes = { single: "poor", double: "fair", hrpp: "good", triple
 export type GlassType = keyof typeof glassTypes;
 
 export const heatingTypes = { boiler: "fair", hybrid: "good", heatPump: "good" } as const satisfies Record<string, ScoreStatus>;
-type HeatingType = keyof typeof heatingTypes;
+export type HeatingType = keyof typeof heatingTypes;
 
 export const ventilationTypes = {
   natural: "poor",
@@ -35,10 +37,10 @@ export const ventilationTypes = {
   balanced: "good",
   decentral: "good",
 } as const satisfies Record<string, ScoreStatus>;
-type VentilationType = keyof typeof ventilationTypes;
+export type VentilationType = keyof typeof ventilationTypes;
 
 export const cookingTypes = { gas: "poor", electric: "fair", induction: "good" } as const satisfies Record<string, ScoreStatus>;
-type CookingType = keyof typeof cookingTypes;
+export type CookingType = keyof typeof cookingTypes;
 
 const roofKinds = ["pitched", "flat", "mixed"] as const;
 type RoofKind = (typeof roofKinds)[number];
@@ -94,47 +96,31 @@ export type Building = {
 const insulationOrder: InsulationLevel[] = ["none", "limited", "fair", "good", "excellent"];
 const glassOrder: GlassType[] = ["single", "double", "hrpp", "triple"];
 
-type Period = { before: number; facade: InsulationLevel; floor: InsulationLevel; roof: InsulationLevel; ground: GlassType; upper: GlassType; ventilation: VentilationType };
-
-/** Typical state of a home by build year. Rough rules of thumb, always editable on the score step. */
-const periods: Period[] = [
-  { before: 1945, facade: "none", floor: "none", roof: "none", ground: "double", upper: "single", ventilation: "natural" },
-  { before: 1975, facade: "none", floor: "none", roof: "limited", ground: "double", upper: "double", ventilation: "natural" },
-  { before: 1992, facade: "limited", floor: "limited", roof: "limited", ground: "double", upper: "double", ventilation: "mechanical" },
-  { before: 2006, facade: "fair", floor: "fair", roof: "good", ground: "hrpp", upper: "double", ventilation: "mechanical" },
-  { before: 2015, facade: "good", floor: "good", roof: "good", ground: "hrpp", upper: "hrpp", ventilation: "mechanical" },
-];
-const newest: Omit<Period, "before"> = { facade: "excellent", floor: "excellent", roof: "excellent", ground: "hrpp", upper: "hrpp", ventilation: "demand" };
-
 const raise = <T>(order: T[], value: T, by: number) => order[Math.min(order.length - 1, order.indexOf(value) + by)];
 
 /**
- * What we assume about a home. A label clearly better than usual for its age (two or more classes) means earlier
- * improvements, so the assumed levels move up with it.
+ * What we assume about a home: its build period and model home (homes.ts). A label clearly better than usual for
+ * its age (two or more classes) means earlier improvements, so the assumed insulation and glass move up with it.
  */
-export function assumedBuilding(input: {
-  year: number;
-  type: string;
-  label: BaseLabel;
-  typicalLabel: BaseLabel;
-  roofKind: RoofKind;
-}): Building {
-  const period = periods.find((p) => input.year < p.before) ?? newest;
-  const classes = baseLabels.indexOf(input.typicalLabel) - baseLabels.indexOf(input.label);
+export function assumedBuilding(
+  input: { year: number; type: HomeType; label: BaseLabel; roofKind: RoofKind },
+  homes: HomesConfig,
+): Building {
+  const period = periodFor(homes, input.year);
+  const classes = baseLabels.indexOf(period.label) - baseLabels.indexOf(input.label);
   const up = Math.max(0, classes - 1);
-  const apartment = input.type === "apartment";
+  const own = homes.types[input.type].hasFloorAndRoof;
   const roof = raise(insulationOrder, period.roof, up);
   return {
     facade: raise(insulationOrder, period.facade, up),
-    floor: apartment ? "absent" : raise(insulationOrder, period.floor, up),
-    flatRoof: apartment || input.roofKind === "pitched" ? "absent" : roof,
-    pitchedRoof: apartment || input.roofKind === "flat" ? "absent" : roof,
-    glassGround: raise(glassOrder, period.ground, up),
-    glassUpper: raise(glassOrder, period.upper, up),
-    // New homes are built without a gas connection since 1 July 2018 (Gaswet), so they heat with a heat pump.
-    heating: input.year >= 2018 ? "heatPump" : "boiler",
+    floor: own ? raise(insulationOrder, period.floor, up) : "absent",
+    flatRoof: !own || input.roofKind === "pitched" ? "absent" : roof,
+    pitchedRoof: !own || input.roofKind === "flat" ? "absent" : roof,
+    glassGround: raise(glassOrder, period.glassGround, up),
+    glassUpper: raise(glassOrder, period.glassUpper, up),
+    heating: period.heating,
     ventilation: period.ventilation,
-    cooking: input.year >= 2018 ? "induction" : "gas",
+    cooking: period.cooking,
     showerRecovery: false,
   };
 }
@@ -156,10 +142,10 @@ export function resolveBuilding(input: BuildingInput, assumed: Building): Buildi
 }
 
 /** Rough surface areas in m², from the floor area and home type. */
-export function buildingAreas(input: { type: keyof CalcConfig["building"]["exposure"]; area: number }, building: Building, calc: CalcConfig["building"]) {
-  const storeys = input.type === "apartment" ? 1 : 2;
+export function buildingAreas(input: { type: HomeType; area: number }, building: Building, calc: CalcConfig["building"], homes: HomesConfig) {
+  const { storeys, exposure } = homes.types[input.type];
   const footprint = input.area / storeys;
-  const wallGross = 4 * Math.sqrt(footprint) * calc.exposure[input.type] * calc.storeyHeight * storeys * calc.wallNetFactor;
+  const wallGross = 4 * Math.sqrt(footprint) * exposure * calc.storeyHeight * storeys * calc.wallNetFactor;
   const glass = input.area * calc.glassShareOfFloor;
   const hasFlat = building.flatRoof !== "absent";
   const hasPitched = building.pitchedRoof !== "absent";

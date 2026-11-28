@@ -27,7 +27,8 @@ The model is the shared package `@sustainability/homescan` (`packages/homescan`)
 
 | File | Role |
 | --- | --- |
-| `packages/homescan/src/building.ts` | Levels and labels, assumptions per build period, surface areas, measure catalogue, `measureOrder`, `measureApplies()`, packages and `recommendedPackage()` |
+| `packages/homescan/src/homes.ts` | **Config**: assumptions per build period (label, insulation, glass, ventilation, heating, cooking) and model home per type (storeys, exposure, gas factor, own floor/roof). Lives in `calc.homes`, so a tenant can override it (an array replaces the whole array). Ecoscope's estimated label reads it too |
+| `packages/homescan/src/building.ts` | Levels and labels, `assumedBuilding()` (period + model home, raised by a better label), surface areas, measure catalogue, `measureOrder`, `measureApplies()`, packages and `recommendedPackage()` |
 | `packages/homescan/src/plan.ts` | Form schema, steps and `createPlanModel()`: `buildingFor()`, `selectionFor()`, `calculatePlan()` |
 | `packages/homescan/src/calculation.ts` | Every number (`defaultCalc`), overridable per tenant via `calc` |
 | `app/tenants/schema.ts`, `default.ts`, `define.ts` (uses `withDefaultPackages`) | Tenant `packages` and their validation |
@@ -35,7 +36,7 @@ The model is the shared package `@sustainability/homescan` (`packages/homescan`)
 ## Input rules
 
 - Building fields, `packageId` and `selectedMeasures` are `null` while the user hasn't answered. `null` means "use our assumption" (or the recommended package and its required measures), so assumptions keep following year and label.
-- Homes from 2018 on (gasloos per Gaswet, 1 July 2018) are assumed to have a full heat pump and induction cooking; older homes a boiler. EP-Online has no installation data, so this is the only signal.
+- Everything on the score step starts from `homes.ts`: no public source has insulation or installations per home (EP-Online neither). Homes from 2018 on (gasloos per Gaswet, 1 July 2018) are assumed to have a full heat pump and induction cooking; older homes a boiler.
 - A new address found by `AddressCheck` resets all scan answers and the package.
 - Without a registered label, `label` becomes `"unknown"` and is estimated from the build year. Never leave the form's starting label on a found home.
 - The ticks in `selectedMeasures` decide what is in the plan. `solarOn`, `battery`, `hp`, `ev` and friends are only that measure's settings. Use `plan.effectiveInput` for what is really in the plan and `plan.input` for the raw form values.
@@ -50,7 +51,7 @@ The model is the shared package `@sustainability/homescan` (`packages/homescan`)
    - Start: the registered EP2 from EP-Online (form field `ep2`) while `label` is still in its class, else `fallbackEp2` (middle of the class).
    - Each scenario returns `primaryUse` (heating, standard hot water `hotWaterKwhPerM2`, fans; gas × 1, electricity × 1,45) and `primarySolar` (all panels on the building, also fed back, × 1,45). Cooking, appliances, the car and the battery don't count, and neither does real usage from the bill.
    - `ep2After = (ep2Now + solarNow/m²) × primaryUse ratio − solarAfter/m²`. A ratio, not a difference, because NTA 8800 assumes standard use that is often far above our calibrated real use.
-   - `label`/`labelAfter` use all 11 classes. Everything keyed on A–G (`gasPerM2`, `labelByYear`, `assumedBuilding`, package `labelIn`) uses `baseLabel()`, which counts A+ … A++++ as A.
+   - `label`/`labelAfter` use all 11 classes. Everything keyed on A–G (`gasPerM2`, the period `label` in `homes.ts`, `assumedBuilding`, package `labelIn`) uses `baseLabel()`, which counts A+ … A++++ as A.
 
 The gas standing charge only disappears when no gas is left, so a full heat pump needs electric cooking to save it.
 

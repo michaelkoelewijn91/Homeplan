@@ -41,6 +41,20 @@ describe("assumed heating", () => {
   });
 });
 
+describe("build periods (homes.ts)", () => {
+  it("start at 0 and run in ascending order", () => {
+    const from = defaultCalc.homes.periods.map((p) => p.from);
+    expect(from[0]).toBe(0);
+    expect(from).toEqual([...from].sort((a, b) => a - b));
+  });
+
+  it("follow a tenant override", () => {
+    const periods = defaultCalc.homes.periods.map((p) => ({ ...p, ventilation: "balanced" as const }));
+    const model = createPlanModel({ calc: deepMerge(defaultCalc, { homes: { periods } }), steps: optionalSteps, schemes: [] });
+    expect(model.buildingFor({ ...model.defaults, year: 1930, label: "unknown" }).building.ventilation).toBe("balanced");
+  });
+});
+
 describe("calc overrides", () => {
   it("uses tenant prices as form defaults and in costs", () => {
     const calc = deepMerge(defaultCalc, { prices: { electricity: 0.4 }, solar: { costPerPanel: 100 } });

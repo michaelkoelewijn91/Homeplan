@@ -1,3 +1,5 @@
+import { defaultHomes } from "./homes";
+
 /** Energy label classes under NTA 8800, best first. */
 export const energyLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
 export type EnergyLabel = (typeof energyLabels)[number];
@@ -16,6 +18,9 @@ export const baseLabel = (label: EnergyLabel): BaseLabel => (label.startsWith("A
  * via `calc` in haar tenant-config; zie apps/homeplan/app/tenants/.
  */
 export const defaultCalc = {
+  /** aannames per bouwperiode en modelwoning per woningtype: zie homes.ts */
+  homes: defaultHomes,
+
   /** standaard energietarieven die de gebruiker als startwaarde ziet */
   prices: {
     /** € per kWh stroom (gemiddelde grote energiebedrijven 2025) */
@@ -47,21 +52,10 @@ export const defaultCalc = {
   usageEstimate: {
     /** m³ gas per m² woonoppervlak per jaar, per energielabel */
     gasPerM2: { A: 5, B: 7, C: 9.5, D: 11.5, E: 13, F: 14.5, G: 16 },
-    /** correctie op gasverbruik per woningtype */
-    homeTypeFactor: { apartment: 0.75, terraced: 0.9, corner: 1, semi: 1.05, detached: 1.2 },
     /** stroomverbruik: basis + per persoon + per m² (kWh per jaar) */
     elecBase: 900,
     elecPerPerson: 650,
     elecPerM2: 4,
-    /** geschat label als het onbekend is: gebouwd vóór `before` → `label`; daarna `newest` */
-    labelByYear: [
-      { before: 1946, label: "F" },
-      { before: 1975, label: "E" },
-      { before: 1992, label: "D" },
-      { before: 2006, label: "C" },
-      { before: 2015, label: "B" },
-    ] as { before: number; label: BaseLabel }[],
-    labelNewest: "A" as BaseLabel,
   },
 
   /**
@@ -100,8 +94,6 @@ export const defaultCalc = {
     bareConstructionRc: 0.35,
     /** U-waarde per glassoort (W/m²K) */
     glassU: { single: 5.2, double: 2.8, hrpp: 1.2, triple: 0.8 },
-    /** deel van de gevelomtrek dat aan buitenlucht grenst */
-    exposure: { apartment: 0.5, terraced: 0.5, corner: 0.75, semi: 0.75, detached: 1 },
     storeyHeight: 2.7,
     /** m² glas per m² woonoppervlak */
     glassShareOfFloor: 0.18,

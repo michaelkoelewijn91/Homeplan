@@ -1,3 +1,5 @@
+import { defaultHomes, periodFor } from "@sustainability/homescan/homes";
+
 /** Energielabel classes under NTA 8800 (the method since 2021, as EP-Online registers them), best first. */
 export const energieLabels = ["A++++", "A+++", "A++", "A+", "A", "B", "C", "D", "E", "F", "G"] as const;
 export type EnergieLabel = (typeof energieLabels)[number];
@@ -38,22 +40,10 @@ export function dominantLabel(counts: LabelCounts): EnergieLabel | null {
   return best;
 }
 
-/**
- * Typical label for a bouwjaar. Copy of Homeplan's `calc.usageEstimate.labelByYear` / `labelNewest`
- * (apps/homeplan/app/config/calculation.ts); keep the two in step.
- */
-const labelByYear: { before: number; label: EnergieLabel }[] = [
-  { before: 1946, label: "F" },
-  { before: 1975, label: "E" },
-  { before: 1992, label: "D" },
-  { before: 2006, label: "C" },
-  { before: 2015, label: "B" },
-];
-const labelNewest: EnergieLabel = "A";
-
+/** Typical label for a bouwjaar: the planner's build period table (`@sustainability/homescan`, homes.ts). */
 export function estimateLabel(bouwjaar: number | null): EnergieLabel | null {
   if (bouwjaar === null) return null;
-  return labelByYear.find((step) => bouwjaar < step.before)?.label ?? labelNewest;
+  return periodFor(defaultHomes, bouwjaar).label;
 }
 
 /**
