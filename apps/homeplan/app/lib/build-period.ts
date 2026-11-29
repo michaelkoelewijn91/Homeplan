@@ -9,6 +9,9 @@ const periods = [
   { id: "nearlyZero", until: Infinity },
 ] as const;
 
+/** Every bouwperiode, oldest first. */
+export const buildPeriodIds = periods.map((p) => p.id);
+
 export type BuildPeriodId = (typeof periods)[number]["id"];
 
 export function buildPeriodFor(year: number): BuildPeriodId {
