@@ -15,11 +15,11 @@ The docs and skills below are about **Homeplan**: their file paths (`app/…`, `
 Nothing deploys automatically: a merge to `main` only versions and tags; production is deployed by hand on a tag. Details in [Deploy](.claude/docs/deploy.md) ("Release and deploy", "PR previews").
 
 1. **PR**: every change goes through a PR from a feature branch. A PR that changes an app or package gets a changeset (`pnpm changeset` at the repo root, or write `.changeset/<name>.md` with frontmatter `"<package>": patch|minor|major` and one changelog line). Docs- or CI-only PRs need none. A bump of a shared package also patch-bumps the apps that use it.
-2. **Approval and merge**: never merge a PR (also not "Version packages") until it has an approving review from the owner (`michaelkoelewijn91`) in GitHub, even when CI is green. Then merge only when asked.
+2. **Approval and merge**: never merge a PR (also not "Version packages") until it has an approving review in GitHub from a maintainer (someone with write access), even when CI is green. Then merge only when asked.
 3. **Version packages PR**: after a merge to `main`, `.github/workflows/release.yml` opens or updates the PR "Version packages" (branch `changeset-release/main`) with new versions and `CHANGELOG.md`'s. CI does not start on it by itself: Actions → CI → Run workflow on `changeset-release/main`. Never run `pnpm changeset version` or `pnpm changeset tag` by hand.
 4. **Tags**: merging "Version packages" tags each new version as `<package>@<version>`, e.g. `homeplan@1.2.0`, `ecoscope@1.0.3`, `@sustainability/tenants@1.1.0`.
 5. **Deploy (by hand)**: Actions → Deploy Homeplan (or Deploy Ecoscope) → Run workflow → Use workflow from → Tags → `homeplan@<version>` (`ecoscope@<version>`). It deploys every municipality's Worker and refuses to run on a branch. An older tag is a rollback.
-6. **Previews**: opt-in per PR with the label `preview-homeplan` (→ `https://homeplan-pr-<number>.michaelkoelewijn91.workers.dev`) or `preview-ecoscope` (→ `ecoscope-pr-<number>…`). The URL appears in a bot comment; removing the label or closing/merging the PR deletes the preview Worker.
+6. **Previews**: opt-in per PR with the label `preview-homeplan` (Worker `homeplan-pr-<number>` on workers.dev) or `preview-ecoscope` (Worker `ecoscope-pr-<number>`). The URL appears in a bot comment; removing the label or closing/merging the PR deletes the preview Worker.
 
 ## Index
 
