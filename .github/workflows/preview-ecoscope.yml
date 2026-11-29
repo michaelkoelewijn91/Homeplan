@@ -3,11 +3,18 @@ name: Preview Ecoscope
 # A PR to main gets its own Worker with the default tenant (ecoscope-pr-<number>.<account>.workers.dev) only when
 # the label `preview-ecoscope` is added. Pushes redeploy it while the label is set; removing the label, closing or
 # merging the PR deletes it. The logic lives in preview-worker.yml (shared with Homeplan).
-# No paths filter: the label is the choice, also for a PR that only changes shared code.
+# No paths filter on code: the label is the choice, also for a PR that only changes shared code.
 on:
   pull_request:
     types: [labeled, unlabeled, synchronize, reopened, closed]
     branches: [main]
+    # A PR that only touches these files gets no run at all: that is the "Version packages" PR (versions,
+    # changelogs, consumed changesets). It can never have a preview, and without this its merge starts a
+    # skipped run. A PR with app or package code always has other files, so it still runs.
+    paths-ignore:
+      - '.changeset/**'
+      - '**/CHANGELOG.md'
+      - '**/package.json'
 
 permissions:
   contents: read
