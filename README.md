@@ -27,6 +27,7 @@ Gebruik altijd `pnpm`, nooit `npm` of `yarn`. Per app: zie de README in de app-m
 ## CI en deploy
 
 - Elke PR naar `main` draait [CI](.github/workflows/ci.yml): typecheck, lint, test en build voor alle apps en packages.
-- Een gemergde PR deployt de betrokken app naar al zijn gemeente-Workers ([Homeplan](.github/workflows/deploy-homeplan.yml), [Ecoscope](.github/workflows/deploy-ecoscope.yml)). Direct pushen naar `main` deployt niet.
+- Een gemergde PR krijgt een tag `release-<datum>-<sha>` ([release-tag](.github/workflows/release-tag.yml)). Productie deployt alleen met de hand op zo'n tag: Actions → [Deploy Homeplan](.github/workflows/deploy-homeplan.yml) / [Deploy Ecoscope](.github/workflows/deploy-ecoscope.yml) → Run workflow → Use workflow from → Tags. Niets deployt automatisch.
+- Een PR-preview op workers.dev komt er alleen met het label `preview-homeplan` of `preview-ecoscope`; label weghalen, sluiten of mergen verwijdert de Worker weer.
 
 Meer documentatie: [CLAUDE.md](CLAUDE.md) en [.claude/docs](.claude/docs).

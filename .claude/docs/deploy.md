@@ -24,13 +24,16 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 - Each env is a block under `env` in `wrangler.jsonc` with `"name": "<slug>"` (so the URL is `<slug>.<account>.workers.dev`, not wrangler's default `homeplan-<slug>`) and `TENANT=<slug>`. Vars are **not** inherited, so every env repeats `BASE_DOMAIN`/`DEFAULT_TENANT`.
 - With the Vite plugin the env is chosen **at build time**: `CLOUDFLARE_ENV=<slug> pnpm build` writes the flattened config to `build/server/wrangler.json`, and `wrangler deploy` uses that. `wrangler deploy --env` does not work on the built output; use the `deploy:<slug>` scripts.
-- Secrets are per Worker. CI uploads `EP_ONLINE_API_KEY` (GitHub secret) with every deploy of every Worker, so a new env gets it automatically (see "Automatic deploy"). By hand: `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
+- Secrets are per Worker. CI uploads `EP_ONLINE_API_KEY` (GitHub secret) with every deploy of every Worker, so a new env gets it automatically (see "Release and deploy"). By hand: `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.
 - The top-level Worker has `DEFAULT_TENANT=default` because the workers.dev host matches no tenant. Clear it when the domain routes go live (unknown subdomains must 404 again).
 - New municipality: add an `env.<slug>` block and a `deploy:<slug>` script; `deploy:all` and CI pick up the env automatically. When it moves to `<slug>.<BASE_DOMAIN>`, remove its env, script and Worker (`pnpm wrangler delete --name <slug>`).
 
-## Automatic deploy (GitHub Actions)
+## Release and deploy (GitHub Actions)
 
-`.github/workflows/deploy-homeplan.yml` (repo root) runs when a PR that touches `apps/homeplan/**`, `packages/**`, the lockfile or the workspace file is merged into `main` (or by hand: Actions → Deploy Homeplan → Run workflow). Direct pushes to `main` do not deploy. A new app gets its own workflow with its own `paths` filter.
+Nothing deploys to production automatically. Two steps:
+
+1. **Tag** (automatic): `.github/workflows/release-tag.yml` puts an annotated tag `release-<YYYY-MM-DD>-<short sha>` (message: PR number and title) on the merge commit of every PR merged into `main`. The run summary names the tag. A tag pushed with `GITHUB_TOKEN` triggers no other workflow.
+2. **Deploy** (by hand): Actions → Deploy Homeplan → Run workflow → Use workflow from → Tags → `release-…`. `.github/workflows/deploy-homeplan.yml` only has `workflow_dispatch`; its first step fails when it is not run on a `release-*` tag, so a branch (also `main`) is never deployed. Deploy Ecoscope works the same way; start each app you want to release. An older tag redeploys an older version (a rollback of every Worker).
 
 - Job `plan` runs `pnpm exec sustainability-workers` in `apps/homeplan`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
 - Job `deploy` is a matrix over that list: one job per Worker, in parallel (`max-parallel: 10` against Cloudflare API rate limits). Total time stays ~one build, however many municipalities.
@@ -40,16 +43,17 @@ Until there is a domain, every municipality gets its own Worker on the free work
 Needs three GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID` and `EP_ONLINE_API_KEY`.
 
 - Each deploy job writes `EP_ONLINE_API_KEY` to a temp JSON file and passes it to `wrangler deploy --secrets-file`, so the secret ships with the new version of every Worker (no `wrangler secret put` needed, also not for a new municipality). The job fails if the GitHub secret is missing.
-- Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow.
+- Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow on the latest `release-…` tag.
 
 ## PR previews
 
-`.github/workflows/preview-homeplan.yml` gives every PR to `main` its own Worker with the default tenant: `homeplan-pr-<number>` at `https://homeplan-pr-<number>.michaelkoelewijn91.workers.dev`.
+Previews are opt-in per PR, with a label. `.github/workflows/preview-homeplan.yml` gives a PR to `main` that has the label **`preview-homeplan`** its own Worker with the default tenant: `homeplan-pr-<number>` at `https://homeplan-pr-<number>.michaelkoelewijn91.workers.dev`. A PR without the label gets no preview.
 
-The logic is shared with Ecoscope in the reusable workflow `.github/workflows/preview-worker.yml` (`workflow_call`, inputs `app`, `title`, `ep-online-api-key`). `preview-homeplan.yml` and `preview-ecoscope.yml` only hold the triggers (and `paths`), permissions, concurrency and which secrets to pass. Change the deploy, comment or cleanup steps there, once for both apps.
+The logic is shared with Ecoscope in the reusable workflow `.github/workflows/preview-worker.yml` (`workflow_call`, inputs `app`, `title`, `label`, `ep-online-api-key`). `preview-homeplan.yml` and `preview-ecoscope.yml` only hold the triggers, permissions, concurrency and which secrets to pass. Change the deploy, comment or cleanup steps there, once for both apps.
 
-- Opened, pushed or reopened: builds the top-level config, then rewrites `build/server/wrangler.json` (name `homeplan-pr-<number>`, no `routes`, no crons, `workers_dev: true`, `DEFAULT_TENANT=default`) and deploys it with `EP_ONLINE_API_KEY`. A bot comment on the PR holds the URL and is updated on every push.
-- Closed or merged: deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. The workflow only ever creates or deletes names matching `homeplan-pr-<digits>`, so production Workers are never touched.
+- Label added, or a push / reopen while the label is set: builds the top-level config, then rewrites `build/server/wrangler.json` (name `homeplan-pr-<number>`, no `routes`, no crons, `workers_dev: true`, `DEFAULT_TENANT=default`) and deploys it with `EP_ONLINE_API_KEY`. A bot comment on the PR holds the URL and is updated on every deploy. Opening a PR with the label already set also sends `labeled`, so it deploys once.
+- Label removed, or PR closed or merged: deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. Close and merge always run the cleanup, also when the label was removed earlier.
+- Other labels do not touch the preview: their runs use a separate concurrency group, so they never cancel a running deploy. The workflow only ever creates or deletes names matching `homeplan-pr-<digits>`, so production Workers are never touched.
 - Uses the same `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `EP_ONLINE_API_KEY` secrets. PRs from forks and Dependabot get no secrets, so they get no preview (CI still runs).
 - The preview shares the rate-limit namespace (`1001`) with production; harmless for preview traffic.
 - Leftover preview (e.g. a cancelled cleanup): `pnpm wrangler delete --name homeplan-pr-<number>`, or re-run the cleanup job of the closed PR.
@@ -103,7 +107,7 @@ pnpm wrangler rollback --name <slug>        # to the previous version; pass a ve
 1. Add the tenant as usual (add-tenant skill).
 2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "name": "<slug>", "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
 3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI read the env list from `wrangler.jsonc`).
-4. `pnpm cf-typegen`, then merge the PR: CI deploys the new Worker with `EP_ONLINE_API_KEY` from the GitHub secret. (Deploying by hand with `pnpm deploy:<slug>` instead? Then also run `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.)
+4. `pnpm cf-typegen`, merge the PR, then run Deploy Homeplan on its `release-…` tag: CI deploys the new Worker with `EP_ONLINE_API_KEY` from the GitHub secret. (Deploying by hand with `pnpm deploy:<slug>` instead? Then also run `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.)
 5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek mijn woning".
 
 **Remove a Worker** (municipality moved to its subdomain, or gone)
@@ -132,7 +136,7 @@ Remove its env block and `deploy:<slug>` script, then `pnpm wrangler delete --na
 2. DNS: proxied records for the apex and `*` (e.g. `AAAA 100::`).
 3. Fill `BASE_DOMAIN` and uncomment `routes` in `wrangler.jsonc` (`<domein>/*` and `*.<domein>/*`). Universal SSL covers `*.<domein>` one level deep.
 4. `pnpm wrangler login`, `pnpm wrangler secret put EP_ONLINE_API_KEY`, set `DEFAULT_TENANT` to `""`, `pnpm run deploy`.
-5. Add the GitHub secrets from "Automatic deploy (GitHub Actions)".
+5. Add the GitHub secrets from "Release and deploy (GitHub Actions)".
 
 ## Own domains of municipalities (later)
 
@@ -158,7 +162,7 @@ curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braass
 
 ## Ecoscope
 
-`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts (shared `sustainability-workers`), and its own workflow `.github/workflows/deploy-ecoscope.yml` (runs on merged PRs touching `apps/ecoscope/**`, `packages/**`, lockfile, workspace file; same GitHub secrets). Run the commands above from `apps/ecoscope`.
+`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts (shared `sustainability-workers`), and its own workflow `.github/workflows/deploy-ecoscope.yml` (by hand on a `release-…` tag, see "Release and deploy"; same GitHub secrets). Run the commands above from `apps/ecoscope`.
 
 Worker names are prefixed with `ecoscope-` so they don't clash with Homeplan's Workers on the same account:
 
@@ -171,12 +175,12 @@ So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new en
 
 ### Ecoscope PR previews
 
-`.github/workflows/preview-ecoscope.yml` calls the same `preview-worker.yml` as Homeplan's "PR previews" for every PR to `main` that touches Ecoscope (same `paths` as `deploy-ecoscope.yml`): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
+`.github/workflows/preview-ecoscope.yml` calls the same `preview-worker.yml` as Homeplan's "PR previews" for a PR to `main` with the label **`preview-ecoscope`** (no `paths` filter: the label decides): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the label is removed or the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
 
 - Passes `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` only (`ep-online-api-key` off); Ecoscope Workers have no secrets.
 - Keeps the `ENERGIELABELS` binding to the production namespace, so the preview shows the real labels. That is safe because the app only reads it (`env.ENERGIELABELS.get` in `app/lib/energielabel.server.ts`); only `pnpm energielabels` writes. A PR that adds a write to that binding would write to production data from its preview: give the preview its own namespace first.
 - Shares the rate-limit namespace (`1002`) with the Ecoscope production Workers.
-- A PR touching Homeplan only gets no Ecoscope preview. If a PR stops touching Ecoscope after its preview was deployed, the close run is skipped too: delete it with `pnpm wrangler delete --name ecoscope-pr-<number>` from `apps/ecoscope`.
+- Leftover preview (e.g. a cancelled cleanup): `pnpm wrangler delete --name ecoscope-pr-<number>` from `apps/ecoscope`.
 
 ### Ecoscope energielabels (KV)
 

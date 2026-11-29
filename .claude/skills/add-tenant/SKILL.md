@@ -81,7 +81,7 @@ Until the app runs on its own domain, every municipality has its own Worker at `
 3. `pnpm cf-typegen` (updates `worker-configuration.d.ts`, which is committed).
 4. Do the same in `apps/ecoscope` (`wrangler.jsonc` env with `"name": "ecoscope-<slug>"`, `deploy:<slug>` script, `pnpm cf-typegen`). Its URL is `ecoscope-<slug>.<account>.workers.dev`; it needs no secret. Bindings are not inherited either: copy the env's `kv_namespaces` line (`ENERGIELABELS`, same id as the top level) too, or the map has no registered energielabels (`wrangler.test.ts` checks this).
 
-Deploying happens in CI when the PR is merged: `.github/workflows/deploy-homeplan.yml` picks up the new env and uploads `EP_ONLINE_API_KEY` from the GitHub repository secret with the deploy, so no manual `wrangler secret put` is needed.
+Deploying happens in CI, by hand after the merge: run Actions → Deploy Homeplan on the PR's `release-…` tag. `.github/workflows/deploy-homeplan.yml` picks up the new env and uploads `EP_ONLINE_API_KEY` from the GitHub repository secret with the deploy, so no manual `wrangler secret put` is needed.
 
 Deploying by hand is outward-facing: only when the user asks. Then the secret must be set by hand too:
 
