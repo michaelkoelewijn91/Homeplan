@@ -1,7 +1,8 @@
 name: Deploy Ecoscope
 
-# Only by hand, on a release tag: Actions → this workflow → Run workflow → Use workflow from → Tags → release-…
-# (release-tag.yml tags every PR merged into main). Nothing deploys automatically, also not a merge or a push to main.
+# Only by hand, on a release tag: Actions → this workflow → Run workflow → Use workflow from → Tags → ecoscope@<version>
+# (release.yml tags every new version when the Changesets PR "Version packages" is merged). Older release-… tags
+# (before Changesets) still deploy, for a rollback. Nothing deploys automatically, also not a merge or a push to main.
 # A run on a branch fails in the first step. Retry after a Cloudflare hiccup: re-run the failed jobs.
 on:
   workflow_dispatch:
@@ -24,8 +25,8 @@ jobs:
     steps:
       - name: Check that a release tag is deployed
         run: |
-          if [ "$REF_TYPE" != tag ] || [[ "$REF_NAME" != release-* ]]; then
-            echo "::error::Run this workflow on a release-… tag (Use workflow from → Tags), not on '$REF_NAME'."
+          if [ "$REF_TYPE" != tag ] || { [[ "$REF_NAME" != ecoscope@* ]] && [[ "$REF_NAME" != release-* ]]; }; then
+            echo "::error::Run this workflow on an ecoscope@… tag (Use workflow from → Tags), not on '$REF_NAME'."
             exit 1
           fi
           echo "Deploying **$REF_NAME** (${GITHUB_SHA::7})." >> "$GITHUB_STEP_SUMMARY"

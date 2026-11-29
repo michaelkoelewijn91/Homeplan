@@ -27,7 +27,7 @@ Gebruik altijd `pnpm`, nooit `npm` of `yarn`. Per app: zie de README in de app-m
 ## CI en deploy
 
 - Elke PR naar `main` draait [CI](.github/workflows/ci.yml): typecheck, lint, test en build voor alle apps en packages.
-- Een gemergde PR krijgt een tag `release-<datum>-<sha>` ([release-tag](.github/workflows/release-tag.yml)). Productie deployt alleen met de hand op zo'n tag: Actions → [Deploy Homeplan](.github/workflows/deploy-homeplan.yml) / [Deploy Ecoscope](.github/workflows/deploy-ecoscope.yml) → Run workflow → Use workflow from → Tags. Niets deployt automatisch.
+- Versies via [Changesets](https://github.com/changesets/changesets): zet in elke PR een changeset (`pnpm changeset`). Na de merge houdt [Release](.github/workflows/release.yml) een PR "Version packages" bij; merge je die, dan komen er tags als `homeplan@1.2.0` / `ecoscope@1.0.3`. Productie deployt alleen met de hand op zo'n tag: Actions → [Deploy Homeplan](.github/workflows/deploy-homeplan.yml) / [Deploy Ecoscope](.github/workflows/deploy-ecoscope.yml) → Run workflow → Use workflow from → Tags. Niets deployt automatisch.
 - Een PR-preview op workers.dev komt er alleen met het label `preview-homeplan` of `preview-ecoscope`; label weghalen, sluiten of mergen verwijdert de Worker weer.
 
 Meer documentatie: [CLAUDE.md](CLAUDE.md) en [.claude/docs](.claude/docs).
