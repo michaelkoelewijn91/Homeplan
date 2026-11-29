@@ -30,10 +30,11 @@ Until there is a domain, every municipality gets its own Worker on the free work
 
 ## Release and deploy (GitHub Actions)
 
-Nothing deploys to production automatically. Two steps:
+Versions and tags come from [Changesets](https://github.com/changesets/changesets). Nothing deploys to production automatically. Three steps:
 
-1. **Tag** (automatic): `.github/workflows/release-tag.yml` puts an annotated tag `release-<YYYY-MM-DD>-<short sha>` (message: PR number and title) on the merge commit of every PR merged into `main`. The run summary names the tag. A tag pushed with `GITHUB_TOKEN` triggers no other workflow.
-2. **Deploy** (by hand): Actions → Deploy Homeplan → Run workflow → Use workflow from → Tags → `release-…`. `.github/workflows/deploy-homeplan.yml` only has `workflow_dispatch`; its first step fails when it is not run on a `release-*` tag, so a branch (also `main`) is never deployed. Deploy Ecoscope works the same way; start each app you want to release. An older tag redeploys an older version (a rollback of every Worker).
+1. **Changeset** (in the PR): run `pnpm changeset` at the repo root, pick the changed apps/packages and patch/minor/major, write one changelog line, commit the new `.changeset/*.md`. A PR without a changeset (docs, CI) releases nothing. A bump of a shared package (`@sustainability/tenants`, `model`, `pdok`, `config`) also patch-bumps the apps that depend on it, so they get a new tag.
+2. **Version PR** (automatic): on every push to `main`, `.github/workflows/release.yml` (`changesets/action`) opens or updates the PR "Version packages" (branch `changeset-release/main`) with the new versions and `CHANGELOG.md`'s. Merging that PR runs the same workflow again, which now finds no pending changesets and runs `pnpm changeset tag`: one tag per new version, e.g. `homeplan@1.2.0`, `ecoscope@1.0.3`, `@sustainability/tenants@1.1.0`. The run summary lists the new tags. A PR or tag made with `GITHUB_TOKEN` triggers no other workflow, so CI does not start on "Version packages" by itself: Actions → CI → Run workflow on `changeset-release/main`. The workflow needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+3. **Deploy** (by hand): Actions → Deploy Homeplan → Run workflow → Use workflow from → Tags → `homeplan@<version>`. `.github/workflows/deploy-homeplan.yml` only has `workflow_dispatch`; its first step fails when it is not run on a `homeplan@*` tag (or an old pre-Changesets `release-*` tag), so a branch (also `main`) is never deployed. Deploy Ecoscope works the same way on `ecoscope@<version>`. An older tag redeploys an older version (a rollback of every Worker).
 
 - Job `plan` runs `pnpm exec sustainability-workers` in `apps/homeplan`, which lists every Worker in `wrangler.jsonc` (top-level + each `env`) as JSON.
 - Job `deploy` is a matrix over that list: one job per Worker, in parallel (`max-parallel: 10` against Cloudflare API rate limits). Total time stays ~one build, however many municipalities.
@@ -43,7 +44,7 @@ Nothing deploys to production automatically. Two steps:
 Needs three GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID` and `EP_ONLINE_API_KEY`.
 
 - Each deploy job writes `EP_ONLINE_API_KEY` to a temp JSON file and passes it to `wrangler deploy --secrets-file`, so the secret ships with the new version of every Worker (no `wrangler secret put` needed, also not for a new municipality). The job fails if the GitHub secret is missing.
-- Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow on the latest `release-…` tag.
+- Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow on the latest `homeplan@…` tag.
 
 ## PR previews
 
@@ -107,7 +108,7 @@ pnpm wrangler rollback --name <slug>        # to the previous version; pass a ve
 1. Add the tenant as usual (add-tenant skill).
 2. In `wrangler.jsonc`, copy an `env` block: `"<slug>": { "name": "<slug>", "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "<slug>" } }`.
 3. In `package.json`, add `"deploy:<slug>": "CLOUDFLARE_ENV=<slug> pnpm run deploy"` (`deploy:all` and CI read the env list from `wrangler.jsonc`).
-4. `pnpm cf-typegen`, merge the PR, then run Deploy Homeplan on its `release-…` tag: CI deploys the new Worker with `EP_ONLINE_API_KEY` from the GitHub secret. (Deploying by hand with `pnpm deploy:<slug>` instead? Then also run `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.)
+4. `pnpm cf-typegen`, add a changeset for `homeplan`, merge the PR and then the "Version packages" PR, then run Deploy Homeplan on the new `homeplan@…` tag: CI deploys the new Worker with `EP_ONLINE_API_KEY` from the GitHub secret. (Deploying by hand with `pnpm deploy:<slug>` instead? Then also run `pnpm wrangler secret put EP_ONLINE_API_KEY --env <slug>`.)
 5. Open `https://<slug>.michaelkoelewijn91.workers.dev` and test "Zoek mijn woning".
 
 **Remove a Worker** (municipality moved to its subdomain, or gone)
@@ -162,7 +163,7 @@ curl --resolve kaag-en-braassem.homeplan.nl:8787:127.0.0.1 http://kaag-en-braass
 
 ## Ecoscope
 
-`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts (shared `sustainability-workers`), and its own workflow `.github/workflows/deploy-ecoscope.yml` (by hand on a `release-…` tag, see "Release and deploy"; same GitHub secrets). Run the commands above from `apps/ecoscope`.
+`apps/ecoscope` is deployed exactly like Homeplan: same `wrangler.jsonc` layout (one env per municipality), `deploy:<slug>` / `deploy:all` scripts (shared `sustainability-workers`), and its own workflow `.github/workflows/deploy-ecoscope.yml` (by hand on an `ecoscope@…` tag, see "Release and deploy"; same GitHub secrets). Run the commands above from `apps/ecoscope`.
 
 Worker names are prefixed with `ecoscope-` so they don't clash with Homeplan's Workers on the same account:
 
