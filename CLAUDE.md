@@ -12,13 +12,13 @@ The docs and skills below are about **Homeplan**: their file paths (`app/…`, `
 
 ## Release workflow (always applies)
 
-Nothing deploys automatically: a merge to `main` only versions and tags; production is deployed by hand on a tag. Details in [Deploy](.claude/docs/deploy.md) ("Release and deploy", "PR previews").
+Nothing deploys automatically: a merge to `main` only versions and tags; production is deployed by hand from a tag. Details in [Deploy](.claude/docs/deploy.md) ("Release and deploy", "PR previews").
 
 1. **PR**: every change goes through a PR from a feature branch. A PR that changes an app or package gets a changeset (`pnpm changeset` at the repo root, or write `.changeset/<name>.md` with frontmatter `"<package>": patch|minor|major` and one changelog line). Docs- or CI-only PRs need none. CI fails a PR that changes an app or package without one (`pnpm changeset status`; for a docs-only change inside an app or package, add `pnpm changeset --empty`). A bump of a shared package also patch-bumps the apps that use it.
 2. **Merge**: never merge a PR (also not "Version packages") on your own, even when CI is green. Merge only when the user explicitly asks to merge that PR. No GitHub review approval is needed.
 3. **Version packages PR**: after a merge to `main`, `.github/workflows/release.yml` opens or updates the PR "Version packages" (branch `changeset-release/main`) with new versions and `CHANGELOG.md`'s. `release.yml` then starts CI on it itself (`workflow_dispatch`, as a PR made with `GITHUB_TOKEN` triggers nothing); if that fails: Actions → CI → Run workflow on `changeset-release/main`. Never run `pnpm changeset version` or `pnpm changeset git-tag` by hand.
 4. **Tags and releases**: merging "Version packages" runs the publish step of `changesets/action` (`pnpm changeset git-tag`): it tags each new version as `<package>@<version>`, e.g. `homeplan@1.2.0`, `ecoscope@1.0.3`, `@sustainability/tenants@1.1.0`, and creates a GitHub release per tag with its changelog entry. All packages are private: nothing is published to npm (the PR text "published to npm automatically" is the action's fixed wording), and nothing deploys.
-5. **Deploy (by hand)**: Actions → Deploy Homeplan (or Deploy Ecoscope) → Run workflow → Use workflow from → Tags → `homeplan@<version>` (`ecoscope@<version>`). It deploys every municipality's Worker and refuses to run on a branch. An older tag is a rollback.
+5. **Deploy (by hand)**: Actions → Deploy Homeplan (or Deploy Ecoscope) → Run workflow → Use workflow from: `main` → Version `1.2.0` (deploys tag `homeplan@1.2.0` / `ecoscope@1.2.0`; empty = the app's latest tag). It deploys every municipality's Worker, refuses to run from anything but `main`, and fails early on an unknown version. An older version is a rollback.
 6. **Previews**: opt-in per PR with the label `preview-homeplan` (Worker `homeplan-pr-<number>` on workers.dev) or `preview-ecoscope` (Worker `ecoscope-pr-<number>`). The URL appears in a bot comment; removing the label or closing/merging the PR deletes the preview Worker.
 
 ## Index

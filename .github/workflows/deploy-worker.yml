@@ -1,8 +1,9 @@
 name: Deploy Worker
 
 # Shared logic for the production deploys, called by deploy-homeplan.yml and deploy-ecoscope.yml (which set the
-# trigger, permissions and concurrency). Deploys every Worker of the app on a release tag <app>@<version>; a run on a
-# branch or another app's tag fails in the first step. Retry after a Cloudflare hiccup: re-run the failed jobs.
+# trigger, permissions and concurrency). Runs from the default branch and deploys every Worker of the app from the release
+# tag <app>@<version> (input version; empty = the latest <app>@* tag). A run from another branch or tag, a malformed
+# version or a missing tag fails in the first step. Retry after a Cloudflare hiccup: re-run the failed jobs.
 on:
   workflow_call:
     inputs:
@@ -10,6 +11,11 @@ on:
         description: App folder under apps/ and tag prefix (homeplan, ecoscope).
         required: true
         type: string
+      version:
+        description: Version to deploy (tag <app>@<version>), e.g. 1.0.2. A leading "<app>@" is ignored. Empty = latest <app>@* tag.
+        required: false
+        type: string
+        default: ""
       ep-online-api-key:
         description: Upload EP_ONLINE_API_KEY as a Worker secret with every version (Homeplan). Ecoscope Workers have no secrets.
         required: false
@@ -30,21 +36,56 @@ jobs:
     timeout-minutes: 5
     outputs:
       workers: ${{ steps.list.outputs.workers }}
+      sha: ${{ steps.sha.outputs.sha }}
     steps:
-      - name: Check that a release tag is deployed
+      # The version comes from an input, not from "Use workflow from" (that picker lists every app's tags and cannot be
+      # filtered per workflow). The workflow itself always runs from the default branch, so a branch's workflow code
+      # never gets the production secrets.
+      - name: Resolve the release tag
+        id: tag
         run: |
           [[ "$APP" =~ ^(homeplan|ecoscope)$ ]] || { echo "::error::Unknown app: $APP"; exit 1; }
-          if [ "$REF_TYPE" != tag ] || [[ "$REF_NAME" != "$APP"@* ]]; then
-            echo "::error::Run this workflow on a $APP@… tag (Use workflow from → Tags), not on '$REF_NAME'."
+          if [ "$REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            echo "::error::Run this workflow from '$DEFAULT_BRANCH' (Use workflow from → $DEFAULT_BRANCH) and pick the version in the Version field, not from '$REF_NAME'."
             exit 1
           fi
-          echo "Deploying **$REF_NAME** (${GITHUB_SHA::7})." >> "$GITHUB_STEP_SUMMARY"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$APP@" --jq '.[].ref' | sed 's#^refs/tags/##' | sort -V)
+          [ -n "$tags" ] || { echo "::error::No $APP@* tag exists yet. Merge \"Version packages\" first."; exit 1; }
+          version=$(echo "$VERSION" | tr -d '[:space:]')
+          version="${version#"$APP@"}"
+          if [ -z "$version" ]; then
+            tag=$(echo "$tags" | tail -n 1)
+          else
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::'$VERSION' is not a version like 1.0.2."
+              exit 1
+            fi
+            tag="$APP@$version"
+            if ! grep -Fxq "$tag" <<< "$tags"; then
+              echo "::error::Tag $tag does not exist. Latest $APP tags: $(echo "$tags" | tail -n 5 | tac | paste -sd ' ')"
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
         env:
           APP: ${{ inputs.app }}
-          REF_TYPE: ${{ github.ref_type }}
+          VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+
+      # Every deploy job checks out this commit, so all Workers get the same code even if a tag would move mid-run.
+      - id: sha
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Deploying **$TAG** ($(git rev-parse --short HEAD))." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
 
       - uses: ./.github/actions/setup
 
@@ -66,6 +107,8 @@ jobs:
     name: deploy (${{ matrix.worker.name }})
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
 
       - uses: ./.github/actions/setup
 
