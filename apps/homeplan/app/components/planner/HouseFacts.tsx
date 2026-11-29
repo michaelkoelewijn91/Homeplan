@@ -2,7 +2,7 @@ import { useFormat, useT } from "~/i18n/context";
 import { buildPeriodFor } from "~/lib/build-period";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
-import { hintClass, Stat } from "./fields";
+import { hintClass, Stat, statCardClass } from "./fields";
 import type { FoundHome } from "./lookup-context";
 
 /** What the lookup found about the roof: storeys, roof type and a zon-op-dak indicatie. Shown on the solar step. */
@@ -72,16 +72,16 @@ export function BuildPeriodCard({ year }: { year: number }) {
   const t = useT();
   const period = t.buildPeriods[buildPeriodFor(year)];
   return (
-    <section aria-label={t.buildPeriod.title} className="rounded-2xl bg-surface px-5 py-[18px]">
-      <h3 className="text-[13px] font-medium text-muted-strong">
+    <section aria-label={t.buildPeriod.title} className={`${statCardClass} px-6 py-5`}>
+      <h3 className="text-sm text-muted-strong">
         {t.buildPeriod.title} · {period.range}
       </h3>
-      <p className="mt-2 font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-ink">{period.name}</p>
+      <p className="mt-1 font-display text-3xl leading-tight font-bold tracking-tight text-ink">{period.name}</p>
       <p className="mt-1.5 text-sm leading-normal text-ink">{period.summary}</p>
       <p className={`${hintClass} mt-3`}>{t.buildPeriod.improvements}</p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {period.improvements.map((item) => (
-          <li key={item} className="rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-ink">
+          <li key={item} className="rounded-full bg-surface px-3 py-1.5 text-[13px] font-medium text-ink">
             {item}
           </li>
         ))}

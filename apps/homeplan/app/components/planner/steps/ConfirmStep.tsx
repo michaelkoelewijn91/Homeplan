@@ -7,7 +7,7 @@ import { useTenant } from "~/tenants/context";
 import { EnergyLabelPicker, LabelBadge } from "../EnergyLabelPicker";
 import { BuildPeriodCard } from "../HouseFacts";
 import { useFoundHome } from "../lookup-context";
-import { hintClass, MoneyInput, OptionCards, RangeField, StepHeading } from "../fields";
+import { hintClass, MoneyInput, OptionCards, RangeField, statCardClass, StepHeading } from "../fields";
 import type { StepProps } from "./types";
 
 export function ConfirmStep({ plan }: StepProps) {
@@ -30,8 +30,10 @@ export function ConfirmStep({ plan }: StepProps) {
         {home ? c.introFound : c.introManual}
       </StepHeading>
 
+      <BuildPeriodCard year={year} />
+
       {home && (
-        <dl className="divide-y divide-line-soft rounded-[20px] border border-line-soft">
+        <dl className={`divide-y divide-line-soft ${statCardClass}`}>
           <Fact term={c.address} value={home.address} />
           <Fact term={c.type} value={t.homeTypes[type].label} />
           <Fact term={c.year} value={String(year)} />
@@ -109,8 +111,6 @@ export function ConfirmStep({ plan }: StepProps) {
           />
         </>
       )}
-
-      <BuildPeriodCard year={year} />
     </div>
   );
 }
