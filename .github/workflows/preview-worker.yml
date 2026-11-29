@@ -143,12 +143,14 @@ jobs:
             if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
 
-  # Always on close or merge (also if the label was removed earlier: a missing Worker is fine), and when the label
-  # is removed.
+  # Only when a preview can be active: the label is removed, or the PR is closed or merged while the label is still
+  # set (the closed payload still lists it). Without the label there is no Worker: a deploy only runs with the label,
+  # and removing the label already deleted it. So a PR that never had the label skips this job. A missing Worker
+  # (404) is still fine, e.g. when the deploy failed.
   cleanup:
     if: >-
       (
-        github.event.action == 'closed' ||
+        (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, inputs.label)) ||
         (github.event.action == 'unlabeled' && github.event.label.name == inputs.label)
       ) &&
       github.event.pull_request.head.repo.full_name == github.repository

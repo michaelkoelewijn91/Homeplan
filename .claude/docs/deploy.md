@@ -53,11 +53,11 @@ Previews are opt-in per PR, with a label. `.github/workflows/preview-homeplan.ym
 The logic is shared with Ecoscope in the reusable workflow `.github/workflows/preview-worker.yml` (`workflow_call`, inputs `app`, `title`, `label`, `ep-online-api-key`). `preview-homeplan.yml` and `preview-ecoscope.yml` only hold the triggers, permissions, concurrency and which secrets to pass. Change the deploy, comment or cleanup steps there, once for both apps.
 
 - Label added, or a push / reopen while the label is set: builds the top-level config, then rewrites `build/server/wrangler.json` (name `homeplan-pr-<number>`, no `routes`, no crons, `workers_dev: true`, `DEFAULT_TENANT=default`) and deploys it with `EP_ONLINE_API_KEY`. A bot comment on the PR holds the URL and is updated on every deploy. Opening a PR with the label already set also sends `labeled`, so it deploys once.
-- Label removed, or PR closed or merged: deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. Close and merge always run the cleanup, also when the label was removed earlier.
+- Label removed, or PR closed or merged: deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. Close and merge run the cleanup only while the label is set; a PR that never had the label (or whose label was already removed, which deleted the Worker) skips it. A close without the label uses the separate concurrency group, so it cannot cancel a cleanup that is still running after the label was removed.
 - Other labels do not touch the preview: their runs use a separate concurrency group, so they never cancel a running deploy. The workflow only ever creates or deletes names matching `homeplan-pr-<digits>`, so production Workers are never touched.
 - Uses the same `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `EP_ONLINE_API_KEY` secrets. PRs from forks and Dependabot get no secrets, so they get no preview (CI still runs).
 - The preview shares the rate-limit namespace (`1001`) with production; harmless for preview traffic.
-- Leftover preview (e.g. a cancelled cleanup): `pnpm wrangler delete --name homeplan-pr-<number>`, or re-run the cleanup job of the closed PR.
+- Leftover preview (e.g. a failed cleanup after removing the label): `pnpm wrangler delete --name homeplan-pr-<number>`, or re-run the failed cleanup job.
 
 ## Managing the Workers (how-to)
 
