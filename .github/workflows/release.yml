@@ -5,8 +5,8 @@ name: Release
 # - no pending changesets (the "Version packages" PR was just merged) → publish: tag every new version and create a
 #   GitHub release for it (homeplan@1.2.0, ecoscope@1.0.3, @sustainability/tenants@1.1.0, …). No npm publish.
 # Nothing deploys automatically: start "Deploy Homeplan" / "Deploy Ecoscope" by hand on the homeplan@… / ecoscope@…
-# tag. A tag, release or PR made with GITHUB_TOKEN triggers no other workflow (so CI does not start on "Version packages"
-# by itself: Actions → CI → Run workflow → Use workflow from → changeset-release/main).
+# tag. A tag, release or PR made with GITHUB_TOKEN triggers no other workflow, so CI does not start on "Version packages"
+# by itself; the last step starts it with workflow_dispatch (the one event GITHUB_TOKEN may trigger).
 # Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
 on:
   push:
@@ -15,6 +15,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Start CI on "Version packages".
+  actions: write
 
 concurrency:
   group: release
@@ -30,14 +32,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       # Publish step: once the "Version packages" PR is merged there are no pending changesets, so the action runs
       # `changeset git-tag` (the packages are private: nothing goes to npm). The CLI reports each new tag through
@@ -61,3 +56,13 @@ jobs:
             echo
             echo "Deploy by hand: Actions → Deploy Homeplan / Deploy Ecoscope → Run workflow → Use workflow from → Tags → homeplan@… / ecoscope@…."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The action just opened or updated "Version packages" (only when there are pending changesets).
+      - name: Run CI on "Version packages"
+        if: steps.changesets.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
+        run: |
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref changeset-release/main
+          echo "Started CI on \`changeset-release/main\` (PR #$PR_NUMBER)." >> "$GITHUB_STEP_SUMMARY"
