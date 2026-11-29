@@ -2,10 +2,10 @@ name: Release
 
 # Changesets (https://github.com/changesets/changesets). On every push to main:
 # - pending changesets in .changeset/ → open or update the PR "Version packages" (new versions + CHANGELOG.md's);
-# - no pending changesets (the "Version packages" PR was just merged) → tag every new version: homeplan@1.2.0,
-#   ecoscope@1.0.3, @sustainability/tenants@1.1.0, …
+# - no pending changesets (the "Version packages" PR was just merged) → publish: tag every new version and create a
+#   GitHub release for it (homeplan@1.2.0, ecoscope@1.0.3, @sustainability/tenants@1.1.0, …). No npm publish.
 # Nothing deploys automatically: start "Deploy Homeplan" / "Deploy Ecoscope" by hand on the homeplan@… / ecoscope@…
-# tag. A tag or PR made with GITHUB_TOKEN triggers no other workflow (so CI does not start on "Version packages"
+# tag. A tag, release or PR made with GITHUB_TOKEN triggers no other workflow (so CI does not start on "Version packages"
 # by itself: Actions → CI → Run workflow → Use workflow from → changeset-release/main).
 # Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
 on:
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Full history and all tags, so `changeset tag` skips the tags that already exist.
+      # Full history and all tags, so `changeset git-tag` skips the tags that already exist.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -39,32 +39,25 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # No publish input: the packages are private and nothing goes to npm. Tagging is the next step.
+      # Publish step: once the "Version packages" PR is merged there are no pending changesets, so the action runs
+      # `changeset git-tag` (the packages are private: nothing goes to npm). The CLI reports each new tag through
+      # CHANGESETS_OUTPUT; the action pushes those tags and creates a GitHub release per tag with its CHANGELOG entry.
       - id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2.1.2
         with:
-          version: pnpm changeset version
-          title: Version packages
-          commit: Version packages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm changeset version
+          publish-script: pnpm changeset git-tag
+          pr-title: Version packages
+          commit-message: Version packages
 
-      - name: Tag new versions
-        if: steps.changesets.outputs.hasChangesets == 'false'
+      - name: Summary
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          before=$(git tag | sort)
-          pnpm changeset tag
-          new=$(comm -13 <(echo "$before") <(git tag | sort))
-          if [ -z "$new" ]; then
-            echo "No new versions to tag." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          for tag in $new; do git push origin "refs/tags/$tag"; done
           {
-            echo "New tags:"
-            for tag in $new; do echo "- \`$tag\`"; done
+            echo "New tags and GitHub releases:"
+            echo "$PUBLISHED" | jq -r '.[] | "- `\(.name)@\(.version)`"'
             echo
             echo "Deploy by hand: Actions → Deploy Homeplan / Deploy Ecoscope → Run workflow → Use workflow from → Tags → homeplan@… / ecoscope@…."
           } >> "$GITHUB_STEP_SUMMARY"
