@@ -1,19 +1,27 @@
 name: Preview Homeplan
 
-# Every PR to main gets its own Worker with the default tenant: homeplan-pr-<number>.<account>.workers.dev.
-# The logic lives in preview-worker.yml (shared with Ecoscope).
+# A PR to main gets its own Worker with the default tenant (homeplan-pr-<number>.<account>.workers.dev) only when
+# the label `preview-homeplan` is added. Pushes redeploy it while the label is set; removing the label, closing or
+# merging the PR deletes it. The logic lives in preview-worker.yml (shared with Ecoscope).
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [labeled, unlabeled, synchronize, reopened, closed]
     branches: [main]
 
 permissions:
   contents: read
   pull-requests: write
 
-# One run per PR at a time. A new push cancels a running deploy; the close run then cancels it too and cleans up.
+# One run per PR at a time. A new push cancels a running deploy; removing the label or closing the PR cancels it
+# too and cleans up. Events that cannot change this preview (another label, a push without the label) get their own
+# group, so they never cancel a running deploy or cleanup.
 concurrency:
-  group: preview-homeplan-${{ github.event.pull_request.number }}
+  group: >-
+    ${{ (github.event.action == 'closed' || github.event.label.name == 'preview-homeplan'
+    || (github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    && contains(github.event.pull_request.labels.*.name, 'preview-homeplan')))
+    && format('preview-homeplan-{0}', github.event.pull_request.number)
+    || format('preview-homeplan-ignored-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
@@ -22,6 +30,7 @@ jobs:
     with:
       app: homeplan
       title: Homeplan
+      label: preview-homeplan
       ep-online-api-key: true
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

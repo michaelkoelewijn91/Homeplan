@@ -1,0 +1,44 @@
+name: Release tag
+
+# Every PR merged into main gets a tag on its merge commit: release-<YYYY-MM-DD>-<short sha>. Nothing deploys
+# automatically: start "Deploy Homeplan" / "Deploy Ecoscope" by hand on that tag (Actions → the workflow → Run
+# workflow → Use workflow from → Tags → release-…). A tag pushed with GITHUB_TOKEN does not trigger other workflows.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      # Annotated tag with the PR number and title, so the tag list shows what each release contains.
+      - name: Create the tag
+        run: |
+          tag="release-$(date -u +%F)-${SHA::7}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag already exists"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "PR #$PR_NUMBER: $PR_TITLE" "$SHA"
+          git push origin "refs/tags/$tag"
+          echo "Created **$tag** for PR #$PR_NUMBER. Deploy it by hand: Actions → Deploy Homeplan / Deploy Ecoscope → Run workflow → Use workflow from → Tags → $tag." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}

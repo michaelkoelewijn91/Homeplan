@@ -1,9 +1,10 @@
 name: Preview Worker
 
 # Shared logic for the per-PR preview Workers, called by preview-homeplan.yml and preview-ecoscope.yml.
-# Every PR gets <app>-pr-<number>.<account>.workers.dev with the default tenant. Pushing redeploys it; closing or
-# merging the PR deletes it. It only ever creates or deletes names matching <app>-pr-<digits>, so production
-# Workers are never touched. The caller sets the triggers (and paths), permissions and concurrency.
+# A PR with the label `inputs.label` gets <app>-pr-<number>.<account>.workers.dev with the default tenant. Adding the
+# label deploys it, pushing redeploys it while the label is set; removing the label, closing or merging the PR deletes
+# it. A PR without the label gets nothing. It only ever creates or deletes names matching <app>-pr-<digits>, so production
+# Workers are never touched. The caller sets the triggers, permissions and concurrency.
 on:
   workflow_call:
     inputs:
@@ -13,6 +14,10 @@ on:
         type: string
       title:
         description: App name in the PR comment (Homeplan, Ecoscope).
+        required: true
+        type: string
+      label:
+        description: PR label that turns the preview on (preview-homeplan, preview-ecoscope).
         required: true
         type: string
       ep-online-api-key:
@@ -31,15 +36,24 @@ on:
 env:
   APP: ${{ inputs.app }}
   TITLE: ${{ inputs.title }}
+  LABEL: ${{ inputs.label }}
   PREVIEW_WORKER: ${{ inputs.app }}-pr-${{ github.event.pull_request.number }}
   # Marks the bot comment of this app, so Homeplan and Ecoscope each keep their own comment.
   MARKER: <!-- ${{ inputs.app }}-preview -->
 
 jobs:
   deploy:
-    # Forks and Dependabot get no repository secrets, so they get no preview (CI still runs for them).
+    # Only with the label: when it is added, or on a push / reopen while it is set. Opening a PR with the label
+    # also sends `labeled`, so `opened` is not needed. Forks and Dependabot get no repository secrets, so they get
+    # no preview (CI still runs for them).
     if: >-
-      github.event.action != 'closed' &&
+      github.event.pull_request.state == 'open' &&
+      contains(github.event.pull_request.labels.*.name, inputs.label) &&
+      (
+        (github.event.action == 'labeled' && github.event.label.name == inputs.label) ||
+        github.event.action == 'synchronize' ||
+        github.event.action == 'reopened'
+      ) &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -120,7 +134,7 @@ jobs:
                 ? `**${title} preview** (default tenant): ${url}`
                 : `**${title} preview** deployed as \`${worker}\`, but the URL was not found in the wrangler output.`,
               "",
-              `Commit ${sha}. Redeployed on every push; deleted when this PR is closed or merged.`,
+              `Commit ${sha}. Redeployed on every push while the \`${process.env.LABEL}\` label is set; deleted when the label is removed or this PR is closed or merged.`,
             ].join("\n");
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
@@ -129,8 +143,15 @@ jobs:
             if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
 
+  # Always on close or merge (also if the label was removed earlier: a missing Worker is fine), and when the label
+  # is removed.
   cleanup:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      (
+        github.event.action == 'closed' ||
+        (github.event.action == 'unlabeled' && github.event.label.name == inputs.label)
+      ) &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -156,12 +177,13 @@ jobs:
         uses: actions/github-script@v8
         with:
           script: |
-            const { PREVIEW_WORKER: worker, TITLE: title, MARKER: marker } = process.env;
+            const { PREVIEW_WORKER: worker, TITLE: title, MARKER: marker, LABEL: label } = process.env;
+            const reason = context.payload.action === "closed" ? "PR closed" : `label \`${label}\` removed`;
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
             const mine = comments.find((c) => c.user.type === "Bot" && c.body.includes(marker));
             if (mine) {
-              const body = `${marker}\n~~**${title} preview**~~: Worker \`${worker}\` deleted (PR closed).`;
+              const body = `${marker}\n~~**${title} preview**~~: Worker \`${worker}\` deleted (${reason}).`;
               await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
             }
