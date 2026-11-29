@@ -136,7 +136,7 @@ const baseInputDefaults: Omit<HomePlanInput, "pe" | "pg"> = {
   label: "C",
   ep2: null,
   woz: 385_000,
-  persons: 3,
+  persons: 2,
   elec: null,
   gas: null,
   solarOn: true,
