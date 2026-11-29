@@ -54,7 +54,7 @@ jobs:
             echo "New tags and GitHub releases:"
             echo "$PUBLISHED" | jq -r '.[] | "- `\(.name)@\(.version)`"'
             echo
-            echo "Deploy by hand: Actions → Deploy Homeplan / Deploy Ecoscope → Run workflow → Use workflow from → Tags → homeplan@… / ecoscope@…."
+            echo "Deploy by hand: Actions → Deploy Homeplan / Deploy Ecoscope → Run workflow (from main) → Version, e.g. 1.2.0 (empty = latest tag of that app)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The action just opened or updated "Version packages" (only when there are pending changesets).

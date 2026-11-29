@@ -1,10 +1,19 @@
 name: Deploy Ecoscope
 
-# Only by hand, on a release tag: Actions → this workflow → Run workflow → Use workflow from → Tags → ecoscope@<version>
-# (release.yml tags every new version when the Changesets PR "Version packages" is merged). An older tag is a rollback.
+# Only by hand: Actions → this workflow → Run workflow (Use workflow from: main) → Version, e.g. 1.0.2 for the tag
+# ecoscope@1.0.2; empty deploys the latest ecoscope@* tag (release.yml tags every new version when the Changesets PR
+# "Version packages" is merged). An older version is a rollback. The version is an input because GitHub's
+# "Use workflow from" picker lists every branch and tag and cannot be filtered per workflow.
 # Nothing deploys automatically, also not a merge or a push to main. The logic lives in deploy-worker.yml.
+run-name: Deploy Ecoscope ${{ inputs.version || '(latest)' }}
+
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to deploy, e.g. 1.0.2 (tag ecoscope@1.0.2). Empty = latest ecoscope@* tag. Older version = rollback."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +28,7 @@ jobs:
     uses: ./.github/workflows/deploy-worker.yml
     with:
       app: ecoscope
+      version: ${{ inputs.version }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
