@@ -1,0 +1,92 @@
+name: Deploy Worker
+
+# Shared logic for the production deploys, called by deploy-homeplan.yml and deploy-ecoscope.yml (which set the
+# trigger, permissions and concurrency). Deploys every Worker of the app on a release tag <app>@<version>; a run on a
+# branch or another app's tag fails in the first step. Retry after a Cloudflare hiccup: re-run the failed jobs.
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: App folder under apps/ and tag prefix (homeplan, ecoscope).
+        required: true
+        type: string
+      ep-online-api-key:
+        description: Upload EP_ONLINE_API_KEY as a Worker secret with every version (Homeplan). Ecoscope Workers have no secrets.
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      EP_ONLINE_API_KEY:
+        required: false
+
+jobs:
+  # Reads the Worker list from wrangler.jsonc, so a new env is deployed without touching this file.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      workers: ${{ steps.list.outputs.workers }}
+    steps:
+      - name: Check that a release tag is deployed
+        run: |
+          [[ "$APP" =~ ^(homeplan|ecoscope)$ ]] || { echo "::error::Unknown app: $APP"; exit 1; }
+          if [ "$REF_TYPE" != tag ] || [[ "$REF_NAME" != "$APP"@* ]]; then
+            echo "::error::Run this workflow on a $APP@… tag (Use workflow from → Tags), not on '$REF_NAME'."
+            exit 1
+          fi
+          echo "Deploying **$REF_NAME** (${GITHUB_SHA::7})." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          APP: ${{ inputs.app }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - id: list
+        working-directory: apps/${{ inputs.app }}
+        run: echo "workers=$(pnpm exec sustainability-workers)" >> "$GITHUB_OUTPUT"
+
+  # One job per Worker, in parallel. A failing Worker does not stop the others; re-run only the failed jobs.
+  deploy:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Keeps Cloudflare API calls under the rate limit as the list grows.
+      max-parallel: 10
+      matrix:
+        worker: ${{ fromJSON(needs.plan.outputs.workers) }}
+    name: deploy (${{ matrix.worker.name }})
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      # With ep-online-api-key, EP_ONLINE_API_KEY (GitHub secret) is uploaded with every version, so a new Worker
+      # gets it without a manual `wrangler secret put`.
+      - name: Deploy ${{ matrix.worker.name }}
+        run: |
+          if [ -n "$WORKER_ENV" ]; then export CLOUDFLARE_ENV="$WORKER_ENV"; fi
+          if [ "$WITH_EP_ONLINE_API_KEY" = true ]; then
+            : "${EP_ONLINE_API_KEY:?GitHub secret EP_ONLINE_API_KEY is not set}"
+            secrets="$RUNNER_TEMP/worker-secrets.json"
+            jq -n '{EP_ONLINE_API_KEY: env.EP_ONLINE_API_KEY}' > "$secrets"
+            pnpm --filter "$APP" run deploy --secrets-file "$secrets"
+            rm -f "$secrets"
+          else
+            pnpm --filter "$APP" run deploy
+          fi
+        env:
+          APP: ${{ inputs.app }}
+          WORKER_ENV: ${{ matrix.worker.env }}
+          WITH_EP_ONLINE_API_KEY: ${{ inputs.ep-online-api-key }}
+          EP_ONLINE_API_KEY: ${{ inputs.ep-online-api-key && secrets.EP_ONLINE_API_KEY || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,9 +1,8 @@
 name: Deploy Homeplan
 
 # Only by hand, on a release tag: Actions → this workflow → Run workflow → Use workflow from → Tags → homeplan@<version>
-# (release.yml tags every new version when the Changesets PR "Version packages" is merged). Older release-… tags
-# (before Changesets) still deploy, for a rollback. Nothing deploys automatically, also not a merge or a push to main.
-# A run on a branch fails in the first step. Retry after a Cloudflare hiccup: re-run the failed jobs.
+# (release.yml tags every new version when the Changesets PR "Version packages" is merged). An older tag is a rollback.
+# Nothing deploys automatically, also not a merge or a push to main. The logic lives in deploy-worker.yml.
 on:
   workflow_dispatch:
 
@@ -16,74 +15,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Reads the Worker list from wrangler.jsonc, so a new env is deployed without touching this file.
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      workers: ${{ steps.list.outputs.workers }}
-    steps:
-      - name: Check that a release tag is deployed
-        run: |
-          if [ "$REF_TYPE" != tag ] || { [[ "$REF_NAME" != homeplan@* ]] && [[ "$REF_NAME" != release-* ]]; }; then
-            echo "::error::Run this workflow on a homeplan@… tag (Use workflow from → Tags), not on '$REF_NAME'."
-            exit 1
-          fi
-          echo "Deploying **$REF_NAME** (${GITHUB_SHA::7})." >> "$GITHUB_STEP_SUMMARY"
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - id: list
-        working-directory: apps/homeplan
-        run: echo "workers=$(pnpm exec sustainability-workers)" >> "$GITHUB_OUTPUT"
-
-  # One job per Worker, in parallel. A failing Worker does not stop the others; re-run only the failed jobs.
   deploy:
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      # Keeps Cloudflare API calls under the rate limit as the list grows.
-      max-parallel: 10
-      matrix:
-        worker: ${{ fromJSON(needs.plan.outputs.workers) }}
-    name: deploy (${{ matrix.worker.name }})
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      # Uploads EP_ONLINE_API_KEY (GitHub secret) with every version, so a new Worker gets it without a manual `wrangler secret put`.
-      - name: Deploy ${{ matrix.worker.name }}
-        run: |
-          : "${EP_ONLINE_API_KEY:?GitHub secret EP_ONLINE_API_KEY is not set}"
-          if [ -n "$WORKER_ENV" ]; then export CLOUDFLARE_ENV="$WORKER_ENV"; fi
-          secrets="$RUNNER_TEMP/worker-secrets.json"
-          jq -n '{EP_ONLINE_API_KEY: env.EP_ONLINE_API_KEY}' > "$secrets"
-          pnpm --filter homeplan run deploy --secrets-file "$secrets"
-          rm -f "$secrets"
-        env:
-          WORKER_ENV: ${{ matrix.worker.env }}
-          EP_ONLINE_API_KEY: ${{ secrets.EP_ONLINE_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    uses: ./.github/workflows/deploy-worker.yml
+    with:
+      app: homeplan
+      ep-online-api-key: true
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EP_ONLINE_API_KEY: ${{ secrets.EP_ONLINE_API_KEY }}

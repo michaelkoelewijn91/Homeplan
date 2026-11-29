@@ -1,0 +1,13 @@
+# Keeps the actions in .github/workflows and .github/actions up to date: one grouped PR per week.
+# Dependabot PRs get no repository secrets, so no preview; CI runs for them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
