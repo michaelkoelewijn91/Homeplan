@@ -19,8 +19,8 @@ export function StepHeading({ eyebrow, title, children }: { eyebrow: string; tit
 
 export const questionClass = "text-[15px] font-semibold text-ink";
 export const hintClass = "text-[13px] leading-normal text-muted";
-/** The stat card of the Ecoscope overzicht: white, rounded, a soft line and shadow. */
-export const statCardClass = "rounded-xl border border-line-soft bg-white shadow-sm";
+/** The shape of the Ecoscope overzicht stat card (rounded, soft shadow); the colour comes from the tenant. */
+export const statCardClass = "rounded-xl shadow-sm";
 const valueClass = "font-display text-[28px] leading-none font-semibold tracking-[-0.02em] text-ink";
 const unitClass = "ml-1 font-sans text-sm font-medium tracking-normal text-muted";
 

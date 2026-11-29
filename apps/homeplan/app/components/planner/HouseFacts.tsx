@@ -1,5 +1,5 @@
 import { useFormat, useT } from "~/i18n/context";
-import { buildPeriodFor } from "~/lib/build-period";
+import { buildPeriodFor, buildPeriodIds } from "~/lib/build-period";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import { hintClass, Stat, statCardClass } from "./fields";
@@ -67,21 +67,28 @@ function SolarFigure({ label, value, sub }: { label: string; value: string; sub?
   );
 }
 
-/** Bouwperiode for the chosen build year, with what homes of that age typically still need. */
+/** Bouwperiode for the chosen build year, with what homes of that age typically still need. In the tenant's brand colours. */
 export function BuildPeriodCard({ year }: { year: number }) {
   const t = useT();
-  const period = t.buildPeriods[buildPeriodFor(year)];
+  const current = buildPeriodFor(year);
+  const period = t.buildPeriods[current];
   return (
-    <section aria-label={t.buildPeriod.title} className={`${statCardClass} px-6 py-5`}>
-      <h3 className="text-sm text-muted-strong">
+    <section aria-label={t.buildPeriod.title} className={`${statCardClass} bg-brand px-6 py-6 text-brand-contrast sm:px-7`}>
+      <h3 className="text-sm opacity-90">
         {t.buildPeriod.title} · {period.range}
       </h3>
-      <p className="mt-1 font-display text-3xl leading-tight font-bold tracking-tight text-ink">{period.name}</p>
-      <p className="mt-1.5 text-sm leading-normal text-ink">{period.summary}</p>
-      <p className={`${hintClass} mt-3`}>{t.buildPeriod.improvements}</p>
+      <p className="mt-1 font-display text-3xl leading-tight font-bold tracking-tight">{period.name}</p>
+      {/* Where this period sits among all of them; decorative, the heading already says it. */}
+      <ol aria-hidden="true" className="mt-4 flex gap-1">
+        {buildPeriodIds.map((id) => (
+          <li key={id} className={`h-1.5 flex-1 rounded-full ${id === current ? "bg-accent" : "bg-brand-contrast/25"}`} />
+        ))}
+      </ol>
+      <p className="mt-4 text-sm leading-normal">{period.summary}</p>
+      <p className="mt-4 text-[13px] leading-normal opacity-90">{t.buildPeriod.improvements}</p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {period.improvements.map((item) => (
-          <li key={item} className="rounded-full bg-surface px-3 py-1.5 text-[13px] font-medium text-ink">
+          <li key={item} className="rounded-full bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-contrast">
             {item}
           </li>
         ))}

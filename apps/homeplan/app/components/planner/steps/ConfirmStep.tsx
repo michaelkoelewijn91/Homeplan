@@ -33,21 +33,17 @@ export function ConfirmStep({ plan }: StepProps) {
       <BuildPeriodCard year={year} />
 
       {home && (
-        <dl className={`divide-y divide-line-soft ${statCardClass}`}>
-          <Fact term={c.address} value={home.address} />
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Fact term={c.address} value={home.address} wide />
           <Fact term={c.type} value={t.homeTypes[type].label} />
           <Fact term={c.year} value={String(year)} />
           <Fact term={c.area} value={`${int(area)} m²`} />
           {Number.isFinite(woz) && <Fact term={c.woz} value={euro(woz)} />}
-          <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-            <dt className="text-sm text-muted-strong">{label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title}</dt>
-            <dd className="flex items-center gap-3">
-              {home.label && label === home.label && home.labelValidUntil && (
-                <span className={hintClass}>{c.validUntil(dateShort(home.labelValidUntil))}</span>
-              )}
-              <LabelBadge label={plan.label} />
-            </dd>
-          </div>
+          <Fact term={label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title} value={<LabelBadge label={plan.label} />}>
+            {home.label && label === home.label && home.labelValidUntil && (
+              <span className={hintClass}>{c.validUntil(dateShort(home.labelValidUntil))}</span>
+            )}
+          </Fact>
         </dl>
       )}
 
@@ -115,11 +111,15 @@ export function ConfirmStep({ plan }: StepProps) {
   );
 }
 
-function Fact({ term, value }: { term: string; value: string }) {
+/** A home fact as a stat tile: small label, big value, tinted with the tenant's brand colour. */
+function Fact({ term, value, wide = false, children }: { term: string; value: React.ReactNode; wide?: boolean; children?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-      <dt className="text-sm text-muted-strong">{term}</dt>
-      <dd className="text-right text-[15px] font-semibold text-ink">{value}</dd>
+    <div className={`flex min-w-0 flex-col gap-1.5 bg-brand-soft px-5 py-4 ${statCardClass} ${wide ? "col-span-full" : ""}`}>
+      <dt className="text-[13px] text-muted-strong">{term}</dt>
+      <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-display text-xl leading-tight font-bold tracking-tight break-words text-ink">{value}</span>
+        {children}
+      </dd>
     </div>
   );
 }
