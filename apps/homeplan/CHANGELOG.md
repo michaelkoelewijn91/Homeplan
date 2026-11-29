@@ -1,5 +1,11 @@
 # homeplan
 
+## 1.0.4
+
+### Patch Changes
+
+- [#96](https://github.com/michaelkoelewijn91/Homeplan/pull/96) [`2d3b114`](https://github.com/michaelkoelewijn91/Homeplan/commit/2d3b114027e6cffb17fb951147f4546d41f683dc) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Stap 2: Bouwperiode staat nu boven de woninggegevens als kaart in de tenantkleur met een tijdlijn van de bouwperiodes, en de woninggegevens zijn stat-tegels in een lichte tint van de tenantkleur.
+
 ## 1.0.3
 
 ### Patch Changes
