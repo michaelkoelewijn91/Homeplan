@@ -10,6 +10,17 @@ pnpm workspace + Turborepo. Apps live in `apps/<name>` (Homeplan: `apps/homeplan
 
 The docs and skills below are about **Homeplan**: their file paths (`app/…`, `public/…`, `wrangler.jsonc`, …) are relative to `apps/homeplan`; `packages/…` paths are relative to the repo root.
 
+## Release workflow (always applies)
+
+Nothing deploys automatically: a merge to `main` only versions and tags; production is deployed by hand on a tag. Details in [Deploy](.claude/docs/deploy.md) ("Release and deploy", "PR previews").
+
+1. **PR**: every change goes through a PR from a feature branch. A PR that changes an app or package gets a changeset (`pnpm changeset` at the repo root, or write `.changeset/<name>.md` with frontmatter `"<package>": patch|minor|major` and one changelog line). Docs- or CI-only PRs need none. A bump of a shared package also patch-bumps the apps that use it.
+2. **Merge**: never merge a PR (also not "Version packages") on your own, even when CI is green. Merge only when the user explicitly asks to merge that PR. No GitHub review approval is needed.
+3. **Version packages PR**: after a merge to `main`, `.github/workflows/release.yml` opens or updates the PR "Version packages" (branch `changeset-release/main`) with new versions and `CHANGELOG.md`'s. CI does not start on it by itself: Actions → CI → Run workflow on `changeset-release/main`. Never run `pnpm changeset version` or `pnpm changeset tag` by hand.
+4. **Tags**: merging "Version packages" tags each new version as `<package>@<version>`, e.g. `homeplan@1.2.0`, `ecoscope@1.0.3`, `@sustainability/tenants@1.1.0`.
+5. **Deploy (by hand)**: Actions → Deploy Homeplan (or Deploy Ecoscope) → Run workflow → Use workflow from → Tags → `homeplan@<version>` (`ecoscope@<version>`). It deploys every municipality's Worker and refuses to run on a branch. An older tag is a rollback.
+6. **Previews**: opt-in per PR with the label `preview-homeplan` (Worker `homeplan-pr-<number>` on workers.dev) or `preview-ecoscope` (Worker `ecoscope-pr-<number>`). The URL appears in a bot comment; removing the label or closing/merging the PR deletes the preview Worker.
+
 ## Index
 
 Read the relevant file before working in that area:
@@ -22,7 +33,7 @@ Read the relevant file before working in that area:
 - [Home scan](.claude/docs/home-scan.md) — read before changing the flow, steps, building score, measures, packages, calculation, ISDE or cost values
 - [Languages / i18n](.claude/docs/i18n.md) — read before adding or changing any user-facing text (NL + EN, `/` and `/en`)
 - [Tenants / whitelabel](.claude/docs/tenants.md) — the app is whitelabel (one deployment, many municipalities); read before any UI, copy, colour, calc or step change, and to add a municipality
-- [Deploy](.claude/docs/deploy.md) — read before deploying, managing the Cloudflare Workers (envs, secrets, vars, logs, rollback), or touching `wrangler.jsonc`, `workers/` or tenant subdomains
+- [Deploy](.claude/docs/deploy.md) — read before releasing or deploying, managing the Cloudflare Workers (envs, secrets, vars, logs, rollback), or touching `wrangler.jsonc`, `workers/` or tenant subdomains
 - [Address lookup](.claude/docs/address-lookup.md) — read before touching "Zoek mijn woning", `/api/address`, the Kadaster/PDOK (BAG) integration, the WOZ-waarde lookup (LV WOZ), roof/solar data (3DBAG) or the energielabel (EP-Online)
 - [Ecoscope Overzicht](.claude/docs/ecoscope-overzicht.md) — read before touching Ecoscope's `/overzicht` view, its layout route and shared state, `lib/overzicht.ts`, `/api/buurt` (CBS) or its shadcn charts (`components/charts.tsx`, `components/ui/chart.tsx`); paths relative to `apps/ecoscope`
 - [Add a municipality](.claude/skills/add-tenant/SKILL.md) — read before adding a new gemeente/tenant from its website
