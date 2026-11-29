@@ -6,14 +6,16 @@
   "exports": {
     "./eslint": "./eslint.js",
     "./vite": "./vite.ts",
-    "./vitest": "./vitest.ts"
+    "./vitest": "./vitest.ts",
+    "./worker": "./worker.ts"
   },
   "bin": {
     "sustainability-workers": "./workers.mjs"
   },
   "scripts": {
     "typecheck": "tsc",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

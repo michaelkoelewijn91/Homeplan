@@ -52,5 +52,6 @@ if (!html.includes('"basename":location.pathname')) {
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "index.html"), html);
-cpSync(join(root, "build/client"), outDir, { recursive: true });
+// _headers is for Workers Static Assets only; a static export has no use for it.
+cpSync(join(root, "build/client"), outDir, { recursive: true, filter: (src) => !src.endsWith("_headers") });
 console.log(`Exported tenant "${tenant}" (${locale}) to ${outDir}`);

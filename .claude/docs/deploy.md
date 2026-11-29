@@ -60,6 +60,14 @@ The logic is shared with Ecoscope in the reusable workflow `.github/workflows/pr
 - The preview shares the rate-limit namespace (`1001`) with production; harmless for preview traffic.
 - Leftover preview (e.g. a failed cleanup after removing the label): `pnpm wrangler delete --name homeplan-pr-<number>`, or re-run the failed cleanup job.
 
+## App version header (`x-app-version`)
+
+Every response of both apps carries `x-app-version: <version>`, the `version` of the app's `package.json` (set by Changesets), so it matches the deployed tag `<app>@<version>`. A PR preview shows the version on its branch (the last released one, as `version` only changes in "Version packages").
+
+- `packages/config/vite.ts` reads `package.json` at build time and defines `__APP_VERSION__`. The Worker entry (`workers/app.ts`) sets the header on every Worker response (pages, `/api`, redirects, 404) with `withAppVersion` from `@sustainability/config/worker`.
+- Static assets are served by Workers Static Assets without the Worker, so the same Vite config emits `build/client/_headers` (`/*` → `x-app-version`). Wrangler reads it and does not serve it as a file. `scripts/export-static.mjs` leaves it out of the static export.
+- Check: `curl -sI https://<worker>.michaelkoelewijn91.workers.dev/ | grep -i x-app-version` (also on `/api/...` or an `/assets/...` file).
+
 ## Managing the Workers (how-to)
 
 Run everything from `apps/homeplan`, logged in once with `pnpm wrangler login` (`pnpm wrangler whoami` checks it). Replace `<slug>` with the env name (e.g. `kaag-en-braassem`). The Worker name equals the slug. For the default Worker, leave out `--env <slug>` and use `homeplan` where a name is asked.
