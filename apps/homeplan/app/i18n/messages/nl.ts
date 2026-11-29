@@ -228,7 +228,7 @@ export const nl = {
 
   address: {
     eyebrow: "Gratis woningscan",
-    title: "Ontdek wat jouw woning kan verbeteren.",
+    title: "Zie wat er aan jouw woning beter kan.",
     intro:
       "Vul je adres in. Wij zoeken je woning op en laten in een paar minuten zien wat je kunt verbeteren, wat het kost en wat het oplevert.",
     question: "Waar woon je?",
