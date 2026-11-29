@@ -1,5 +1,15 @@
 # homeplan
 
+## 1.0.2
+
+### Patch Changes
+
+- [#89](https://github.com/michaelkoelewijn91/Homeplan/pull/89) [`e8330ea`](https://github.com/michaelkoelewijn91/Homeplan/commit/e8330ea43aa60378c47698bd14d4ac4fad829bc2) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Het aantal bewoners in de stap Huishouden staat standaard weer op 3 in plaats van 2.
+
+- [#91](https://github.com/michaelkoelewijn91/Homeplan/pull/91) [`6c30819`](https://github.com/michaelkoelewijn91/Homeplan/commit/6c30819d6fcf8bc5e3001753912c44fd13620507) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Every response (pages, `/api` and static assets) now carries an `x-app-version` header with the app version.
+- Updated dependencies [[`e8330ea`](https://github.com/michaelkoelewijn91/Homeplan/commit/e8330ea43aa60378c47698bd14d4ac4fad829bc2)]:
+  - @sustainability/model@1.0.2
+
 ## 1.0.1
 
 ### Patch Changes

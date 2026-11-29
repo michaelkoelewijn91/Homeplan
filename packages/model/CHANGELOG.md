@@ -1,5 +1,11 @@
 # @sustainability/model
 
+## 1.0.2
+
+### Patch Changes
+
+- [#89](https://github.com/michaelkoelewijn91/Homeplan/pull/89) [`e8330ea`](https://github.com/michaelkoelewijn91/Homeplan/commit/e8330ea43aa60378c47698bd14d4ac4fad829bc2) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Het aantal bewoners in de stap Huishouden staat standaard weer op 3 in plaats van 2.
+
 ## 1.0.1
 
 ### Patch Changes
