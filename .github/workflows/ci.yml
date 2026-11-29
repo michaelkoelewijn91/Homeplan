@@ -1,10 +1,21 @@
 name: CI
 
-# Every PR to main must pass typecheck, lint, tests and build for all apps and packages.
+# Every PR to main that changes an app, a package or a root build file must pass typecheck, lint, tests and build.
+# PRs that only touch workflows, docs or .claude/ skip CI.
 on:
   pull_request:
     branches: [main]
-  # Manual run (Actions → CI → Run workflow).
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
+      - ".npmrc"
+      - "tsconfig*.json"
+      - "!**/*.md"
+  # Manual run (Actions → CI → Run workflow), always runs regardless of paths; used for "Version packages".
   workflow_dispatch:
 
 permissions:
