@@ -127,6 +127,8 @@ export function energieVoor(pand: Omit<Pand, "geometry">, model: PlanModel): Ene
   if (!pand.bouwjaar || !pand.oppervlakte) return null;
   const input: HomePlanInput = model.coerceInput({
     ...model.defaults,
+    // Ecoscope keeps its own household size for the per-woning estimate, independent of the planner's default.
+    persons: 3,
     type: homeTypes[pand.type],
     year: clamp(pand.bouwjaar, 1900, maxBuildYear()),
     area: clamp(pand.oppervlakte, 30, 350),
