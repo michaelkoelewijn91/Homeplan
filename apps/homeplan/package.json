@@ -10,7 +10,6 @@
     "deploy": "pnpm build && wrangler deploy",
     "deploy:kaag-en-braassem": "CLOUDFLARE_ENV=kaag-en-braassem pnpm run deploy",
     "deploy:waddinxveen": "CLOUDFLARE_ENV=waddinxveen pnpm run deploy",
-    "deploy:zoeterwoude": "CLOUDFLARE_ENV=zoeterwoude pnpm run deploy",
     "deploy:all": "sustainability-workers --deploy",
     "cf-typegen": "wrangler types",
     "typecheck": "wrangler types && react-router typegen && tsc",

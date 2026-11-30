@@ -40,11 +40,6 @@
       "name": "waddinxveen",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" },
       "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
-    },
-    "zoeterwoude": {
-      "name": "zoeterwoude",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude" },
-      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
     }
   }
 }

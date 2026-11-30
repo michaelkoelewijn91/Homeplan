@@ -38,12 +38,6 @@
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "waddinxveen" },
       "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
       "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
-    },
-    "zoeterwoude": {
-      "name": "ecoscope-zoeterwoude",
-      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "zoeterwoude" },
-      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
-      "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
     }
   }
 }
