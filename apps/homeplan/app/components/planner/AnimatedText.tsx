@@ -4,7 +4,7 @@ import { intlLocale, type Locale } from "~/i18n/config";
 import { useLocale } from "~/i18n/context";
 
 /** Count-up length; long enough to read as motion, short enough to never hold back a value. */
-const duration = 700;
+const defaultDuration = 700;
 /** easeOutExpo: fast start, long soft landing. Matches `--ease-smooth` in app.css. */
 const easeOut = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
 
@@ -76,19 +76,30 @@ export function useChangeCount(value: unknown) {
  * other text slides in. Nothing animates on the first render or with reduced motion. Screen readers
  * only get the final value.
  */
-export function AnimatedText({ value, className = "" }: { value: string; className?: string }) {
+export function AnimatedText({
+  value,
+  className = "",
+  duration = defaultDuration,
+}: {
+  value: string;
+  className?: string;
+  /** Shorter for values that follow a dragged slider, so the number keeps up with the thumb. */
+  duration?: number;
+}) {
   const locale = useLocale();
   const [display, setDisplay] = useState(value);
   const [swap, setSwap] = useState(0);
   const previous = useRef({ value, locale });
   const shown = useRef<number[] | null>(null);
   const frame = useRef(0);
+  const fallback = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     const from = previous.current;
     if (from.value === value && from.locale === locale) return;
     previous.current = { value, locale };
     cancelAnimationFrame(frame.current);
+    clearTimeout(fallback.current);
 
     const a = parse(from.value, locale);
     const b = parse(value, locale);
@@ -102,22 +113,32 @@ export function AnimatedText({ value, className = "" }: { value: string; classNa
 
     const start = shown.current ?? a.numbers.map((n) => n.value);
     const t0 = performance.now();
+    const finish = () => {
+      cancelAnimationFrame(frame.current);
+      clearTimeout(fallback.current);
+      shown.current = null;
+      setDisplay(value);
+    };
+    // Browsers pause animation frames in background tabs and some embedded views; never leave an old value standing.
+    fallback.current = setTimeout(finish, duration + 200);
     const tick = (now: number) => {
       const p = easeOut(Math.min(1, (now - t0) / duration));
-      if (p >= 1) {
-        shown.current = null;
-        setDisplay(value);
-        return;
-      }
+      if (p >= 1) return finish();
       const current = b.numbers.map((n, i) => start[i] + (n.value - start[i]) * p);
       shown.current = current;
       setDisplay(render(b, a, current, locale));
       frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
-  }, [value, locale]);
+  }, [value, locale, duration]);
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      clearTimeout(fallback.current);
+    },
+    [],
+  );
 
   return (
     <span className={className}>

@@ -25,6 +25,9 @@ export const statCardClass = "rounded-xl shadow-sm";
 const valueClass = "font-display text-[28px] leading-none font-semibold tracking-[-0.02em] text-ink";
 const unitClass = "ml-1 font-sans text-sm font-medium tracking-normal text-muted";
 
+/** Count-up length for values that follow a slider: short, so the number keeps up with the thumb. */
+export const sliderDuration = 350;
+
 type Option<V extends string> = { value: V; label: string; sub?: string; price?: string; badge?: string };
 
 export function OptionCards<V extends string>({
@@ -100,7 +103,7 @@ export function RangeField({
       <div className="flex items-baseline justify-between gap-4">
         <span className={questionClass}>{label}</span>
         <span className={valueClass} style={large ? { fontSize: 40 } : undefined}>
-          {display ?? value}
+          <AnimatedText value={display ?? String(value)} duration={sliderDuration} />
           {unit && <span className={unitClass}>{unit}</span>}
         </span>
       </div>
@@ -227,15 +230,29 @@ export const statValueClass = "font-display text-xl leading-tight font-bold trac
  * The icon pops in when the tile appears, gives a little bump each time `watch` (the tile's value) changes,
  * and tilts on hover/press of its tile (`group`, see statTileClass).
  */
-export function StatLabel({ icon: Icon, watch, children }: { icon?: IconComponent; watch?: unknown; children: React.ReactNode }) {
+export function StatLabel({
+  icon: Icon,
+  watch,
+  animate = true,
+  children,
+}: {
+  icon?: IconComponent;
+  watch?: unknown;
+  animate?: boolean;
+  children: React.ReactNode;
+}) {
   const changes = useChangeCount(watch);
   return (
     <span className="flex items-center gap-2 text-[13px] font-medium text-muted-strong">
       {Icon && (
         <span
           key={changes}
-          className={`grid size-7 flex-none place-items-center rounded-full bg-brand text-accent transition-transform duration-500 ease-smooth group-hover:scale-110 group-hover:-rotate-8 group-active:scale-95 motion-reduce:transition-none ${
-            changes ? "motion-safe:animate-icon-bump" : "motion-safe:animate-icon-in"
+          className={`grid size-7 flex-none place-items-center rounded-full bg-brand text-accent ${
+            !animate
+              ? ""
+              : `transition-transform duration-500 ease-smooth group-hover:scale-110 group-hover:-rotate-8 group-active:scale-95 motion-reduce:transition-none ${
+                  changes ? "motion-safe:animate-icon-bump" : "motion-safe:animate-icon-in"
+                }`
           }`}
         >
           <Icon size={15} />
@@ -251,15 +268,14 @@ export function StatValue({ value }: { value: React.ReactNode }) {
   return typeof value === "string" ? <AnimatedText value={value} /> : value;
 }
 
-export function Stat({ label, value, icon }: { label: string; value: React.ReactNode; icon?: IconComponent }) {
+/** `animate={false}`: a plain tile, without icon motion or counting values. */
+export function Stat({ label, value, icon, animate = true }: { label: string; value: React.ReactNode; icon?: IconComponent; animate?: boolean }) {
   return (
     <div className={statTileClass}>
-      <StatLabel icon={icon} watch={typeof value === "string" ? value : undefined}>
+      <StatLabel icon={icon} watch={typeof value === "string" ? value : undefined} animate={animate}>
         {label}
       </StatLabel>
-      <span className={statValueClass}>
-        <StatValue value={value} />
-      </span>
+      <span className={statValueClass}>{animate ? <StatValue value={value} /> : value}</span>
     </div>
   );
 }

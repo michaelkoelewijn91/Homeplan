@@ -25,7 +25,7 @@ import { useFormat, useT } from "~/i18n/context";
 import type { Messages } from "~/i18n/messages";
 import type { Format } from "~/lib/format";
 import { usePlanModel } from "~/tenants/context";
-import { AnimatedText, SwapIn } from "../AnimatedText";
+import { AnimatedText } from "../AnimatedText";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge, statusDots } from "../EnergyLabelPicker";
 import { hintClass, Note, questionClass, Stat, StepHeading, Stepper } from "../fields";
@@ -219,12 +219,12 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
       </StepHeading>
 
       <section className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3" aria-label={sc.current}>
-        <Stat icon={ShieldIcon} label={t.energyLabel.title} value={<SwapIn watch={plan.label}><LabelBadge label={plan.label} /></SwapIn>} />
-        <Stat icon={EuroIcon} label={sc.energyCost} value={euro(plan.current.cost)} />
-        <Stat icon={FlameIcon} label={sc.gas} value={`${int(plan.current.gas)} m³`} />
-        <Stat icon={BoltIcon} label={sc.electricity} value={`${int(plan.current.elec)} kWh`} />
-        <Stat icon={SunIcon} label={sc.production} value={`${int(plan.current.production)} kWh`} />
-        <Stat icon={LeafIcon} label={sc.co2} value={`${int(plan.current.co2)} kg`} />
+        <Stat animate={false} icon={ShieldIcon} label={t.energyLabel.title} value={<LabelBadge label={plan.label} />} />
+        <Stat animate={false} icon={EuroIcon} label={sc.energyCost} value={euro(plan.current.cost)} />
+        <Stat animate={false} icon={FlameIcon} label={sc.gas} value={`${int(plan.current.gas)} m³`} />
+        <Stat animate={false} icon={BoltIcon} label={sc.electricity} value={`${int(plan.current.elec)} kWh`} />
+        <Stat animate={false} icon={SunIcon} label={sc.production} value={`${int(plan.current.production)} kWh`} />
+        <Stat animate={false} icon={LeafIcon} label={sc.co2} value={`${int(plan.current.co2)} kg`} />
       </section>
 
       <RowGroup title={sc.insulation} rows={insulation} onOpen={openRow} />

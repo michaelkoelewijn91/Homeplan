@@ -2,7 +2,8 @@ import type { HomePlanInput } from "@sustainability/model";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { useFormat, useT } from "~/i18n/context";
-import { Card, hintClass, MoneyInput, questionClass, RangeField, StepHeading, Stepper } from "../fields";
+import { AnimatedText } from "../AnimatedText";
+import { Card, hintClass, MoneyInput, questionClass, RangeField, sliderDuration, StepHeading, Stepper } from "../fields";
 import type { StepProps } from "./types";
 
 export function HouseholdStep({ plan }: StepProps) {
@@ -37,7 +38,7 @@ export function HouseholdStep({ plan }: StepProps) {
               <RangeField label={h.electricity} value={plan.elec} display={int(plan.elec)} onChange={field.onChange} min={800} max={9000} step={50} unit="kWh" large />
             )}
           />
-          <p className={hintClass}>{h.atYourRate(euro(plan.elec * (Number.isFinite(pe) ? pe : 0)))}</p>
+          <AnimatedText value={h.atYourRate(euro(plan.elec * (Number.isFinite(pe) ? pe : 0)))} duration={sliderDuration} className={hintClass} />
         </Card>
         <Card className="flex flex-col gap-3">
           <Tag own={gas !== null} />
@@ -48,7 +49,7 @@ export function HouseholdStep({ plan }: StepProps) {
               <RangeField label={h.gas} value={plan.gas} display={int(plan.gas)} onChange={field.onChange} min={0} max={4000} step={10} unit="m³" large />
             )}
           />
-          <p className={hintClass}>{h.atYourRate(euro(plan.gas * (Number.isFinite(pg) ? pg : 0)))}</p>
+          <AnimatedText value={h.atYourRate(euro(plan.gas * (Number.isFinite(pg) ? pg : 0)))} duration={sliderDuration} className={hintClass} />
         </Card>
       </div>
 
