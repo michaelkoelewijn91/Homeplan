@@ -1,5 +1,11 @@
 # homeplan
 
+## 1.1.0
+
+### Minor Changes
+
+- [#107](https://github.com/michaelkoelewijn91/Homeplan/pull/107) [`05783b1`](https://github.com/michaelkoelewijn91/Homeplan/commit/05783b1ee1021a9eaf98f39e9edd2c020af7f6fe) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Woningscore: nieuw detailvenster per onderdeel met donkere samenvatting (Rc/U-waarde, niveaumeter, dikte, oppervlak), isolatiekaarten met een doorsnede op schaal en een melding met "Terug naar aanname" als je afwijkt.
+
 ## 1.0.7
 
 ### Patch Changes
