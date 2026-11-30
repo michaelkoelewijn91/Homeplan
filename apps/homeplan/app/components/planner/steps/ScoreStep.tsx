@@ -391,7 +391,8 @@ function PartSummary({
 
 type ChoiceOption = { value: string; label: string; details: string[]; illustration: React.ReactNode; badge?: string };
 
-const smCols: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4", 5: "sm:grid-cols-5" };
+/** Up to four choices on one row; more wrap to rows of three (like the six insulation levels). */
+const smCols: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
 
 /** Illustrated choices; a swipeable row on phones (two choices sit side by side). */
 function ChoiceCards({
