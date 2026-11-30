@@ -1,5 +1,12 @@
 # @sustainability/model
 
+## 1.0.4
+
+### Patch Changes
+
+- Updated dependencies [[`e81352a`](https://github.com/michaelkoelewijn91/Homeplan/commit/e81352a3aa2f45383ff9a12804b72a6f7229b23b)]:
+  - @sustainability/tenants@1.1.0
+
 ## 1.0.3
 
 ### Patch Changes
