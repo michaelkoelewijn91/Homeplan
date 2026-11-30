@@ -1,5 +1,11 @@
 # homeplan
 
+## 1.0.5
+
+### Patch Changes
+
+- [#100](https://github.com/michaelkoelewijn91/Homeplan/pull/100) [`a3dbfc8`](https://github.com/michaelkoelewijn91/Homeplan/commit/a3dbfc8bac3c9ee5e7d5edaeee61fa5f30815f46) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Stat tiles across the home scan get tenant-coloured icon badges and the Bouwperiode card style; zon-op-dak and cost summary follow the tenant colours.
+
 ## 1.0.4
 
 ### Patch Changes
