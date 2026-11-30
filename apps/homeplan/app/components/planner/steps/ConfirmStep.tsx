@@ -130,7 +130,7 @@ function Fact({
   return (
     <div className={`${statTileClass} ${wide ? "col-span-full" : ""}`}>
       <dt>
-        <StatLabel icon={icon} watch={typeof value === "string" ? value : undefined}>
+        <StatLabel icon={icon} animate={false}>
           {term}
         </StatLabel>
       </dt>
