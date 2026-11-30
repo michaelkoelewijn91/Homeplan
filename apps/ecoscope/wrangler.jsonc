@@ -27,6 +27,12 @@
   // Vars are not inherited, so each env repeats them with TENANT set.
   // Deploy: `pnpm deploy:<slug>` (builds with CLOUDFLARE_ENV=<slug>). Drop an env when it moves to its subdomain.
   "env": {
+    "hillegom": {
+      "name": "ecoscope-hillegom",
+      "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "hillegom" },
+      "ratelimits": [{ "name": "API_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
+      "kv_namespaces": [{ "binding": "ENERGIELABELS", "id": "8c19d73880de417dbbec94ef46ea1e3e" }]
+    },
     "kaag-en-braassem": {
       "name": "ecoscope-kaag-en-braassem",
       "vars": { "BASE_DOMAIN": "", "DEFAULT_TENANT": "", "TENANT": "kaag-en-braassem" },

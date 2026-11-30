@@ -8,6 +8,7 @@
     "dev": "react-router dev",
     "start": "pnpm build && vite preview",
     "deploy": "pnpm build && wrangler deploy",
+    "deploy:hillegom": "CLOUDFLARE_ENV=hillegom pnpm run deploy",
     "deploy:kaag-en-braassem": "CLOUDFLARE_ENV=kaag-en-braassem pnpm run deploy",
     "deploy:waddinxveen": "CLOUDFLARE_ENV=waddinxveen pnpm run deploy",
     "deploy:all": "sustainability-workers --deploy",
