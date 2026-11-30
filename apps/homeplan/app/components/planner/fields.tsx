@@ -3,6 +3,7 @@ import { Label, RadioGroup, Slider } from "radix-ui";
 import { useId } from "react";
 
 import { useT } from "~/i18n/context";
+import { AnimatedText, useChangeCount } from "./AnimatedText";
 import { CheckIcon, type IconComponent, InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 
 export function StepHeading({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
@@ -23,6 +24,9 @@ export const hintClass = "text-[13px] leading-normal text-muted";
 export const statCardClass = "rounded-xl shadow-sm";
 const valueClass = "font-display text-[28px] leading-none font-semibold tracking-[-0.02em] text-ink";
 const unitClass = "ml-1 font-sans text-sm font-medium tracking-normal text-muted";
+
+/** Count-up length for values that follow a slider: short, so the number keeps up with the thumb. */
+export const sliderDuration = 350;
 
 type Option<V extends string> = { value: V; label: string; sub?: string; price?: string; badge?: string };
 
@@ -99,7 +103,7 @@ export function RangeField({
       <div className="flex items-baseline justify-between gap-4">
         <span className={questionClass}>{label}</span>
         <span className={valueClass} style={large ? { fontSize: 40 } : undefined}>
-          {display ?? value}
+          <AnimatedText value={display ?? String(value)} duration={sliderDuration} />
           {unit && <span className={unitClass}>{unit}</span>}
         </span>
       </div>
@@ -219,14 +223,38 @@ export function MoneyInput(props: React.ComponentProps<"input"> & { label: strin
 }
 
 /** A stat tile: tenant-tinted card with an icon badge (accent on brand, like the Bouwperiode card), small label and big value. */
-export const statTileClass = `flex min-w-0 flex-col gap-2.5 bg-brand-soft px-5 py-4 ${statCardClass}`;
+export const statTileClass = `group flex min-w-0 flex-col gap-2.5 bg-brand-soft px-5 py-4 ${statCardClass}`;
 export const statValueClass = "font-display text-xl leading-tight font-bold tracking-tight break-words text-ink";
 
-export function StatLabel({ icon: Icon, children }: { icon?: IconComponent; children: React.ReactNode }) {
+/**
+ * The icon pops in when the tile appears, gives a little bump each time `watch` (the tile's value) changes,
+ * and tilts on hover/press of its tile (`group`, see statTileClass).
+ */
+export function StatLabel({
+  icon: Icon,
+  watch,
+  animate = true,
+  children,
+}: {
+  icon?: IconComponent;
+  watch?: unknown;
+  animate?: boolean;
+  children: React.ReactNode;
+}) {
+  const changes = useChangeCount(watch);
   return (
     <span className="flex items-center gap-2 text-[13px] font-medium text-muted-strong">
       {Icon && (
-        <span className="grid size-7 flex-none place-items-center rounded-full bg-brand text-accent">
+        <span
+          key={changes}
+          className={`grid size-7 flex-none place-items-center rounded-full bg-brand text-accent ${
+            !animate
+              ? ""
+              : `transition-transform duration-500 ease-smooth group-hover:scale-110 group-hover:-rotate-8 group-active:scale-95 motion-reduce:transition-none ${
+                  changes ? "motion-safe:animate-icon-bump" : "motion-safe:animate-icon-in"
+                }`
+          }`}
+        >
           <Icon size={15} />
         </span>
       )}
@@ -235,11 +263,19 @@ export function StatLabel({ icon: Icon, children }: { icon?: IconComponent; chil
   );
 }
 
-export function Stat({ label, value, icon }: { label: string; value: React.ReactNode; icon?: IconComponent }) {
+/** A value that counts or slides to its new value when it changes (strings only; other content renders as is). */
+export function StatValue({ value }: { value: React.ReactNode }) {
+  return typeof value === "string" ? <AnimatedText value={value} /> : value;
+}
+
+/** `animate={false}`: a plain tile, without icon motion or counting values. */
+export function Stat({ label, value, icon, animate = true }: { label: string; value: React.ReactNode; icon?: IconComponent; animate?: boolean }) {
   return (
     <div className={statTileClass}>
-      <StatLabel icon={icon}>{label}</StatLabel>
-      <span className={statValueClass}>{value}</span>
+      <StatLabel icon={icon} watch={typeof value === "string" ? value : undefined} animate={animate}>
+        {label}
+      </StatLabel>
+      <span className={statValueClass}>{animate ? <StatValue value={value} /> : value}</span>
     </div>
   );
 }

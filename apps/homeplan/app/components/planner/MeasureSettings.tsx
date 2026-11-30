@@ -169,7 +169,7 @@ function SelfUseBar({ label, ratio, color }: { label: string; ratio: number; col
     <>
       <span className={hintClass}>{label}</span>
       <div className="rounded-full bg-surface">
-        <div className={`h-3 rounded-full transition-[width] duration-300 ${color}`} style={{ width: percent(ratio) }} />
+        <div className={`h-3 rounded-full transition-[width] duration-700 ease-smooth motion-reduce:transition-none ${color}`} style={{ width: percent(ratio) }} />
       </div>
       <span className="text-right font-semibold tabular-nums">{percent(ratio)}</span>
     </>

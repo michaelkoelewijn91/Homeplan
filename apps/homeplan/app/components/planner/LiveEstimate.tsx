@@ -2,6 +2,7 @@ import type { HomePlan, StepId } from "@sustainability/model";
 
 import { measureName } from "~/i18n/labels";
 import { useFormat, useT } from "~/i18n/context";
+import { AnimatedText } from "./AnimatedText";
 
 export function LiveEstimate({ plan, stepId }: { plan: HomePlan; stepId: StepId }) {
   const t = useT();
@@ -34,9 +35,9 @@ export function LiveEstimate({ plan, stepId }: { plan: HomePlan; stepId: StepId 
       <div aria-live="polite" className="flex flex-col gap-1.5">
         <span className="text-sm text-panel-muted">{l.savings}</span>
         <span className="font-display text-[56px] leading-none font-semibold tracking-[-0.02em] text-accent">
-          {euro(plan.yearlySavings)}
+          <AnimatedText value={euro(plan.yearlySavings)} />
         </span>
-        <span className="text-sm text-panel-muted">{t.common.perMonth(euro(plan.yearlySavings / 12))}</span>
+        <AnimatedText value={t.common.perMonth(euro(plan.yearlySavings / 12))} className="text-sm text-panel-muted" />
       </div>
 
       <div className="flex flex-col gap-3.5">
@@ -48,7 +49,9 @@ export function LiveEstimate({ plan, stepId }: { plan: HomePlan; stepId: StepId 
         {tiles.map((tile) => (
           <div key={tile.label} className="flex flex-col gap-1.5 bg-panel p-4">
             <dt className="text-xs text-panel-muted">{tile.label}</dt>
-            <dd className="font-display text-xl font-semibold">{tile.value}</dd>
+            <dd className="font-display text-xl font-semibold">
+              <AnimatedText value={tile.value} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -66,8 +69,7 @@ export function LiveEstimate({ plan, stepId }: { plan: HomePlan; stepId: StepId 
                 {measureName(t, m, plan)}
               </span>
               <span className={`font-semibold ${m.savings >= 0 ? "text-accent" : "text-danger-soft"}`}>
-                {m.savings >= 0 ? "+ " : ""}
-                {euro(m.savings)}
+                <AnimatedText value={`${m.savings >= 0 ? "+ " : ""}${euro(m.savings)}`} />
               </span>
             </li>
           ))}
@@ -93,14 +95,18 @@ function CurrentEstimate({ plan }: { plan: HomePlan }) {
       <span className="text-xs font-semibold tracking-[0.12em] text-panel-muted uppercase">{l.currentTitle}</span>
       <div aria-live="polite" className="flex flex-col gap-1.5">
         <span className="text-sm text-panel-muted">{l.energyCost}</span>
-        <span className="font-display text-[56px] leading-none font-semibold tracking-[-0.02em] text-accent">{euro(plan.current.cost)}</span>
-        <span className="text-sm text-panel-muted">{t.common.perMonth(euro(plan.current.cost / 12))}</span>
+        <span className="font-display text-[56px] leading-none font-semibold tracking-[-0.02em] text-accent">
+          <AnimatedText value={euro(plan.current.cost)} />
+        </span>
+        <AnimatedText value={t.common.perMonth(euro(plan.current.cost / 12))} className="text-sm text-panel-muted" />
       </div>
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-panel-line">
         {tiles.map((tile) => (
           <div key={tile.label} className="flex flex-col gap-1.5 bg-panel p-4">
             <dt className="text-xs text-panel-muted">{tile.label}</dt>
-            <dd className="font-display text-xl font-semibold">{tile.value}</dd>
+            <dd className="font-display text-xl font-semibold">
+              <AnimatedText value={tile.value} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -113,10 +119,10 @@ function Bar({ label, value, ratio, color }: { label: string; value: string; rat
     <div className="flex flex-col gap-2">
       <div className="flex justify-between text-[13px]">
         <span className="text-panel-muted">{label}</span>
-        <span className="font-semibold">{value}</span>
+        <AnimatedText value={value} className="font-semibold" />
       </div>
       <div className="rounded-full bg-ink-hover">
-        <div className={`h-3 rounded-full transition-[width] duration-300 ${color}`} style={{ width: `${ratio * 100}%` }} />
+        <div className={`h-3 rounded-full transition-[width] duration-700 ease-smooth motion-reduce:transition-none ${color}`} style={{ width: `${ratio * 100}%` }} />
       </div>
     </div>
   );

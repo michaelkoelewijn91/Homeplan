@@ -51,6 +51,31 @@
   --color-shadow: color-mix(in srgb, var(--color-ink) 35%, transparent);
   --color-shadow-soft: color-mix(in srgb, var(--color-ink) 15%, transparent);
 
+  /* Values and icons: soft landing for changing numbers and text, a slight overshoot for icon pops */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-value-in: value-in 450ms var(--ease-smooth);
+  --animate-icon-in: icon-in 650ms var(--ease-pop) backwards;
+  --animate-icon-bump: icon-bump 600ms var(--ease-smooth);
+
+  @keyframes value-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.4em);
+    }
+  }
+  @keyframes icon-in {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-25deg);
+    }
+  }
+  @keyframes icon-bump {
+    35% {
+      transform: scale(1.18) rotate(-10deg);
+    }
+  }
+
   /* iOS-style bottom sheet */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-sheet-in: sheet-in 500ms var(--ease-sheet) both;

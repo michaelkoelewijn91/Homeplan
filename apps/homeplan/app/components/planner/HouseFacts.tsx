@@ -2,6 +2,7 @@ import { useFormat, useT } from "~/i18n/context";
 import { buildPeriodFor, buildPeriodIds } from "~/lib/build-period";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
+import { AnimatedText } from "./AnimatedText";
 import { Stat, statCardClass } from "./fields";
 import { type IconComponent, LayersIcon, RoofIcon } from "./icons";
 import type { FoundHome } from "./lookup-context";
@@ -64,8 +65,10 @@ function SolarFigure({ label, value, sub }: { label: string; value: string; sub?
   return (
     <div className="flex flex-col gap-1 border-l-[3px] border-accent pl-3">
       <span className="text-[13px] leading-normal opacity-90">{label}</span>
-      <span className="font-display text-xl leading-none font-bold tracking-tight">{value}</span>
-      {sub && <span className="text-[13px] leading-normal opacity-80">{sub}</span>}
+      <span className="font-display text-xl leading-none font-bold tracking-tight">
+        <AnimatedText value={value} />
+      </span>
+      {sub && <AnimatedText value={sub} className="text-[13px] leading-normal opacity-80" />}
     </div>
   );
 }
@@ -78,16 +81,20 @@ export function BuildPeriodCard({ year }: { year: number }) {
   return (
     <section aria-label={t.buildPeriod.title} className={`${statCardClass} bg-brand px-6 py-6 text-brand-contrast sm:px-7`}>
       <h3 className="text-sm opacity-90">
-        {t.buildPeriod.title} · {period.range}
+        {t.buildPeriod.title} · <AnimatedText value={period.range} />
       </h3>
-      <p className="mt-1 font-display text-3xl leading-tight font-bold tracking-tight">{period.name}</p>
+      <p className="mt-1 font-display text-3xl leading-tight font-bold tracking-tight">
+        <AnimatedText value={period.name} />
+      </p>
       {/* Where this period sits among all of them; decorative, the heading already says it. */}
       <ol aria-hidden="true" className="mt-4 flex gap-1">
         {buildPeriodIds.map((id) => (
-          <li key={id} className={`h-1.5 flex-1 rounded-full ${id === current ? "bg-accent" : "bg-brand-contrast/25"}`} />
+          <li key={id} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ease-smooth ${id === current ? "bg-accent" : "bg-brand-contrast/25"}`} />
         ))}
       </ol>
-      <p className="mt-4 text-sm leading-normal">{period.summary}</p>
+      <p className="mt-4 text-sm leading-normal">
+        <AnimatedText value={period.summary} />
+      </p>
       <p className="mt-4 text-[13px] leading-normal opacity-90">{t.buildPeriod.improvements}</p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {period.improvements.map((item) => (

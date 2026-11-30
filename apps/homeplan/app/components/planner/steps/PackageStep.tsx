@@ -6,6 +6,7 @@ import { useFormContext } from "react-hook-form";
 import { useFormat, useLocalized, useT } from "~/i18n/context";
 import { measureDetail, measureLabel, measureName } from "~/i18n/labels";
 import { usePlanModel } from "~/tenants/context";
+import { AnimatedText, SwapIn } from "../AnimatedText";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge } from "../EnergyLabelPicker";
 import { hintClass, Note, OptionCards, questionClass, statCardClass, StepHeading } from "../fields";
@@ -101,7 +102,9 @@ export function PackageStep({ plan }: StepProps) {
           {plan.localSubsidy > 0 && <Amount term={p.localSubsidy} value={`− ${euro(plan.localSubsidy)}`} />}
           <div className="mt-1 flex justify-between border-t border-brand/20 pt-3 text-base font-semibold text-brand">
             <dt>{p.total}</dt>
-            <dd className="tabular-nums">{euro(plan.netInvestment)}</dd>
+            <dd>
+              <AnimatedText value={euro(plan.netInvestment)} />
+            </dd>
           </div>
         </dl>
       </section>
@@ -176,7 +179,9 @@ function Amount({ term, value }: { term: string; value: string }) {
   return (
     <div className="flex justify-between">
       <dt className="text-muted-strong">{term}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+      <dd className="font-medium">
+        <AnimatedText value={value} />
+      </dd>
     </div>
   );
 }
@@ -206,24 +211,24 @@ function Comparison({ plan }: { plan: HomePlan }) {
           <tr className="border-t border-line-soft">
             <th scope="row" className="py-3 text-left font-medium">{c.label}</th>
             <td className="py-3 text-right"><LabelBadge label={plan.label} /></td>
-            <td className="py-3 text-right"><LabelBadge label={plan.labelAfter} /></td>
+            <td className="py-3 text-right"><SwapIn watch={plan.labelAfter}><LabelBadge label={plan.labelAfter} /></SwapIn></td>
           </tr>
           <tr className="border-t border-line-soft">
             <th scope="row" className="py-3 text-left font-medium">{c.ep2}</th>
             <td className="py-3 text-right tabular-nums">{int(plan.ep2Now)} kWh/m²</td>
-            <td className="py-3 text-right font-semibold tabular-nums">{int(plan.ep2After)} kWh/m²</td>
+            <td className="py-3 text-right font-semibold"><AnimatedText value={`${int(plan.ep2After)} kWh/m²`} /></td>
           </tr>
           {rows.map(([name, now, later]) => (
             <tr key={name} className="border-t border-line-soft">
               <th scope="row" className="py-3 text-left font-medium">{name}</th>
               <td className="py-3 text-right tabular-nums">{now}</td>
-              <td className="py-3 text-right font-semibold tabular-nums">{later}</td>
+              <td className="py-3 text-right font-semibold"><AnimatedText value={later} /></td>
             </tr>
           ))}
           <tr className="border-t border-line-soft">
             <th scope="row" className="py-3 text-left font-medium">{c.payback}</th>
             <td className="py-3 text-right text-muted">—</td>
-            <td className="py-3 text-right font-semibold tabular-nums">{years(plan.paybackYears)}</td>
+            <td className="py-3 text-right font-semibold"><AnimatedText value={years(plan.paybackYears)} /></td>
           </tr>
         </tbody>
       </table>
