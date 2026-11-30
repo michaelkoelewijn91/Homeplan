@@ -8,7 +8,7 @@ import { measureDetail, measureLabel, measureName } from "~/i18n/labels";
 import { usePlanModel } from "~/tenants/context";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge } from "../EnergyLabelPicker";
-import { hintClass, Note, OptionCards, questionClass, StepHeading } from "../fields";
+import { hintClass, Note, OptionCards, questionClass, statCardClass, StepHeading } from "../fields";
 import { CheckIcon } from "../icons";
 import { configurableMeasures, MeasureSettings } from "../MeasureSettings";
 import type { StepProps } from "./types";
@@ -93,13 +93,13 @@ export function PackageStep({ plan }: StepProps) {
         <Note>{p.nothingLeft}</Note>
       )}
 
-      <section className="rounded-[20px] bg-surface p-6">
+      <section className={`${statCardClass} bg-brand-soft p-6`}>
         <h2 className={`${questionClass} mb-3`}>{p.costs}</h2>
         <dl className="flex flex-col gap-2 text-sm">
           <Amount term={p.subtotal} value={euro(plan.investment)} />
           {plan.subsidy > 0 && <Amount term={p.isde} value={`− ${euro(plan.subsidy)}`} />}
           {plan.localSubsidy > 0 && <Amount term={p.localSubsidy} value={`− ${euro(plan.localSubsidy)}`} />}
-          <div className="mt-1 flex justify-between border-t border-line pt-3 text-base font-semibold">
+          <div className="mt-1 flex justify-between border-t border-brand/20 pt-3 text-base font-semibold text-brand">
             <dt>{p.total}</dt>
             <dd className="tabular-nums">{euro(plan.netInvestment)}</dd>
           </div>

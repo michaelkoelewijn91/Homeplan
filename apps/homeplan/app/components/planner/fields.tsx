@@ -3,7 +3,7 @@ import { Label, RadioGroup, Slider } from "radix-ui";
 import { useId } from "react";
 
 import { useT } from "~/i18n/context";
-import { CheckIcon, InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
+import { CheckIcon, type IconComponent, InfoIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 
 export function StepHeading({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -218,11 +218,28 @@ export function MoneyInput(props: React.ComponentProps<"input"> & { label: strin
   return <TextInput type="number" prefix="€" {...props} />;
 }
 
-export function Stat({ label, value }: { label: string; value: string }) {
+/** A stat tile: tenant-tinted card with an icon badge (accent on brand, like the Bouwperiode card), small label and big value. */
+export const statTileClass = `flex min-w-0 flex-col gap-2.5 bg-brand-soft px-5 py-4 ${statCardClass}`;
+export const statValueClass = "font-display text-xl leading-tight font-bold tracking-tight break-words text-ink";
+
+export function StatLabel({ icon: Icon, children }: { icon?: IconComponent; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-surface px-5 py-[18px]">
-      <span className="text-[13px] font-medium text-muted-strong">{label}</span>
-      <span className="font-display text-2xl leading-none font-semibold tracking-[-0.02em] text-ink">{value}</span>
+    <span className="flex items-center gap-2 text-[13px] font-medium text-muted-strong">
+      {Icon && (
+        <span className="grid size-7 flex-none place-items-center rounded-full bg-brand text-accent">
+          <Icon size={15} />
+        </span>
+      )}
+      {children}
+    </span>
+  );
+}
+
+export function Stat({ label, value, icon }: { label: string; value: React.ReactNode; icon?: IconComponent }) {
+  return (
+    <div className={statTileClass}>
+      <StatLabel icon={icon}>{label}</StatLabel>
+      <span className={statValueClass}>{value}</span>
     </div>
   );
 }

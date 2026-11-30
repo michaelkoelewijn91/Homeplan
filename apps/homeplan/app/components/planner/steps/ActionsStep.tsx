@@ -1,6 +1,7 @@
 import { useFormat, useLocalized, useT } from "~/i18n/context";
 import { usePlanModel, useTenant } from "~/tenants/context";
 import { Card, hintClass, questionClass, Stat, StepHeading } from "../fields";
+import { ClockIcon, CoinsIcon, EuroIcon } from "../icons";
 import type { StepProps } from "./types";
 
 export function ActionsStep({ plan }: StepProps) {
@@ -16,9 +17,9 @@ export function ActionsStep({ plan }: StepProps) {
       </StepHeading>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
-        <Stat label={a.savings} value={euro(plan.yearlySavings)} />
-        <Stat label={a.investment} value={euro(plan.netInvestment)} />
-        <Stat label={a.payback} value={years(plan.paybackYears)} />
+        <Stat icon={CoinsIcon} label={a.savings} value={euro(plan.yearlySavings)} />
+        <Stat icon={EuroIcon} label={a.investment} value={euro(plan.netInvestment)} />
+        <Stat icon={ClockIcon} label={a.payback} value={years(plan.paybackYears)} />
       </div>
 
       {copy.help && (

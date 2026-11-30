@@ -7,7 +7,8 @@ import { useTenant } from "~/tenants/context";
 import { EnergyLabelPicker, LabelBadge } from "../EnergyLabelPicker";
 import { BuildPeriodCard } from "../HouseFacts";
 import { useFoundHome } from "../lookup-context";
-import { hintClass, MoneyInput, OptionCards, RangeField, statCardClass, StepHeading } from "../fields";
+import { hintClass, MoneyInput, OptionCards, RangeField, StatLabel, statTileClass, statValueClass, StepHeading } from "../fields";
+import { AreaIcon, BoltIcon, CalendarIcon, EuroIcon, HomeIcon, type IconComponent, PinIcon } from "../icons";
 import type { StepProps } from "./types";
 
 export function ConfirmStep({ plan }: StepProps) {
@@ -34,12 +35,12 @@ export function ConfirmStep({ plan }: StepProps) {
 
       {home && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Fact term={c.address} value={home.address} wide />
-          <Fact term={c.type} value={t.homeTypes[type].label} />
-          <Fact term={c.year} value={String(year)} />
-          <Fact term={c.area} value={`${int(area)} m²`} />
-          {Number.isFinite(woz) && <Fact term={c.woz} value={euro(woz)} />}
-          <Fact term={label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title} value={<LabelBadge label={plan.label} />}>
+          <Fact icon={PinIcon} term={c.address} value={home.address} wide />
+          <Fact icon={HomeIcon} term={c.type} value={t.homeTypes[type].label} />
+          <Fact icon={CalendarIcon} term={c.year} value={String(year)} />
+          <Fact icon={AreaIcon} term={c.area} value={`${int(area)} m²`} />
+          {Number.isFinite(woz) && <Fact icon={EuroIcon} term={c.woz} value={euro(woz)} />}
+          <Fact icon={BoltIcon} term={label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title} value={<LabelBadge label={plan.label} />}>
             {home.label && label === home.label && home.labelValidUntil && (
               <span className={hintClass}>{c.validUntil(dateShort(home.labelValidUntil))}</span>
             )}
@@ -111,13 +112,27 @@ export function ConfirmStep({ plan }: StepProps) {
   );
 }
 
-/** A home fact as a stat tile: small label, big value, tinted with the tenant's brand colour. */
-function Fact({ term, value, wide = false, children }: { term: string; value: React.ReactNode; wide?: boolean; children?: React.ReactNode }) {
+/** A home fact as a stat tile (see Stat): icon badge, small label, big value, tinted with the tenant's brand colour. */
+function Fact({
+  icon,
+  term,
+  value,
+  wide = false,
+  children,
+}: {
+  icon: IconComponent;
+  term: string;
+  value: React.ReactNode;
+  wide?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className={`flex min-w-0 flex-col gap-1.5 bg-brand-soft px-5 py-4 ${statCardClass} ${wide ? "col-span-full" : ""}`}>
-      <dt className="text-[13px] text-muted-strong">{term}</dt>
+    <div className={`${statTileClass} ${wide ? "col-span-full" : ""}`}>
+      <dt>
+        <StatLabel icon={icon}>{term}</StatLabel>
+      </dt>
       <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-display text-xl leading-tight font-bold tracking-tight break-words text-ink">{value}</span>
+        <span className={statValueClass}>{value}</span>
         {children}
       </dd>
     </div>
