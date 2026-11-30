@@ -25,6 +25,7 @@ import { useFormat, useT } from "~/i18n/context";
 import type { Messages } from "~/i18n/messages";
 import type { Format } from "~/lib/format";
 import { usePlanModel } from "~/tenants/context";
+import { AnimatedText, SwapIn } from "../AnimatedText";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge, statusDots } from "../EnergyLabelPicker";
 import { hintClass, Note, questionClass, Stat, StepHeading, Stepper } from "../fields";
@@ -218,7 +219,7 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
       </StepHeading>
 
       <section className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3" aria-label={sc.current}>
-        <Stat icon={ShieldIcon} label={t.energyLabel.title} value={<LabelBadge label={plan.label} />} />
+        <Stat icon={ShieldIcon} label={t.energyLabel.title} value={<SwapIn watch={plan.label}><LabelBadge label={plan.label} /></SwapIn>} />
         <Stat icon={EuroIcon} label={sc.energyCost} value={euro(plan.current.cost)} />
         <Stat icon={FlameIcon} label={sc.gas} value={`${int(plan.current.gas)} m³`} />
         <Stat icon={BoltIcon} label={sc.electricity} value={`${int(plan.current.elec)} kWh`} />
@@ -346,10 +347,12 @@ function PartSummary({
       <div className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-semibold tracking-[0.12em] text-panel-muted uppercase">{eyebrow}</span>
-          <span className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-white sm:text-2xl">{label}</span>
+          <span className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-white sm:text-2xl">
+            <AnimatedText value={label} />
+          </span>
           <span className="flex items-center gap-2 text-sm text-panel-muted">
             <span className={`size-2 flex-none rounded-full ${statusDots[status]}`} />
-            {t.score.status[status]}
+            <AnimatedText value={t.score.status[status]} />
           </span>
         </div>
         {keyFact && (
@@ -358,12 +361,12 @@ function PartSummary({
             <span
               className={`font-display leading-none font-semibold tracking-[-0.02em] whitespace-nowrap text-accent ${keyFact.value.length > 6 ? "text-[32px] sm:text-[44px]" : "text-[40px] sm:text-[56px]"}`}
             >
-              {keyFact.value}
+              <AnimatedText value={keyFact.value} />
             </span>
             {meter && (
               <span role="img" aria-label={t.score.levelOf(meter.level, meter.total)} className="flex gap-1">
                 {Array.from({ length: meter.total }, (_, i) => (
-                  <span key={i} className={`h-1.5 w-4 rounded-full transition-colors sm:w-5 ${i < meter.level ? "bg-accent" : "bg-panel-line"}`} />
+                  <span key={i} className={`h-1.5 w-4 rounded-full transition-colors duration-500 ease-smooth sm:w-5 ${i < meter.level ? "bg-accent" : "bg-panel-line"}`} />
                 ))}
               </span>
             )}
@@ -375,7 +378,9 @@ function PartSummary({
           {tiles.map((tile) => (
             <div key={tile.label} className="flex flex-col gap-1 bg-panel px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:py-3.5">
               <dt className="text-sm text-panel-muted">{tile.label}</dt>
-              <dd className="font-display text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">{tile.value}</dd>
+              <dd className="font-display text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">
+                <AnimatedText value={tile.value} />
+              </dd>
             </div>
           ))}
         </dl>

@@ -7,7 +7,8 @@ import { useTenant } from "~/tenants/context";
 import { EnergyLabelPicker, LabelBadge } from "../EnergyLabelPicker";
 import { BuildPeriodCard } from "../HouseFacts";
 import { useFoundHome } from "../lookup-context";
-import { hintClass, MoneyInput, OptionCards, RangeField, StatLabel, statTileClass, statValueClass, StepHeading } from "../fields";
+import { hintClass, MoneyInput, OptionCards, RangeField, StatLabel, statTileClass, StatValue, statValueClass, StepHeading } from "../fields";
+import { SwapIn } from "../AnimatedText";
 import { AreaIcon, BoltIcon, CalendarIcon, EuroIcon, HomeIcon, type IconComponent, PinIcon } from "../icons";
 import type { StepProps } from "./types";
 
@@ -40,7 +41,7 @@ export function ConfirmStep({ plan }: StepProps) {
           <Fact icon={CalendarIcon} term={c.year} value={String(year)} />
           <Fact icon={AreaIcon} term={c.area} value={`${int(area)} m²`} />
           {Number.isFinite(woz) && <Fact icon={EuroIcon} term={c.woz} value={euro(woz)} />}
-          <Fact icon={BoltIcon} term={label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title} value={<LabelBadge label={plan.label} />}>
+          <Fact icon={BoltIcon} term={label === "unknown" ? t.energyLabel.estimated : t.energyLabel.title} value={<SwapIn watch={plan.label}><LabelBadge label={plan.label} /></SwapIn>}>
             {home.label && label === home.label && home.labelValidUntil && (
               <span className={hintClass}>{c.validUntil(dateShort(home.labelValidUntil))}</span>
             )}
@@ -129,10 +130,14 @@ function Fact({
   return (
     <div className={`${statTileClass} ${wide ? "col-span-full" : ""}`}>
       <dt>
-        <StatLabel icon={icon}>{term}</StatLabel>
+        <StatLabel icon={icon} watch={typeof value === "string" ? value : undefined}>
+          {term}
+        </StatLabel>
       </dt>
       <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={statValueClass}>{value}</span>
+        <span className={statValueClass}>
+          <StatValue value={value} />
+        </span>
         {children}
       </dd>
     </div>
