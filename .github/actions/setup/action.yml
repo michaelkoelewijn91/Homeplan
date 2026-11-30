@@ -1,15 +1,70 @@
 name: Setup
-description: pnpm (version from packageManager in package.json), Node (version from .nvmrc) with the pnpm store cache, and pnpm install --frozen-lockfile. Run actions/checkout first.
+description: pnpm (version from packageManager in package.json), Node (version from .nvmrc), cached node_modules, and pnpm install --frozen-lockfile. Run actions/checkout first.
+
+# Two caches, both keyed on the lockfile:
+# - node_modules (root, apps/*, packages/*): on a hit, `pnpm install` only checks it is up to date (< 1s) instead of
+#   linking 500+ packages and running their build scripts (~10s). Restoring it costs the same as restoring the store.
+# - the pnpm store: only used when node_modules misses (lockfile changed), so only new packages are downloaded.
+# Both are saved right after the install (not in a post step), so files a build later writes to node_modules (e.g.
+# node_modules/.vite) never end up in the cache. Caches made on main (CI on every merge, Release, deploys) are
+# readable by every PR; a PR's own caches are only readable by that PR.
 
 runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@v6
 
-    - uses: actions/setup-node@v7
+    # No setup-node cache: the caches below replace it.
+    - id: node
+      uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
-        cache: pnpm
+        package-manager-cache: false
 
+    - id: key
+      shell: bash
+      run: echo "suffix=${RUNNER_OS}-${RUNNER_ARCH}-node${NODE_VERSION}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', '.npmrc') }}" >> "$GITHUB_OUTPUT"
+      env:
+        NODE_VERSION: ${{ steps.node.outputs.node-version }}
+
+    - id: modules
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+        key: pnpm-modules-${{ steps.key.outputs.suffix }}
+
+    # Only on a node_modules miss: restore the store (also an older one, so only new packages are downloaded).
+    - id: store-path
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - id: store
+      if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.store-path.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+
+    # Also on a hit: pnpm then only confirms node_modules matches the lockfile ("Already up to date").
     - run: pnpm install --frozen-lockfile
       shell: bash
+
+    - if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+        key: pnpm-modules-${{ steps.key.outputs.suffix }}
+
+    - if: steps.modules.outputs.cache-hit != 'true' && steps.store.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.store-path.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
