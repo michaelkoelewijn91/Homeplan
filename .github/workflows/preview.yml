@@ -1,0 +1,50 @@
+name: Preview
+
+# Label events of the per-PR preview Workers (homeplan-pr-<number> / ecoscope-pr-<number>.<account>.workers.dev, default
+# tenant). Adding `preview-homeplan` / `preview-ecoscope` deploys that app's preview, removing it deletes it. The logic
+# lives in preview-worker.yml. The rest of the lifecycle runs inside CI (ci.yml), so it starts no run of its own:
+# - a push or reopen while a label is set redeploys (jobs preview-homeplan / preview-ecoscope);
+# - a merge or close deletes it (job preview-sweep, on the next push to main).
+# Only label events start this workflow: GitHub cannot filter triggers on a label name, so `closed` and `synchronize`
+# here would start a (skipped) run for every push and every merge of every PR.
+on:
+  pull_request:
+    types: [labeled, unlabeled]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  homeplan:
+    if: github.event.label.name == 'preview-homeplan'
+    # One run per PR and app at a time, shared with the redeploy job in ci.yml: a new label event cancels a running
+    # deploy (removing the label right after adding it cleans up straight away).
+    concurrency:
+      group: preview-homeplan-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/preview-worker.yml
+    with:
+      app: homeplan
+      title: Homeplan
+      label: preview-homeplan
+      ep-online-api-key: true
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EP_ONLINE_API_KEY: ${{ secrets.EP_ONLINE_API_KEY }}
+
+  ecoscope:
+    if: github.event.label.name == 'preview-ecoscope'
+    concurrency:
+      group: preview-ecoscope-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/preview-worker.yml
+    with:
+      app: ecoscope
+      title: Ecoscope
+      label: preview-ecoscope
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
