@@ -8,11 +8,14 @@ import {
   ventilationTypes,
   type CalcConfig,
   type BuildingInput,
+  type CookingType,
   type GlassType,
+  type HeatingType,
   type InsulationLevel,
   type ScoreStatus,
   type HomePlan,
   type HomePlanInput,
+  type VentilationType,
 } from "@sustainability/model";
 import { RadioGroup } from "radix-ui";
 import { useId, useState } from "react";
@@ -24,21 +27,27 @@ import type { Format } from "~/lib/format";
 import { usePlanModel } from "~/tenants/context";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge, statusDots } from "../EnergyLabelPicker";
-import { hintClass, Note, OptionCards, questionClass, Stat, StepHeading, Stepper } from "../fields";
+import { hintClass, Note, questionClass, Stat, StepHeading, Stepper } from "../fields";
 import { BoltIcon, EuroIcon, FlameIcon, LeafIcon, ShieldIcon, SunIcon } from "../icons";
+import {
+  CookingIllustration,
+  GlassSection,
+  HeatingIllustration,
+  ShowerIllustration,
+  VentilationIllustration,
+  WallSection,
+} from "../part-illustrations";
 import type { HousePart, StepProps } from "./types";
 
 /** Value → status of an option; its label comes from `labels`. */
 type OptionMap = Record<string, ScoreStatus>;
 type Field = Exclude<keyof BuildingInput, "roofKind" | "existingPanels">;
-type Kind = "insulation" | "glass" | "installation";
 type Row = {
   field: Field;
   value: string;
   assumed: string;
   options: OptionMap;
   labels: Record<string, string>;
-  kind: Kind;
   note: string;
   part?: HousePart;
   area?: number;
@@ -48,18 +57,88 @@ const yesNo: OptionMap = { no: "poor", yes: "good" };
 
 const toOption = (field: Field, value: string): string | boolean => (field === "showerRecovery" ? value === "yes" : value);
 
-/** The Rc or U value of an option, from the tenant's calculation numbers. */
-function thermalValue(f: Format, kind: Kind, value: string, building: CalcConfig["building"]) {
-  if (kind === "insulation" && value in building.rc) return `Rc ${f.decimal1(building.rc[value as InsulationLevel])}`;
-  if (kind === "glass") return `U ${f.decimal1(building.glassU[value as GlassType])}`;
-  return undefined;
-}
+type Tile = { label: string; value: string };
+/** What the dialog shows for one option: its key value, card lines, summary tiles and illustration. */
+type Facts = { key?: Tile; details: string[]; tiles: Tile[]; illustration: React.ReactNode };
 
-/** Indicative thickness of an insulation option; undefined for glass, installations and "niet aanwezig". */
-function thicknessLabel(kind: Kind, value: string, building: CalcConfig["building"]) {
-  if (kind !== "insulation" || !(value in building.rc)) return undefined;
-  const mm = insulationThicknessMm(value as InsulationLevel, building);
-  return mm === 0 ? "0 mm" : `≈ ${mm} mm`;
+const glassPanes: Record<GlassType, number> = { single: 1, double: 2, hrpp: 2, triple: 3 };
+const heatingSource = { boiler: "gas", hybrid: "mixed", heatPump: "electric" } as const;
+
+/**
+ * Display facts per option, straight from the tenant's calculation numbers (nothing is recalculated):
+ * Rc/thickness for insulation, U/panes for glass, gas share for heating, heat loss for ventilation, …
+ */
+function optionFacts(t: Messages, f: Format, calc: CalcConfig, field: Field, value: string, maxMm: number): Facts {
+  const sc = t.score;
+  const b = calc.building;
+  if (field === "facade" || field === "floor" || field === "pitchedRoof" || field === "flatRoof") {
+    if (!(value in b.rc)) return { details: [], tiles: [], illustration: <WallSection /> };
+    const mm = insulationThicknessMm(value as InsulationLevel, b);
+    const thickness = mm === 0 ? "0 mm" : `≈ ${mm} mm`;
+    const rc = `Rc ${f.decimal1(b.rc[value as InsulationLevel])}`;
+    return {
+      key: { label: sc.rcValue, value: rc },
+      details: [rc, thickness],
+      tiles: [{ label: sc.thickness, value: thickness }],
+      illustration: <WallSection width={Math.round((mm / Math.max(1, maxMm)) * 44)} />,
+    };
+  }
+  if (field === "glassGround" || field === "glassUpper") {
+    const glass = value as GlassType;
+    const u = `U ${f.decimal1(b.glassU[glass])}`;
+    const panes = sc.panesCount(glassPanes[glass]);
+    return {
+      key: { label: sc.uValue, value: u },
+      details: [u, panes],
+      tiles: [{ label: sc.panes, value: panes }],
+      illustration: <GlassSection panes={glassPanes[glass]} coated={glass === "hrpp" || glass === "triple"} />,
+    };
+  }
+  if (field === "heating") {
+    const heating = value as HeatingType;
+    const hp = calc.heatPump;
+    const share = f.percent(heating === "boiler" ? 1 : heating === "hybrid" ? 1 - hp.hybridGasShare : 0);
+    const efficiency =
+      heating === "boiler" ? f.percent(calc.energy.boilerEfficiency) : sc.cop(f.decimal1(heating === "hybrid" ? hp.hybridCop : hp.fullCop));
+    return {
+      key: { label: sc.gasShare, value: share },
+      details: [sc.onGas(share), heating === "boiler" ? `${sc.efficiency} ${efficiency}` : efficiency],
+      tiles: [
+        { label: sc.source, value: sc.sources[heatingSource[heating]] },
+        { label: sc.efficiency, value: efficiency },
+      ],
+      illustration: <HeatingIllustration type={heating} />,
+    };
+  }
+  if (field === "ventilation") {
+    const v = b.ventilation[value as VentilationType];
+    const loss = f.percent(v.heatFactor);
+    const kwh = sc.kwhPerYear(f.int(v.kwh));
+    return {
+      key: { label: sc.heatLoss, value: loss },
+      details: [sc.heatLossShare(loss), kwh],
+      tiles: [{ label: sc.fanPower, value: kwh }],
+      illustration: <VentilationIllustration type={value as VentilationType} />,
+    };
+  }
+  if (field === "cooking") {
+    const gas = value === "gas";
+    const use = gas ? `${f.int(b.cookingM3)} m³` : `${f.int(b.electricCookingKwh)} kWh`;
+    return {
+      key: { label: sc.usePerYear, value: use },
+      details: [gas ? sc.gasPerYear(f.int(b.cookingM3)) : sc.kwhPerYear(f.int(b.electricCookingKwh))],
+      tiles: [{ label: sc.source, value: gas ? sc.sources.gas : sc.sources.electric }],
+      illustration: <CookingIllustration type={value as CookingType} />,
+    };
+  }
+  // showerRecovery
+  const saving = f.percent(value === "yes" ? b.showerRecoverySaving : 0);
+  return {
+    key: { label: sc.hotWaterSaving, value: saving },
+    details: [sc.saves(saving)],
+    tiles: [],
+    illustration: <ShowerIllustration recovery={value === "yes"} />,
+  };
 }
 
 function rows(t: Messages, plan: HomePlan) {
@@ -69,22 +148,22 @@ function rows(t: Messages, plan: HomePlan) {
   const l = t.building;
   const apartment = plan.input.type === "apartment";
   const insulation: Row[] = [
-    { field: "facade", value: b.facade, assumed: a.facade, options: insulationLevels, labels: l.insulation, kind: "insulation", note: n.insulation, part: "facade", area: plan.areas.facade },
-    { field: "glassGround", value: b.glassGround, assumed: a.glassGround, options: glassTypes, labels: l.glass, kind: "glass", note: n.glass, part: "glass", area: plan.areas.glassGround },
+    { field: "facade", value: b.facade, assumed: a.facade, options: insulationLevels, labels: l.insulation, note: n.insulation, part: "facade", area: plan.areas.facade },
+    { field: "glassGround", value: b.glassGround, assumed: a.glassGround, options: glassTypes, labels: l.glass, note: n.glass, part: "glass", area: plan.areas.glassGround },
     ...(apartment
       ? []
       : ([
-          { field: "glassUpper", value: b.glassUpper, assumed: a.glassUpper, options: glassTypes, labels: l.glass, kind: "glass", note: n.glass, part: "glass", area: plan.areas.glassUpper },
-          { field: "floor", value: b.floor, assumed: a.floor, options: roofLevels, labels: l.insulation, kind: "insulation", note: n.insulation, part: "floor", area: plan.areas.floor },
-          { field: "pitchedRoof", value: b.pitchedRoof, assumed: a.pitchedRoof, options: roofLevels, labels: l.insulation, kind: "insulation", note: n.insulation, part: "roof", area: plan.areas.pitchedRoof },
-          { field: "flatRoof", value: b.flatRoof, assumed: a.flatRoof, options: roofLevels, labels: l.insulation, kind: "insulation", note: n.insulation, part: "roof", area: plan.areas.flatRoof },
+          { field: "glassUpper", value: b.glassUpper, assumed: a.glassUpper, options: glassTypes, labels: l.glass, note: n.glass, part: "glass", area: plan.areas.glassUpper },
+          { field: "floor", value: b.floor, assumed: a.floor, options: roofLevels, labels: l.insulation, note: n.insulation, part: "floor", area: plan.areas.floor },
+          { field: "pitchedRoof", value: b.pitchedRoof, assumed: a.pitchedRoof, options: roofLevels, labels: l.insulation, note: n.insulation, part: "roof", area: plan.areas.pitchedRoof },
+          { field: "flatRoof", value: b.flatRoof, assumed: a.flatRoof, options: roofLevels, labels: l.insulation, note: n.insulation, part: "roof", area: plan.areas.flatRoof },
         ] satisfies Row[])),
   ];
   const installations: Row[] = [
-    { field: "heating", value: b.heating, assumed: a.heating, options: heatingTypes, labels: l.heating, kind: "installation", note: n.heating },
-    { field: "ventilation", value: b.ventilation, assumed: a.ventilation, options: ventilationTypes, labels: l.ventilation, kind: "installation", note: n.ventilation },
-    { field: "cooking", value: b.cooking, assumed: a.cooking, options: cookingTypes, labels: l.cooking, kind: "installation", note: n.cooking },
-    { field: "showerRecovery", value: b.showerRecovery ? "yes" : "no", assumed: a.showerRecovery ? "yes" : "no", options: yesNo, labels: l.showerRecovery, kind: "installation", note: n.showerRecovery },
+    { field: "heating", value: b.heating, assumed: a.heating, options: heatingTypes, labels: l.heating, note: n.heating },
+    { field: "ventilation", value: b.ventilation, assumed: a.ventilation, options: ventilationTypes, labels: l.ventilation, note: n.ventilation },
+    { field: "cooking", value: b.cooking, assumed: a.cooking, options: cookingTypes, labels: l.cooking, note: n.cooking },
+    { field: "showerRecovery", value: b.showerRecovery ? "yes" : "no", assumed: a.showerRecovery ? "yes" : "no", options: yesNo, labels: l.showerRecovery, note: n.showerRecovery },
   ];
   return { insulation, installations };
 }
@@ -126,9 +205,11 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
   const confirmPanels = () => setValue("existingPanels", draftPanels, { shouldDirty: true, shouldValidate: true });
 
   const selected = open && draft in open.options ? { label: open.labels[draft], status: open.options[draft] } : undefined;
-  const selectedThermal = open && thermalValue(f, open.kind, draft, calc.building);
-  const selectedThickness = open && thicknessLabel(open.kind, draft, calc.building);
+  const maxMm = open ? Math.max(...Object.keys(open.options).map((v) => (v in calc.building.rc ? insulationThicknessMm(v as InsulationLevel, calc.building) : 0))) : 0;
+  const factsFor = (field: Field, value: string) => optionFacts(t, f, calc, field, value, maxMm);
+  const selectedFacts = open && selected ? factsFor(open.field, draft) : undefined;
   const hasArea = (open?.area ?? 0) > 0;
+  const panelsKwp = draftPanels * calc.solar.panelKwp;
 
   return (
     <div className="flex flex-col gap-10">
@@ -163,48 +244,31 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
       <p className={hintClass}>{sc.privacy}</p>
 
       <DetailDialog open={!!open} onOpenChange={(v) => !v && close()} title={open ? sc.parts[open.field] : ""} onConfirm={confirmRow}>
-        {open && selected && (
+        {open && selected && selectedFacts && (
           <>
             <PartSummary
               eyebrow={sc.yours(sc.parts[open.field].toLowerCase())}
               label={selected.label}
               status={selected.status}
-              thermalLabel={open.kind === "glass" ? sc.uValue : sc.rcValue}
-              thermal={selectedThermal}
-              meter={meterFor(open, draft)}
-              tiles={[
-                ...(selectedThickness ? [{ label: sc.thickness, value: selectedThickness }] : []),
-                ...(hasArea ? [{ label: sc.surface, value: `${int(open.area ?? 0)} m²` }] : []),
-              ]}
+              keyFact={selectedFacts.key}
+              meter={meterFor(calc, open, draft)}
+              tiles={[...selectedFacts.tiles, ...(hasArea ? [{ label: sc.surface, value: `${int(open.area ?? 0)} m²` }] : [])]}
             />
-            {open.kind === "insulation" ? (
-              <InsulationCards
-                legend={sc.question}
-                value={draft}
-                onChange={setDraft}
-                options={Object.keys(open.options).map((value) => ({
+            <ChoiceCards
+              legend={sc.question}
+              value={draft}
+              onChange={setDraft}
+              options={Object.keys(open.options).map((value) => {
+                const facts = factsFor(open.field, value);
+                return {
                   value,
                   label: open.labels[value],
-                  thermal: thermalValue(f, open.kind, value, calc.building),
-                  thickness: thicknessLabel(open.kind, value, calc.building),
-                  mm: value in calc.building.rc ? insulationThicknessMm(value as InsulationLevel, calc.building) : undefined,
+                  details: facts.details,
+                  illustration: facts.illustration,
                   badge: value === open.assumed ? sc.assumption : undefined,
-                }))}
-              />
-            ) : (
-              <OptionCards
-                legend={sc.question}
-                value={draft}
-                onChange={setDraft}
-                options={Object.keys(open.options).map((value) => ({
-                  value,
-                  label: open.labels[value],
-                  sub: thermalValue(f, open.kind, value, calc.building),
-                  badge: value === open.assumed ? sc.assumption : undefined,
-                }))}
-                minWidth={220}
-              />
-            )}
+                };
+              })}
+            />
             {draft !== open.assumed ? (
               <Note>
                 <span className="flex flex-col gap-1">
@@ -227,41 +291,54 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
       </DetailDialog>
 
       <DetailDialog open={openField === "panels"} onOpenChange={(v) => !v && close()} title={sc.solar} onConfirm={confirmPanels}>
-        <div className="flex flex-col gap-4">
-          <Summary label={sc.panelsCount(draftPanels)} status={draftPanels > 0 ? "good" : "poor"} />
-          <p className={hintClass}>{sc.panelsIntro}</p>
-        </div>
+        <PartSummary
+          eyebrow={sc.yours(sc.solar.toLowerCase())}
+          label={sc.panelsCount(draftPanels)}
+          status={draftPanels > 0 ? "good" : "poor"}
+          keyFact={{ label: sc.power, value: sc.kwp(f.decimal1(panelsKwp)) }}
+          tiles={[
+            { label: sc.yield, value: sc.kwhPerYear(`≈ ${int(panelsKwp * calc.solar.yieldPerKwp[plan.input.orient])}`) },
+            { label: sc.roofArea, value: `≈ ${int(draftPanels * calc.solar.panelAreaM2)} m²` },
+          ]}
+        />
         <Stepper label={sc.panelsOnRoof} value={draftPanels} onChange={setDraftPanels} min={0} max={40} decLabel={sc.fewerPanels} incLabel={sc.morePanels} />
+        <p className={hintClass}>{sc.panelsIntro}</p>
       </DetailDialog>
     </div>
   );
 }
 
-/** Position of the chosen option on its scale (insulation and glass only; "niet aanwezig" has none). */
-function meterFor(row: Row, value: string) {
-  if (row.kind === "installation") return undefined;
+/**
+ * Position of the chosen option on its scale ("niet aanwezig" has none). Ventilation ranks by heat loss, so
+ * systems that lose the same share share a level; douche-wtw is yes/no and gets no meter.
+ */
+function meterFor(calc: CalcConfig, row: Row, value: string) {
+  if (row.field === "showerRecovery") return undefined;
   const scale = Object.keys(row.options).filter((key) => row.options[key] !== "none");
+  if (row.field === "ventilation") {
+    const loss = (key: string) => calc.building.ventilation[key as VentilationType].heatFactor;
+    const levels = [...new Set(scale.map(loss))].sort((a, b) => b - a);
+    return { level: levels.indexOf(loss(value)) + 1, total: levels.length };
+  }
   const index = scale.indexOf(value);
   return index < 0 ? undefined : { level: index + 1, total: scale.length };
 }
 
-/** The dark summary at the top of a building-part dialog: the chosen option, its Rc/U value and facts. */
+/** The dark summary at the top of a step 4 dialog: the chosen option, its key value, level and facts. */
 function PartSummary({
   eyebrow,
   label,
   status,
-  thermalLabel,
-  thermal,
+  keyFact,
   meter,
   tiles,
 }: {
   eyebrow: string;
   label: string;
   status: ScoreStatus;
-  thermalLabel: string;
-  thermal?: string;
+  keyFact?: Tile;
   meter?: { level: number; total: number };
-  tiles: { label: string; value: string }[];
+  tiles: Tile[];
 }) {
   const t = useT();
   return (
@@ -275,10 +352,14 @@ function PartSummary({
             {t.score.status[status]}
           </span>
         </div>
-        {thermal && (
+        {keyFact && (
           <div className="flex flex-none flex-col items-end gap-2">
-            <span className="text-[13px] text-panel-muted">{thermalLabel}</span>
-            <span className="font-display text-[40px] leading-none font-semibold tracking-[-0.02em] whitespace-nowrap text-accent sm:text-[56px]">{thermal}</span>
+            <span className="text-[13px] text-panel-muted">{keyFact.label}</span>
+            <span
+              className={`font-display leading-none font-semibold tracking-[-0.02em] whitespace-nowrap text-accent ${keyFact.value.length > 6 ? "text-[32px] sm:text-[44px]" : "text-[40px] sm:text-[56px]"}`}
+            >
+              {keyFact.value}
+            </span>
             {meter && (
               <span role="img" aria-label={t.score.levelOf(meter.level, meter.total)} className="flex gap-1">
                 {Array.from({ length: meter.total }, (_, i) => (
@@ -303,10 +384,12 @@ function PartSummary({
   );
 }
 
-type InsulationOption = { value: string; label: string; thermal?: string; thickness?: string; mm?: number; badge?: string };
+type ChoiceOption = { value: string; label: string; details: string[]; illustration: React.ReactNode; badge?: string };
 
-/** Insulation choices as cards with a scaled wall section; a swipeable row on phones. */
-function InsulationCards({
+const smCols: Record<number, string> = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4", 5: "sm:grid-cols-5" };
+
+/** Illustrated choices; a swipeable row on phones (two choices sit side by side). */
+function ChoiceCards({
   legend,
   value,
   onChange,
@@ -315,10 +398,10 @@ function InsulationCards({
   legend: string;
   value: string;
   onChange: (value: string) => void;
-  options: InsulationOption[];
+  options: ChoiceOption[];
 }) {
   const id = useId();
-  const maxMm = Math.max(1, ...options.map((o) => o.mm ?? 0));
+  const swipe = options.length > 2;
   return (
     <div>
       <p id={id} className={`${questionClass} mb-1.5`}>
@@ -328,59 +411,37 @@ function InsulationCards({
         aria-labelledby={id}
         value={value}
         onValueChange={onChange}
-        className={`-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pt-3.5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:overflow-visible sm:px-0 ${options.length > 5 ? "sm:grid-cols-3" : "sm:grid-cols-5"}`}
+        className={`gap-3 pt-3.5 pb-2 sm:grid ${smCols[options.length] ?? "sm:grid-cols-3"} ${
+          swipe
+            ? "-mx-6 flex snap-x snap-mandatory scroll-px-6 overflow-x-auto px-6 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0"
+            : "grid grid-cols-2"
+        }`}
       >
         {options.map((option) => (
           <RadioGroup.Item
             key={option.value}
             value={option.value}
-            className="relative flex w-[112px] flex-none snap-start flex-col gap-3 rounded-2xl border-[1.5px] border-line bg-white px-3 pt-4 pb-3.5 text-left transition hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-ink data-[state=checked]:shadow-[0_0_0_1px_var(--color-ink),0_8px_24px_-12px_var(--color-shadow)] sm:w-auto"
+            className={`relative flex min-w-0 flex-col gap-3 rounded-2xl border-[1.5px] border-line bg-white px-3 pt-4 pb-3.5 text-left transition hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-ink data-[state=checked]:shadow-[0_0_0_1px_var(--color-ink),0_8px_24px_-12px_var(--color-shadow)] ${
+              swipe ? "w-[112px] flex-none snap-start sm:w-auto" : ""
+            }`}
           >
             {option.badge && (
               <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-brand-soft px-2.5 text-xs leading-5 font-semibold whitespace-nowrap text-brand">
                 {option.badge}
               </span>
             )}
-            <WallSection width={option.mm === undefined ? undefined : Math.round((option.mm / maxMm) * 44)} />
+            {option.illustration}
             <span className="flex flex-col gap-1">
-              <span className="text-sm leading-tight font-semibold text-ink">{option.label}</span>
-              {option.thermal && <span className="text-[13px] leading-snug text-muted">{option.thermal}</span>}
-              {option.thickness && <span className="text-[13px] leading-snug text-muted">{option.thickness}</span>}
+              <span className="text-sm leading-tight font-semibold hyphens-auto text-ink">{option.label}</span>
+              {option.details.map((detail) => (
+                <span key={detail} className="text-[13px] leading-snug text-muted">
+                  {detail}
+                </span>
+              ))}
             </span>
           </RadioGroup.Item>
         ))}
       </RadioGroup.Root>
-    </div>
-  );
-}
-
-/** Inner wall, insulation layer (to scale) and outer brick; empty when the part is absent. */
-function WallSection({ width }: { width?: number }) {
-  return (
-    <span aria-hidden className="flex h-[72px] justify-center rounded-[10px] bg-surface py-2">
-      {width !== undefined && (
-        <>
-          <span className="w-3 bg-line-mid" />
-          <span
-            className="bg-[repeating-linear-gradient(135deg,var(--color-brand-soft)_0_4px,var(--color-brand)_4px_5.5px)] transition-[width] duration-300"
-            style={{ width }}
-          />
-          <span className="w-[18px] bg-[repeating-linear-gradient(0deg,var(--color-line)_0_10px,var(--color-white)_10px_11.5px)]" />
-        </>
-      )}
-    </span>
-  );
-}
-
-function Summary({ label, status }: { label: string; status: ScoreStatus }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="font-display text-lg font-semibold text-ink">{label}</span>
-      <span className="flex items-center gap-2 text-sm text-muted-strong">
-        <span className={`size-2.5 flex-none rounded-full ${statusDots[status]}`} />
-        {t.score.status[status]}
-      </span>
     </div>
   );
 }
