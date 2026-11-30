@@ -62,14 +62,18 @@ export function DetailDialog({
         <Dialog.Content
           ref={sheetRef}
           aria-describedby={description ? undefined : undefined}
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col gap-6 overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-6 text-ink shadow-xl will-change-transform focus:outline-none motion-safe:max-sm:data-[state=closed]:animate-sheet-out motion-safe:max-sm:data-[state=open]:animate-sheet-in sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-32px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-8 sm:will-change-auto"
+          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col gap-6 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[28px] bg-white py-6 text-ink shadow-xl will-change-transform focus:outline-none motion-safe:max-sm:data-[state=closed]:animate-sheet-out motion-safe:max-sm:data-[state=open]:animate-sheet-in sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(640px,calc(100vw-32px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:py-8 sm:will-change-auto"
         >
           <div aria-hidden className="mx-auto -mt-3 -mb-3 h-1.5 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />
-          <DetailDialogBody open={open} title={title} description={description}>
-            {children}
-          </DetailDialogBody>
+          {/* Side padding lives here, not on the scrolling sheet: Safari adds the sheet's end padding after
+              full-bleed children (-mx-6, like the option carousel), which made the sheet scroll sideways. */}
+          <div className="flex min-w-0 flex-col gap-6 px-6 sm:px-8">
+            <DetailDialogBody open={open} title={title} description={description}>
+              {children}
+            </DetailDialogBody>
+          </div>
           {onConfirm ? (
-            <div className="sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-white px-6 py-4 sm:-bottom-8 sm:-mx-8 sm:-mb-8 sm:px-8">
+            <div className="sticky -bottom-6 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-white px-6 py-4 sm:-bottom-8 sm:-mb-8 sm:px-8">
               <Dialog.Close asChild>
                 <button
                   type="button"
@@ -86,7 +90,7 @@ export function DetailDialog({
             </div>
           ) : (
             <Dialog.Close asChild>
-              <button type="button" className={`${primaryButtonClass} self-end`}>
+              <button type="button" className={`${primaryButtonClass} mr-6 self-end sm:mr-8`}>
                 {t.common.done}
               </button>
             </Dialog.Close>
