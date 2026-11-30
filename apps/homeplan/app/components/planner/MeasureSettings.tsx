@@ -16,6 +16,7 @@ import { useFormat, useT } from "~/i18n/context";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
 import { Card, hintClass, Note, OptionCards, questionClass, RangeField, Stat, Stepper } from "./fields";
+import { CarIcon, PercentIcon, PlugIcon, SunIcon } from "./icons";
 import { RoofFacts } from "./HouseFacts";
 import { useFoundHome } from "./lookup-context";
 
@@ -122,8 +123,8 @@ function SolarSettings({ plan }: { plan: HomePlan }) {
         )}
       />
       <div className="grid grid-cols-2 gap-3">
-        <Stat label={s.yieldPerYear} value={`${int(plan.systemKwp * calc.solar.yieldPerKwp[plan.input.orient])} kWh`} />
-        <Stat label={s.coverage} value={percent(plan.coverage)} />
+        <Stat icon={SunIcon} label={s.yieldPerYear} value={`${int(plan.systemKwp * calc.solar.yieldPerKwp[plan.input.orient])} kWh`} />
+        <Stat icon={PercentIcon} label={s.coverage} value={percent(plan.coverage)} />
       </div>
     </div>
   );
@@ -249,8 +250,8 @@ function EvSettings({ plan }: { plan: HomePlan }) {
         )}
       />
       <div className="grid grid-cols-2 gap-3">
-        <Stat label={s.carUsage} value={`${int(plan.evKwh)} kWh`} />
-        <Stat label={s.charger} value={`≈ ${euro(chargerCost)}`} />
+        <Stat icon={CarIcon} label={s.carUsage} value={`${int(plan.evKwh)} kWh`} />
+        <Stat icon={PlugIcon} label={s.charger} value={`≈ ${euro(chargerCost)}`} />
       </div>
     </div>
   );

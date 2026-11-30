@@ -24,6 +24,7 @@ import { usePlanModel } from "~/tenants/context";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge, statusDots } from "../EnergyLabelPicker";
 import { hintClass, OptionCards, questionClass, Stat, StepHeading, Stepper } from "../fields";
+import { AreaIcon, BoltIcon, EuroIcon, FlameIcon, LeafIcon, RulerIcon, ShieldIcon, SunIcon } from "../icons";
 import type { HousePart, StepProps } from "./types";
 
 /** Value → status of an option; its label comes from `labels`. */
@@ -134,16 +135,13 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
         {sc.intro}
       </StepHeading>
 
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3" aria-label={sc.current}>
-        <div className="flex flex-col gap-2 rounded-2xl bg-surface px-5 py-[18px]">
-          <span className="text-[13px] font-medium text-muted-strong">{t.energyLabel.title}</span>
-          <LabelBadge label={plan.label} />
-        </div>
-        <Stat label={sc.energyCost} value={euro(plan.current.cost)} />
-        <Stat label={sc.gas} value={`${int(plan.current.gas)} m³`} />
-        <Stat label={sc.electricity} value={`${int(plan.current.elec)} kWh`} />
-        <Stat label={sc.production} value={`${int(plan.current.production)} kWh`} />
-        <Stat label={sc.co2} value={`${int(plan.current.co2)} kg`} />
+      <section className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3" aria-label={sc.current}>
+        <Stat icon={ShieldIcon} label={t.energyLabel.title} value={<LabelBadge label={plan.label} />} />
+        <Stat icon={EuroIcon} label={sc.energyCost} value={euro(plan.current.cost)} />
+        <Stat icon={FlameIcon} label={sc.gas} value={`${int(plan.current.gas)} m³`} />
+        <Stat icon={BoltIcon} label={sc.electricity} value={`${int(plan.current.elec)} kWh`} />
+        <Stat icon={SunIcon} label={sc.production} value={`${int(plan.current.production)} kWh`} />
+        <Stat icon={LeafIcon} label={sc.co2} value={`${int(plan.current.co2)} kg`} />
       </section>
 
       <RowGroup title={sc.insulation} rows={insulation} onOpen={openRow} />
@@ -170,11 +168,11 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
               <Summary label={selected.label} status={selected.status} />
               {(selectedThermal || hasArea) && (
                 <div className={`grid grid-cols-2 gap-3 ${selectedThickness && hasArea ? "sm:grid-cols-3" : ""}`}>
-                  {selectedThickness && <Stat label={sc.thickness} value={selectedThickness} />}
-                  {selectedThermal && <Stat label={open.kind === "glass" ? sc.uValue : sc.rcValue} value={selectedThermal} />}
+                  {selectedThickness && <Stat icon={RulerIcon} label={sc.thickness} value={selectedThickness} />}
+                  {selectedThermal && <Stat icon={ShieldIcon} label={open.kind === "glass" ? sc.uValue : sc.rcValue} value={selectedThermal} />}
                   {hasArea && (
                     <div className={`grid ${selectedThickness ? "max-sm:col-span-2" : ""}`}>
-                      <Stat label={sc.surface} value={`${int(open.area ?? 0)} m²`} />
+                      <Stat icon={AreaIcon} label={sc.surface} value={`${int(open.area ?? 0)} m²`} />
                     </div>
                   )}
                 </div>

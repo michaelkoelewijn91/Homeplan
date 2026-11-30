@@ -2,7 +2,8 @@ import { useFormat, useT } from "~/i18n/context";
 import { buildPeriodFor, buildPeriodIds } from "~/lib/build-period";
 import { maxPanelsFor } from "~/lib/roof";
 import { usePlanModel } from "~/tenants/context";
-import { hintClass, Stat, statCardClass } from "./fields";
+import { Stat, statCardClass } from "./fields";
+import { type IconComponent, LayersIcon, RoofIcon } from "./icons";
 import type { FoundHome } from "./lookup-context";
 
 /** What the lookup found about the roof: storeys, roof type and a zon-op-dak indicatie. Shown on the solar step. */
@@ -17,12 +18,13 @@ export function RoofFacts({ result }: { result: FoundHome }) {
   const kwp = panels * calc.solar.panelKwp;
 
   const stats = [
-    result.floors && { label: r.floors, value: String(result.floors) },
+    result.floors && { label: r.floors, value: String(result.floors), icon: LayersIcon },
     result.roofType && {
+      icon: RoofIcon,
       label: result.roofPitchMax ? r.roofTypePitch(result.roofPitchMax) : r.roofType,
       value: t.roofTypes[result.roofType],
     },
-  ].filter((stat) => Boolean(stat)) as { label: string; value: string }[];
+  ].filter((stat) => Boolean(stat)) as { label: string; value: string; icon: IconComponent }[];
 
   if (!stats.length && !solar) return null;
 
@@ -36,8 +38,9 @@ export function RoofFacts({ result }: { result: FoundHome }) {
         </div>
       )}
       {solar && (
-        <div className="rounded-2xl bg-surface px-5 py-[18px]">
-          <h3 className="text-[13px] font-medium text-muted-strong">{r.solarTitle}</h3>
+        // Zon-op-dak in the tenant's brand colours, like the Bouwperiode card on step 2.
+        <div className={`${statCardClass} bg-brand px-6 py-5 text-brand-contrast`}>
+          <h3 className="text-sm opacity-90">{r.solarTitle}</h3>
           {suitable > 0 && panels > 0 ? (
             <>
               <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-4">
@@ -46,10 +49,10 @@ export function RoofFacts({ result }: { result: FoundHome }) {
                 <SolarFigure label={r.roomFor} value={r.panels(panels)} sub={`≈ ${decimal1(kwp)} kWp`} />
                 <SolarFigure label={r.yield} value={`≈ ${int(kwp * calc.solar.yieldPerKwp[solar.orient])} kWh`} sub={t.common.perYear} />
               </div>
-              <p className={`${hintClass} mt-3`}>{r.source}</p>
+              <p className="mt-4 text-[13px] leading-normal opacity-80">{r.source}</p>
             </>
           ) : (
-            <p className="mt-2 text-sm text-ink">{r.unsuitable}</p>
+            <p className="mt-2 text-sm">{r.unsuitable}</p>
           )}
         </div>
       )}
@@ -59,10 +62,10 @@ export function RoofFacts({ result }: { result: FoundHome }) {
 
 function SolarFigure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className={hintClass}>{label}</span>
-      <span className="font-display text-xl leading-none font-semibold tracking-[-0.02em] text-ink">{value}</span>
-      {sub && <span className={hintClass}>{sub}</span>}
+    <div className="flex flex-col gap-1 border-l-[3px] border-accent pl-3">
+      <span className="text-[13px] leading-normal opacity-90">{label}</span>
+      <span className="font-display text-xl leading-none font-bold tracking-tight">{value}</span>
+      {sub && <span className="text-[13px] leading-normal opacity-80">{sub}</span>}
     </div>
   );
 }
