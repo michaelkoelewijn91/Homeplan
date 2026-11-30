@@ -1,5 +1,15 @@
 # homeplan
 
+## 1.1.1
+
+### Patch Changes
+
+- [#112](https://github.com/michaelkoelewijn91/Homeplan/pull/112) [`f1175f2`](https://github.com/michaelkoelewijn91/Homeplan/commit/f1175f27a85cec75b205d9f82d7e79a0eefa18ad) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Stat-icons poppen in en bewegen mee bij een nieuwe waarde; getallen tellen soepel naar hun nieuwe waarde en tekst schuift in (tegels, sliders, detailvensters, kostenoverzicht en live schatting), met respect voor "minder beweging". De tegels bovenaan de woningscore blijven stil.
+
+- [#109](https://github.com/michaelkoelewijn91/Homeplan/pull/109) [`77272fc`](https://github.com/michaelkoelewijn91/Homeplan/commit/77272fc9486ec0b26a464e78d7016b3118dd1632) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Detailvenster op mobiel: inhoud weer netjes gecentreerd (venster schuift niet meer zijwaarts door de veegbare kaartenrij).
+
+- [#111](https://github.com/michaelkoelewijn91/Homeplan/pull/111) [`b6c5151`](https://github.com/michaelkoelewijn91/Homeplan/commit/b6c5151d4394b36240b5035cf19cde0bcde63b41) Thanks [@michaelkoelewijn91](https://github.com/michaelkoelewijn91)! - Woningscore: alle detailvensters in stap 4 (glas, verwarming, ventilatie, koken, douche-wtw, zonnepanelen) in dezelfde vorm als isolatie: donkere samenvatting met kernwaarde en tegels, kaarten met illustratie en 'Onze aanname'.
+
 ## 1.1.0
 
 ### Minor Changes
