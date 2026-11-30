@@ -1,10 +1,11 @@
 name: Preview Worker
 
-# Shared logic for the per-PR preview Workers, called by preview-homeplan.yml and preview-ecoscope.yml.
-# A PR with the label `inputs.label` gets <app>-pr-<number>.<account>.workers.dev with the default tenant. Adding the
-# label deploys it, pushing redeploys it while the label is set; removing the label, closing or merging the PR deletes
-# it. A PR without the label gets nothing. It only ever creates or deletes names matching <app>-pr-<digits>, so production
-# Workers are never touched. The caller sets the triggers, permissions and concurrency.
+# Shared logic for the per-PR preview Workers, called by preview.yml (label added / removed) and ci.yml (push or reopen
+# while the label is set). A PR with the label `inputs.label` gets <app>-pr-<number>.<account>.workers.dev with the
+# default tenant. Adding the label deploys it, pushing redeploys it while the label is set, removing the label deletes
+# it. Closing or merging the PR deletes it through the job preview-sweep in ci.yml. A PR without the label gets nothing.
+# It only ever creates or deletes names matching <app>-pr-<digits>, so production Workers are never touched. The caller
+# sets the triggers, permissions and concurrency.
 on:
   workflow_call:
     inputs:
@@ -136,16 +137,11 @@ jobs:
             if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
 
-  # Only when a preview can be active: the label is removed, or the PR is closed or merged while the label is still
-  # set (the closed payload still lists it). Without the label there is no Worker: a deploy only runs with the label,
-  # and removing the label already deleted it. So a PR that never had the label skips this job. A missing Worker
-  # (404) is still fine, e.g. when the deploy failed.
+  # When the label is removed. A closed or merged PR is cleaned up by the job preview-sweep in ci.yml. A missing Worker
+  # (404) is fine, e.g. when the deploy failed.
   cleanup:
     if: >-
-      (
-        (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, inputs.label)) ||
-        (github.event.action == 'unlabeled' && github.event.label.name == inputs.label)
-      ) &&
+      github.event.action == 'unlabeled' && github.event.label.name == inputs.label &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -173,7 +169,7 @@ jobs:
         with:
           script: |
             const { PREVIEW_WORKER: worker, TITLE: title, MARKER: marker, LABEL: label } = process.env;
-            const reason = context.payload.action === "closed" ? "PR closed" : `label \`${label}\` removed`;
+            const reason = `label \`${label}\` removed`;
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });

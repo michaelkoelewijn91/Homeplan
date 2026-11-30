@@ -76,3 +76,95 @@ jobs:
       # One turbo run, so tasks of all apps and packages run in parallel; --continue reports every failure, not just the first.
       - if: steps.changes.outputs.code == 'true'
         run: pnpm turbo run typecheck lint test build --continue
+
+  # PR previews (see preview.yml and preview-worker.yml). A push or reopen of a PR with the label `preview-homeplan` /
+  # `preview-ecoscope` redeploys its preview. These live in CI rather than in a workflow of their own, because GitHub
+  # cannot filter triggers on a label: a separate `synchronize` workflow would start a (skipped) run on every push of
+  # every PR. Here a PR without the label only shows two skipped jobs in the CI run it gets anyway.
+  preview-homeplan:
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'preview-homeplan') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: preview-homeplan-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/preview-worker.yml
+    with:
+      app: homeplan
+      title: Homeplan
+      label: preview-homeplan
+      ep-online-api-key: true
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EP_ONLINE_API_KEY: ${{ secrets.EP_ONLINE_API_KEY }}
+
+  preview-ecoscope:
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'preview-ecoscope') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: preview-ecoscope-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/preview-worker.yml
+    with:
+      app: ecoscope
+      title: Ecoscope
+      label: preview-ecoscope
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Deletes the preview Workers of closed and merged PRs, on every push to main (and a manual run). A merge cleans up
+  # its own preview in the CI run that the merge starts; a PR closed without merging is cleaned up at the next merge to
+  # main. This replaces a `closed` trigger on the preview workflow, which would start a (skipped) run for every PR
+  # that is closed or merged. Only names matching (homeplan|ecoscope)-pr-<digits> whose PR is closed are deleted.
+  preview-sweep:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Delete previews of closed PRs
+        uses: actions/github-script@v9
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        with:
+          script: |
+            const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
+            if (!token || !account) return core.setFailed("GitHub secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not set");
+            const api = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts`;
+            const headers = { Authorization: `Bearer ${token}` };
+            const list = await fetch(api, { headers });
+            if (!list.ok) return core.setFailed(`Listing Workers failed (HTTP ${list.status}): ${await list.text()}`);
+            const titles = { homeplan: "Homeplan", ecoscope: "Ecoscope" };
+            const previews = (await list.json()).result
+              .map((s) => /^(homeplan|ecoscope)-pr-([0-9]+)$/.exec(s.id))
+              .filter(Boolean);
+            if (!previews.length) return core.info("No preview Workers.");
+            const { owner, repo } = context.repo;
+            for (const [worker, app, number] of previews) {
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: Number(number) });
+              if (pr.state !== "closed") { core.info(`${worker}: PR #${number} is open, kept.`); continue; }
+              const res = await fetch(`${api}/${worker}?force=true`, { method: "DELETE", headers });
+              if (!res.ok && res.status !== 404) { core.setFailed(`Deleting ${worker} failed (HTTP ${res.status}): ${await res.text()}`); continue; }
+              core.info(`${worker}: deleted (PR #${number} ${pr.merged_at ? "merged" : "closed"}).`);
+              const marker = `<!-- ${app}-preview -->`;
+              const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number });
+              const mine = comments.find((c) => c.user.type === "Bot" && c.body.includes(marker));
+              if (mine) {
+                const body = `${marker}\n~~**${titles[app]} preview**~~: Worker \`${worker}\` deleted (PR ${pr.merged_at ? "merged" : "closed"}).`;
+                await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+              }
+            }
