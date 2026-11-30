@@ -18,7 +18,9 @@ Until there is a domain, every municipality gets its own Worker on the free work
 | Worker                      | URL                                               | Deploy                         |
 | --------------------------- | ------------------------------------------------- | ------------------------------ |
 | `homeplan` (default tenant) | `homeplan.<account>.workers.dev`                  | `pnpm run deploy`              |
+| `hillegom`                  | `hillegom.<account>.workers.dev`                  | `pnpm deploy:hillegom`         |
 | `kaag-en-braassem` | `kaag-en-braassem.<account>.workers.dev` | `pnpm deploy:kaag-en-braassem` |
+| `waddinxveen`               | `waddinxveen.<account>.workers.dev`               | `pnpm deploy:waddinxveen`      |
 
 `pnpm deploy:all` deploys all of them, one by one (`sustainability-workers --deploy`, the `bin` of `packages/config/workers.mjs`, reads the list from `wrangler.jsonc`). `<account>` is the workers.dev subdomain of the Cloudflare account (chosen on first deploy / in the dashboard).
 
