@@ -14,7 +14,8 @@ import {
   type HomePlan,
   type HomePlanInput,
 } from "@sustainability/model";
-import { useState } from "react";
+import { RadioGroup } from "radix-ui";
+import { useId, useState } from "react";
 import { useFormContext } from "react-hook-form";
 
 import { useFormat, useT } from "~/i18n/context";
@@ -23,8 +24,8 @@ import type { Format } from "~/lib/format";
 import { usePlanModel } from "~/tenants/context";
 import { DetailDialog } from "../DetailDialog";
 import { LabelBadge, statusDots } from "../EnergyLabelPicker";
-import { hintClass, OptionCards, questionClass, Stat, StepHeading, Stepper } from "../fields";
-import { AreaIcon, BoltIcon, EuroIcon, FlameIcon, LeafIcon, RulerIcon, ShieldIcon, SunIcon } from "../icons";
+import { hintClass, Note, OptionCards, questionClass, Stat, StepHeading, Stepper } from "../fields";
+import { BoltIcon, EuroIcon, FlameIcon, LeafIcon, ShieldIcon, SunIcon } from "../icons";
 import type { HousePart, StepProps } from "./types";
 
 /** Value → status of an option; its label comes from `labels`. */
@@ -164,33 +165,63 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
       <DetailDialog open={!!open} onOpenChange={(v) => !v && close()} title={open ? sc.parts[open.field] : ""} onConfirm={confirmRow}>
         {open && selected && (
           <>
-            <div className="flex flex-col gap-4">
-              <Summary label={selected.label} status={selected.status} />
-              {(selectedThermal || hasArea) && (
-                <div className={`grid grid-cols-2 gap-3 ${selectedThickness && hasArea ? "sm:grid-cols-3" : ""}`}>
-                  {selectedThickness && <Stat icon={RulerIcon} label={sc.thickness} value={selectedThickness} />}
-                  {selectedThermal && <Stat icon={ShieldIcon} label={open.kind === "glass" ? sc.uValue : sc.rcValue} value={selectedThermal} />}
-                  {hasArea && (
-                    <div className={`grid ${selectedThickness ? "max-sm:col-span-2" : ""}`}>
-                      <Stat icon={AreaIcon} label={sc.surface} value={`${int(open.area ?? 0)} m²`} />
-                    </div>
-                  )}
-                </div>
-              )}
-              {selected.status !== "none" && <p className={hintClass}>{open.note}</p>}
-            </div>
-            <OptionCards
-              legend={sc.question}
-              value={draft}
-              onChange={setDraft}
-              options={Object.keys(open.options).map((value) => ({
-                value,
-                label: open.labels[value],
-                sub: [thicknessLabel(open.kind, value, calc.building), thermalValue(f, open.kind, value, calc.building)].filter(Boolean).join(" · ") || undefined,
-                badge: value === open.assumed ? sc.assumption : undefined,
-              }))}
-              minWidth={220}
+            <PartSummary
+              eyebrow={sc.yours(sc.parts[open.field].toLowerCase())}
+              label={selected.label}
+              status={selected.status}
+              thermalLabel={open.kind === "glass" ? sc.uValue : sc.rcValue}
+              thermal={selectedThermal}
+              meter={meterFor(open, draft)}
+              tiles={[
+                ...(selectedThickness ? [{ label: sc.thickness, value: selectedThickness }] : []),
+                ...(hasArea ? [{ label: sc.surface, value: `${int(open.area ?? 0)} m²` }] : []),
+              ]}
             />
+            {open.kind === "insulation" ? (
+              <InsulationCards
+                legend={sc.question}
+                value={draft}
+                onChange={setDraft}
+                options={Object.keys(open.options).map((value) => ({
+                  value,
+                  label: open.labels[value],
+                  thermal: thermalValue(f, open.kind, value, calc.building),
+                  thickness: thicknessLabel(open.kind, value, calc.building),
+                  mm: value in calc.building.rc ? insulationThicknessMm(value as InsulationLevel, calc.building) : undefined,
+                  badge: value === open.assumed ? sc.assumption : undefined,
+                }))}
+              />
+            ) : (
+              <OptionCards
+                legend={sc.question}
+                value={draft}
+                onChange={setDraft}
+                options={Object.keys(open.options).map((value) => ({
+                  value,
+                  label: open.labels[value],
+                  sub: thermalValue(f, open.kind, value, calc.building),
+                  badge: value === open.assumed ? sc.assumption : undefined,
+                }))}
+                minWidth={220}
+              />
+            )}
+            {draft !== open.assumed ? (
+              <Note>
+                <span className="flex flex-col gap-1">
+                  <span className="font-semibold">{sc.deviates}</span>
+                  <span>{sc.assumedWas(open.labels[open.assumed])}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDraft(open.assumed)}
+                    className="-ml-1 min-h-11 self-start px-1 font-semibold underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  >
+                    {sc.backToAssumption}
+                  </button>
+                </span>
+              </Note>
+            ) : (
+              selected.status !== "none" && <p className={hintClass}>{open.note}</p>
+            )}
           </>
         )}
       </DetailDialog>
@@ -203,6 +234,141 @@ export function ScoreStep({ plan, onFocusPart }: StepProps) {
         <Stepper label={sc.panelsOnRoof} value={draftPanels} onChange={setDraftPanels} min={0} max={40} decLabel={sc.fewerPanels} incLabel={sc.morePanels} />
       </DetailDialog>
     </div>
+  );
+}
+
+/** Position of the chosen option on its scale (insulation and glass only; "niet aanwezig" has none). */
+function meterFor(row: Row, value: string) {
+  if (row.kind === "installation") return undefined;
+  const scale = Object.keys(row.options).filter((key) => row.options[key] !== "none");
+  const index = scale.indexOf(value);
+  return index < 0 ? undefined : { level: index + 1, total: scale.length };
+}
+
+/** The dark summary at the top of a building-part dialog: the chosen option, its Rc/U value and facts. */
+function PartSummary({
+  eyebrow,
+  label,
+  status,
+  thermalLabel,
+  thermal,
+  meter,
+  tiles,
+}: {
+  eyebrow: string;
+  label: string;
+  status: ScoreStatus;
+  thermalLabel: string;
+  thermal?: string;
+  meter?: { level: number; total: number };
+  tiles: { label: string; value: string }[];
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-5 rounded-[20px] bg-ink p-5 text-surface sm:p-7">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="text-xs font-semibold tracking-[0.12em] text-panel-muted uppercase">{eyebrow}</span>
+          <span className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-white sm:text-2xl">{label}</span>
+          <span className="flex items-center gap-2 text-sm text-panel-muted">
+            <span className={`size-2 flex-none rounded-full ${statusDots[status]}`} />
+            {t.score.status[status]}
+          </span>
+        </div>
+        {thermal && (
+          <div className="flex flex-none flex-col items-end gap-2">
+            <span className="text-[13px] text-panel-muted">{thermalLabel}</span>
+            <span className="font-display text-[40px] leading-none font-semibold tracking-[-0.02em] whitespace-nowrap text-accent sm:text-[56px]">{thermal}</span>
+            {meter && (
+              <span role="img" aria-label={t.score.levelOf(meter.level, meter.total)} className="flex gap-1">
+                {Array.from({ length: meter.total }, (_, i) => (
+                  <span key={i} className={`h-1.5 w-4 rounded-full transition-colors sm:w-5 ${i < meter.level ? "bg-accent" : "bg-panel-line"}`} />
+                ))}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      {tiles.length > 0 && (
+        <dl className={`grid gap-px overflow-hidden rounded-2xl bg-panel-line ${tiles.length > 1 ? "grid-cols-2" : ""}`}>
+          {tiles.map((tile) => (
+            <div key={tile.label} className="flex flex-col gap-1 bg-panel px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:py-3.5">
+              <dt className="text-sm text-panel-muted">{tile.label}</dt>
+              <dd className="font-display text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">{tile.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+type InsulationOption = { value: string; label: string; thermal?: string; thickness?: string; mm?: number; badge?: string };
+
+/** Insulation choices as cards with a scaled wall section; a swipeable row on phones. */
+function InsulationCards({
+  legend,
+  value,
+  onChange,
+  options,
+}: {
+  legend: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: InsulationOption[];
+}) {
+  const id = useId();
+  const maxMm = Math.max(1, ...options.map((o) => o.mm ?? 0));
+  return (
+    <div>
+      <p id={id} className={`${questionClass} mb-1.5`}>
+        {legend}
+      </p>
+      <RadioGroup.Root
+        aria-labelledby={id}
+        value={value}
+        onValueChange={onChange}
+        className={`-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pt-3.5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:overflow-visible sm:px-0 ${options.length > 5 ? "sm:grid-cols-3" : "sm:grid-cols-5"}`}
+      >
+        {options.map((option) => (
+          <RadioGroup.Item
+            key={option.value}
+            value={option.value}
+            className="relative flex w-[112px] flex-none snap-start flex-col gap-3 rounded-2xl border-[1.5px] border-line bg-white px-3 pt-4 pb-3.5 text-left transition hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=checked]:border-ink data-[state=checked]:shadow-[0_0_0_1px_var(--color-ink),0_8px_24px_-12px_var(--color-shadow)] sm:w-auto"
+          >
+            {option.badge && (
+              <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-brand-soft px-2.5 text-xs leading-5 font-semibold whitespace-nowrap text-brand">
+                {option.badge}
+              </span>
+            )}
+            <WallSection width={option.mm === undefined ? undefined : Math.round((option.mm / maxMm) * 44)} />
+            <span className="flex flex-col gap-1">
+              <span className="text-sm leading-tight font-semibold text-ink">{option.label}</span>
+              {option.thermal && <span className="text-[13px] leading-snug text-muted">{option.thermal}</span>}
+              {option.thickness && <span className="text-[13px] leading-snug text-muted">{option.thickness}</span>}
+            </span>
+          </RadioGroup.Item>
+        ))}
+      </RadioGroup.Root>
+    </div>
+  );
+}
+
+/** Inner wall, insulation layer (to scale) and outer brick; empty when the part is absent. */
+function WallSection({ width }: { width?: number }) {
+  return (
+    <span aria-hidden className="flex h-[72px] justify-center rounded-[10px] bg-surface py-2">
+      {width !== undefined && (
+        <>
+          <span className="w-3 bg-line-mid" />
+          <span
+            className="bg-[repeating-linear-gradient(135deg,var(--color-brand-soft)_0_4px,var(--color-brand)_4px_5.5px)] transition-[width] duration-300"
+            style={{ width }}
+          />
+          <span className="w-[18px] bg-[repeating-linear-gradient(0deg,var(--color-line)_0_10px,var(--color-white)_10px_11.5px)]" />
+        </>
+      )}
+    </span>
   );
 }
 
