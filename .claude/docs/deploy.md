@@ -44,7 +44,7 @@ Versions and tags come from [Changesets](https://github.com/changesets/changeset
 
 Needs three GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare template "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID` and `EP_ONLINE_API_KEY`.
 
-- Every job in CI, previews, release and deploy installs through the composite action `.github/actions/setup` (pnpm from `packageManager`, Node from `.nvmrc`, pnpm store cache, `pnpm install --frozen-lockfile`). Change the Node version in `.nvmrc` only.
+- Every job in CI, previews, release and deploy installs through the composite action `.github/actions/setup` (pnpm from `packageManager`, Node from `.nvmrc`, a node_modules cache keyed on the lockfile with the pnpm store cache as fallback, `pnpm install --frozen-lockfile`). Change the Node version in `.nvmrc` only.
 - Each deploy job writes `EP_ONLINE_API_KEY` to a temp JSON file and passes it to `wrangler deploy --secrets-file`, so the secret ships with the new version of every Worker (no `wrangler secret put` needed, also not for a new municipality). The job fails if the GitHub secret is missing.
 - Rotate the key: update the GitHub secret, then Actions → Deploy Homeplan → Run workflow from `main` with Version empty (the latest `homeplan@…` tag).
 
