@@ -58,12 +58,12 @@ The deploy and cleanup logic is shared with Ecoscope in the reusable workflow `.
 
 - `.github/workflows/preview.yml` ("Preview"), only on `labeled` / `unlabeled`: label added deploys, label removed deletes the Worker through the Cloudflare API (404 = nothing to delete) and marks the comment as removed. Jobs `homeplan` / `ecoscope` run only for their own label; any other label gives one skipped run.
 - `ci.yml`, jobs `preview-homeplan` / `preview-ecoscope`: a push or reopen while the label is set redeploys. Without the label they are two skipped jobs in the CI run. Opening a PR with the label already set sends `labeled`, so it deploys once (through `preview.yml`).
-- `ci.yml`, job `preview-sweep`, on every push to `main` (and a manual CI run): lists the Workers, and deletes every `(homeplan|ecoscope)-pr-<digits>` whose PR is closed, and marks its comment. A merge so cleans up its own preview in the CI run the merge starts; a PR closed without merging is cleaned up at the next merge to `main`.
+- `.github/workflows/preview-sweep.yml` ("Preview sweep"), on every push to `main` (and a manual run): lists the Workers, and deletes every `(homeplan|ecoscope)-pr-<digits>` whose PR is closed, and marks its comment. A merge so cleans up its own preview in the sweep run the merge starts; a PR closed without merging is cleaned up at the next merge to `main`. It lives outside CI because CI does not run on pushes to `main`.
 - Deploy: builds the top-level config, then rewrites `build/server/wrangler.json` (name `homeplan-pr-<number>`, no `routes`, no crons, `workers_dev: true`, `DEFAULT_TENANT=default`) and deploys it with `EP_ONLINE_API_KEY`. A bot comment on the PR holds the URL and is updated on every deploy.
 - Concurrency per PR and app (`preview-homeplan-<number>`), shared by `preview.yml` and the CI jobs: a new push or label event cancels a running deploy. The workflows only ever create or delete names matching `homeplan-pr-<digits>` / `ecoscope-pr-<digits>`, so production Workers are never touched.
 - Uses the same `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `EP_ONLINE_API_KEY` secrets. PRs from forks and Dependabot get no secrets, so they get no preview (CI still runs).
 - The preview shares the rate-limit namespace (`1001`) with production; harmless for preview traffic.
-- Leftover preview (e.g. a failed cleanup after removing the label): `pnpm wrangler delete --name homeplan-pr-<number>`, re-run the failed cleanup job, or (closed PR) run CI by hand on `main` for the sweep.
+- Leftover preview (e.g. a failed cleanup after removing the label): `pnpm wrangler delete --name homeplan-pr-<number>`, re-run the failed cleanup job, or (closed PR) run Actions → Preview sweep → Run workflow.
 
 ## App version header (`x-app-version`)
 
@@ -190,7 +190,7 @@ So for Ecoscope, `--name`/`tail`/`rollback` take `ecoscope-<slug>`, and a new en
 
 ### Ecoscope PR previews
 
-The same setup as Homeplan's "PR previews" (`preview.yml` job `ecoscope`, `ci.yml` jobs `preview-ecoscope` and `preview-sweep`) handles a PR to `main` with the label **`preview-ecoscope`** (no `paths` filter: the label decides): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the label is removed or (by the sweep) the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
+The same setup as Homeplan's "PR previews" (`preview.yml` job `ecoscope`, `ci.yml` job `preview-ecoscope`, `preview-sweep.yml`) handles a PR to `main` with the label **`preview-ecoscope`** (no `paths` filter: the label decides): Worker `ecoscope-pr-<number>` with the default tenant at `https://ecoscope-pr-<number>.michaelkoelewijn91.workers.dev`, URL in a bot comment (`<!-- ecoscope-preview -->`), deleted when the label is removed or (by the sweep) the PR is closed or merged. It only creates or deletes names matching `ecoscope-pr-<digits>`.
 
 - Passes `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` only (`ep-online-api-key` off); Ecoscope Workers have no secrets.
 - Keeps the `ENERGIELABELS` binding to the production namespace, so the preview shows the real labels. That is safe because the app only reads it (`env.ENERGIELABELS.get` in `app/lib/energielabel.server.ts`); only `pnpm energielabels` writes. A PR that adds a write to that binding would write to production data from its preview: give the preview its own namespace first.

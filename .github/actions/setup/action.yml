@@ -6,7 +6,7 @@ description: pnpm (version from packageManager in package.json), Node (version f
 #   linking 500+ packages and running their build scripts (~10s). Restoring it costs the same as restoring the store.
 # - the pnpm store: only used when node_modules misses (lockfile changed), so only new packages are downloaded.
 # Both are saved right after the install (not in a post step), so files a build later writes to node_modules (e.g.
-# node_modules/.vite) never end up in the cache. Caches made on main (CI on every merge, Release, deploys) are
+# node_modules/.vite) never end up in the cache. Caches made on main (Release on every merge, deploys) are
 # readable by every PR; a PR's own caches are only readable by that PR.
 
 runs:

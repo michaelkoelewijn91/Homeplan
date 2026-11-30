@@ -2,9 +2,9 @@ name: Preview
 
 # Label events of the per-PR preview Workers (homeplan-pr-<number> / ecoscope-pr-<number>.<account>.workers.dev, default
 # tenant). Adding `preview-homeplan` / `preview-ecoscope` deploys that app's preview, removing it deletes it. The logic
-# lives in preview-worker.yml. The rest of the lifecycle runs inside CI (ci.yml), so it starts no run of its own:
-# - a push or reopen while a label is set redeploys (jobs preview-homeplan / preview-ecoscope);
-# - a merge or close deletes it (job preview-sweep, on the next push to main).
+# lives in preview-worker.yml. The rest of the lifecycle starts no run of its own:
+# - a push or reopen while a label is set redeploys (ci.yml, jobs preview-homeplan / preview-ecoscope);
+# - a merge or close deletes it (preview-sweep.yml, on the next push to main).
 # Only label events start this workflow: GitHub cannot filter triggers on a label name, so `closed` and `synchronize`
 # here would start a (skipped) run for every push and every merge of every PR.
 on:

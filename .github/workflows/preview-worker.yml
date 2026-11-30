@@ -3,7 +3,7 @@ name: Preview Worker
 # Shared logic for the per-PR preview Workers, called by preview.yml (label added / removed) and ci.yml (push or reopen
 # while the label is set). A PR with the label `inputs.label` gets <app>-pr-<number>.<account>.workers.dev with the
 # default tenant. Adding the label deploys it, pushing redeploys it while the label is set, removing the label deletes
-# it. Closing or merging the PR deletes it through the job preview-sweep in ci.yml. A PR without the label gets nothing.
+# it. Closing or merging the PR deletes it through preview-sweep.yml. A PR without the label gets nothing.
 # It only ever creates or deletes names matching <app>-pr-<digits>, so production Workers are never touched. The caller
 # sets the triggers, permissions and concurrency.
 on:
@@ -137,7 +137,7 @@ jobs:
             if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
 
-  # When the label is removed. A closed or merged PR is cleaned up by the job preview-sweep in ci.yml. A missing Worker
+  # When the label is removed. A closed or merged PR is cleaned up by preview-sweep.yml. A missing Worker
   # (404) is fine, e.g. when the deploy failed.
   cleanup:
     if: >-
